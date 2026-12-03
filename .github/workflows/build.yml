@@ -3,6 +3,9 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'pro/**'
+      - '.github/workflows/build-pro.yml'
   workflow_dispatch:
 
 permissions:
@@ -47,7 +50,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'rfeJ95iVjpZOkkxabfWaPe8S' }}
         run: |
           set -o pipefail
-          if ! gradle assembleRelease --no-daemon 2>&1 | tee build.log; then
+          if ! gradle :app:assembleRelease --no-daemon 2>&1 | tee build.log; then
             ERR=$(grep -E "^e: |What went wrong|^> |error:|Could not|Unresolved|AAPT" build.log | grep -v "^> Task" | head -70 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
             echo "::error title=Build::$ERR"
             exit 1

@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "HMZPlay"
 include(":app")
+include(":pro")
