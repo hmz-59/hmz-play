@@ -46,6 +46,7 @@ import com.hmz.pro.data.Gps
 import com.hmz.pro.data.LiveInfo
 import com.hmz.pro.data.Nav
 import com.hmz.pro.data.ProPrefs
+import com.hmz.pro.data.Sync
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -61,7 +62,7 @@ fun ClientScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val name = ProPrefs.name(ctx).ifBlank { "votre chauffeur" }
     val car = ProPrefs.car(ctx)
-    val link = ProPrefs.booking(ctx)
+    val link = ProPrefs.booking(ctx).ifBlank { Sync.bookingLink(ctx) }
     val wifi = ProPrefs.wifiName(ctx)
     val bmp = remember(link) { if (link.isNotBlank()) qr(link) else null }
     val hour = LocalTime.now().hour
@@ -132,10 +133,13 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
     var wifiCode by remember { mutableStateOf(ProPrefs.wifiCode(ctx)) }
     var sncf by remember { mutableStateOf(LiveInfo.sncfKey(ctx)) }
     var air by remember { mutableStateOf(LiveInfo.airKey(ctx)) }
+    var server by remember { mutableStateOf(Sync.server(ctx)) }
+    var pin by remember { mutableStateOf(Sync.pin(ctx)) }
 
     fun save() {
         ProPrefs.save(ctx, name, car, gps, goal.toIntOrNull() ?: 250, booking, wifiName, wifiCode)
         if (sncf != LiveInfo.sncfKey(ctx) || air != LiveInfo.airKey(ctx)) LiveInfo.setKeys(ctx, sncf, air)
+        if (server != Sync.server(ctx) || pin != Sync.pin(ctx)) Sync.save(ctx, server, pin)
     }
 
     Row(Modifier.fillMaxSize().background(C.bg).padding(28.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -172,6 +176,11 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
                     Pill(g.label + if (ok) "" else " (absent)", bg = if (on) C.accent else C.chip, fg = if (on) C.onAccent else C.text, modifier = Modifier.weight(1f)) { gps = g.id }
                 }
             }
+            Label("Liaison avec ton téléphone")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field("Adresse du site HMZ (ex. hmz-pro.vercel.app)", server, Modifier.weight(2f), KeyboardType.Uri) { server = it }
+                Field("Code PIN", pin, Modifier.weight(1f), KeyboardType.Number) { pin = it.filter(Char::isDigit).take(8) }
+            }
             Label("Toi")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Prénom", name, Modifier.weight(1f)) { name = it }
@@ -179,7 +188,7 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
             }
             Field("Objectif du jour (€)", goal, Modifier.fillMaxWidth(), KeyboardType.Number) { goal = it.filter(Char::isDigit).take(4) }
             Label("Mode client")
-            Field("Lien de ta page de réservation (QR code)", booking, Modifier.fillMaxWidth(), KeyboardType.Uri) { booking = it }
+            Field("Lien de réservation (vide = celui du site HMZ)", booking, Modifier.fillMaxWidth(), KeyboardType.Uri) { booking = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Wi-Fi : nom", wifiName, Modifier.weight(1f)) { wifiName = it }
                 Field("Wi-Fi : mot de passe", wifiCode, Modifier.weight(1f)) { wifiCode = it }

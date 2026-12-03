@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - 'pro/**'
       - '.github/workflows/build-pro.yml'
+      - 'web/**'
+      - 'ci/check-pro.sh'
   workflow_dispatch:
 
 permissions:

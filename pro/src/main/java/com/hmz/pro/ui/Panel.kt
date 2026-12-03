@@ -46,6 +46,7 @@ import com.hmz.pro.data.Nav
 import com.hmz.pro.data.Panel
 import com.hmz.pro.data.ProPrefs
 import com.hmz.pro.data.Reports
+import com.hmz.pro.data.Sync
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDateTime
@@ -168,16 +169,8 @@ fun DriverPanel() {
         // Alertes de demande (trains, avions, événements)
         AlertCard(ctx)
 
-        // Réservation directe
-        CardBox {
-            Label("Réservation directe")
-            Spacer(Modifier.height(4.dp))
-            Text("Tes clients réservent avec ton QR code, sans commission.", color = C.text, fontSize = 15.sp)
-            Text(
-                if (ProPrefs.booking(ctx).isBlank()) "Ajoute ton lien de réservation dans les réglages." else "Le QR code est dans le mode client.",
-                color = C.muted, fontSize = 13.sp,
-            )
-        }
+        // Réservation directe (arrive du téléphone / de la page de réservation)
+        BookingCard(ctx)
 
         if (reporting) {
             CardBox {
@@ -247,6 +240,49 @@ private fun AlertCard(ctx: Context) {
                 val la = it2.lat; val lo = it2.lon
                 if (la != null && lo != null) Pill("Y aller") { Nav.navigate(ctx, la, lo, it2.place) }
             }
+        }
+    }
+}
+
+@Composable
+private fun BookingCard(ctx: Context) {
+    val remote by Sync.remote.collectAsState()
+    val status by Sync.status.collectAsState()
+    val r = remote
+    if (!Sync.configured(ctx) || r == null) {
+        CardBox {
+            Label("Réservation directe")
+            Spacer(Modifier.height(4.dp))
+            Text("Tes clients réservent avec ton QR code, sans commission.", color = C.text, fontSize = 15.sp)
+            Text(
+                if (!Sync.configured(ctx)) "Relie la voiture à ton téléphone dans les réglages." else status.ifBlank { "Connexion au téléphone…" },
+                color = C.muted, fontSize = 13.sp,
+            )
+        }
+        return
+    }
+    val p = r.pending.firstOrNull()
+    if (p != null) {
+        CardBox(border = C.accent) {
+            Label(if (r.pending.size > 1) "${r.pending.size} demandes à accepter" else "Nouvelle demande", C.accent)
+            Text("${p.date.drop(5).split('-').reversed().joinToString("/")} · ${p.time} · ${p.name}", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("${p.from} → ${p.to}", color = C.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (p.note.isNotBlank()) Text("« ${p.note} »", color = C.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Accepter", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.accept(p.id) }
+                Pill("Refuser", modifier = Modifier.weight(1f)) { Sync.refuse(p.id) }
+            }
+        }
+        return
+    }
+    CardBox {
+        Row { Label("Prochaine réservation"); Spacer(Modifier.weight(1f)); Text("● $status", color = C.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        val n = r.next
+        if (n == null) Text("Aucune pour l'instant.", color = C.text, fontSize = 15.sp)
+        else {
+            Text("${n.date.drop(5).split('-').reversed().joinToString("/")} · ${n.time} · ${n.name}" + (n.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("${n.from} → ${n.to}", color = C.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

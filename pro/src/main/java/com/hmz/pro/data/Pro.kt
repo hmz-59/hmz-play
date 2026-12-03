@@ -101,8 +101,8 @@ object Day {
         }
     }
 
-    fun addRide(euros: Int) { val s = _state.value; set(s.copy(totalCents = s.totalCents + euros * 100, rides = s.rides + euros * 100)) }
-    fun undoRide() { val s = _state.value; val last = s.rides.lastOrNull() ?: return; set(s.copy(totalCents = s.totalCents - last, rides = s.rides.dropLast(1))) }
+    fun addRide(euros: Int) { val s = _state.value; set(s.copy(totalCents = s.totalCents + euros * 100, rides = s.rides + euros * 100)); Sync.ride(euros) }
+    fun undoRide() { val s = _state.value; val last = s.rides.lastOrNull() ?: return; set(s.copy(totalCents = s.totalCents - last, rides = s.rides.dropLast(1))); Sync.undo() }
     fun goOnline() { val s = _state.value; if (s.since == null) set(s.copy(since = System.currentTimeMillis())) }
     fun pause() { val s = _state.value; val since = s.since ?: return; set(s.copy(onlineMs = s.onlineMs + (System.currentTimeMillis() - since), since = null)) }
 }

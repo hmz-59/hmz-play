@@ -56,6 +56,7 @@ class PanelService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMod
         reg.currentState = Lifecycle.State.CREATED
         Day.load(this)
         LiveInfo.start(this)
+        com.hmz.pro.data.Sync.start(this)
         goForeground()
         show()
         reg.currentState = Lifecycle.State.RESUMED
