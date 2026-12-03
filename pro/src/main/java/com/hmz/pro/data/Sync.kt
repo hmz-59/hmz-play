@@ -33,6 +33,7 @@ object Sync {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var app: Context? = null
     private var started = false
+    private var seen: Set<String>? = null
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE)
     fun server(ctx: Context) = p(ctx).getString("server", "").orEmpty()
@@ -114,6 +115,18 @@ object Sync {
                 if (b.has("price") && !b.isNull("price")) b.optInt("price") else null,
             )
         }
+        // a new booking: sound + panel opens, so the driver sees it at once on the car screen
+        val pendingIds = all.filter { it.status == "pending" }.map { it.id }.toSet()
+        val known = seen
+        if (known != null && (pendingIds - known).isNotEmpty()) {
+            Panel.expanded.value = true
+            runCatching {
+                val t = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 80)
+                t.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 600)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ t.release() }, 900)
+            }
+        }
+        seen = pendingIds
         val day = j.getJSONObject("day")
         _remote.value = Remote(
             slug = j.getJSONObject("driver").optString("slug"),

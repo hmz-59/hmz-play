@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import {
-  driver, pinOk, today, getBookings, saveBookings, getDay, saveDay, getInvoices, saveInvoices, clean,
+  driver, pinOk, pinSet, today, getBookings, saveBookings, getDay, saveDay, getInvoices, saveInvoices, clean,
 } from '@/lib/driver';
 import { persistent } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-const deny = () => NextResponse.json({ error: 'Code PIN incorrect' }, { status: 401 });
+const deny = () => pinSet()
+  ? NextResponse.json({ error: 'Code PIN incorrect' }, { status: 401 })
+  : NextResponse.json({ error: 'Espace chauffeur fermé : ajoute DRIVER_PIN dans Vercel' }, { status: 401 });
 
 async function snapshot() {
   const d = driver();

@@ -18,7 +18,7 @@ export default function DriverApp() {
     if (!p) return;
     const r = await fetch('/api/driver', { headers: { 'x-hmz-pin': p }, cache: 'no-store' }).catch(() => null);
     if (!r) return setErr('Pas de connexion');
-    if (r.status === 401) { setPin(''); try { localStorage.removeItem('hmz-pin'); } catch {} return setErr('Code PIN incorrect'); }
+    if (r.status === 401) { const j = await r.json().catch(() => ({})); setPin(''); try { localStorage.removeItem('hmz-pin'); } catch {} return setErr(j.error || 'Code PIN incorrect'); }
     setErr(''); setData(await r.json());
   }, [pin]);
 

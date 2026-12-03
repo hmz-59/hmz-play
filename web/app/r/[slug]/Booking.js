@@ -42,7 +42,15 @@ export default function Booking({ d }) {
     if (!r.ok) return setError(j.error || 'Erreur, réessayez.');
     const s = { id: j.id, status: 'pending', when: `${f.date} ${f.time}`, route: `${f.from} → ${f.to}` };
     setSent(s);
-    try { localStorage.setItem(key, JSON.stringify(s)); } catch {}
+    try {
+      localStorage.setItem(key, JSON.stringify(s));
+      // the client's own space (/client): usual drivers and past bookings
+      const mine = JSON.parse(localStorage.getItem('hmz-mine') || '{"drivers":[],"bookings":[]}');
+      if (!mine.drivers.some((x) => x.slug === d.slug)) mine.drivers.push({ slug: d.slug, name: d.name, car: d.car, city: d.city });
+      mine.bookings.unshift({ ...s, slug: d.slug, driver: d.name });
+      mine.bookings = mine.bookings.slice(0, 50);
+      localStorage.setItem('hmz-mine', JSON.stringify(mine));
+    } catch {}
   }
 
   const again = () => { setSent(null); try { localStorage.removeItem(key); } catch {} };
@@ -95,6 +103,7 @@ export default function Booking({ d }) {
             </div>
             {sent.when && <div style={{ background: '#fff', borderRadius: 16, padding: '14px 16px' }}>{sent.route}<br />{sent.when}</div>}
             <button className="btn full" onClick={again} style={{ background: '#e3e8ee', color: '#07090b' }}>Réserver un autre trajet</button>
+            <a href="/client" className="btn full" style={{ background: '#07090b', color: '#f4f6f8', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>Mon espace : mes chauffeurs et réservations</a>
           </div>
         )}
       </div>

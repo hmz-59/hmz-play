@@ -17,9 +17,11 @@ export function driver() {
   };
 }
 
+// No PIN set on the server = driver space closed (never a default PIN in production).
+export const pinSet = () => Boolean(process.env.DRIVER_PIN || process.env.NODE_ENV !== 'production');
 export function pinOk(req) {
-  const pin = process.env.DRIVER_PIN || '1234';
-  return req.headers.get('x-hmz-pin') === pin;
+  const pin = process.env.DRIVER_PIN || (process.env.NODE_ENV !== 'production' ? '1234' : null);
+  return Boolean(pin) && req.headers.get('x-hmz-pin') === pin;
 }
 
 export const today = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }); // YYYY-MM-DD
