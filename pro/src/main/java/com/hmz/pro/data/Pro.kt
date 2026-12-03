@@ -123,3 +123,20 @@ object Reports {
         Nav.toast(ctx, "« $kind » noté. Le partage avec les autres chauffeurs arrive avec le serveur HMZ.")
     }
 }
+
+/** How the panel looks on the car screen: text size, side, width, booking sound. */
+data class UiState(val textScale: Float = 1f, val left: Boolean = false, val wide: Boolean = false, val bookingSound: Boolean = true)
+
+object Ui {
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
+    private fun p(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
+    fun load(ctx: Context) {
+        val pr = p(ctx)
+        _state.value = UiState(pr.getFloat("scale", 1f), pr.getBoolean("left", false), pr.getBoolean("wide", false), pr.getBoolean("bsound", true))
+    }
+    fun set(ctx: Context, v: UiState) {
+        _state.value = v
+        p(ctx).edit().putFloat("scale", v.textScale).putBoolean("left", v.left).putBoolean("wide", v.wide).putBoolean("bsound", v.bookingSound).apply()
+    }
+}

@@ -47,6 +47,24 @@ object LiveAlerts {
     fun sound(ctx: Context) = p(ctx).getBoolean("alert_sound", true)
     fun setSound(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("alert_sound", v).apply()
 
+    /** Which kinds of alert: "trains", "flights", "ev_start", "ev_end". */
+    val TYPES = listOf("trains" to "Trains", "flights" to "Avions", "ev_start" to "Débuts d'événements", "ev_end" to "Fins d'événements")
+    fun typeOn(ctx: Context, t: String) = p(ctx).getBoolean("type_$t", true)
+    fun setType(ctx: Context, t: String, v: Boolean) = p(ctx).edit().putBoolean("type_$t", v).apply()
+    /** How long an alert stays on screen before closing itself (0 = until "OK"). */
+    val SHOW_CHOICES = listOf(15, 30, 60, 0)
+    fun showSeconds(ctx: Context) = p(ctx).getInt("show_s", 30)
+    fun setShowSeconds(ctx: Context, v: Int) = p(ctx).edit().putInt("show_s", v).apply()
+    /** Trains: alert only when at least N big trains arrive in the same half hour. */
+    fun minTrains(ctx: Context) = p(ctx).getInt("min_trains", 1)
+    fun setMinTrains(ctx: Context, v: Int) = p(ctx).edit().putInt("min_trains", v).apply()
+
+    private fun allowed(ctx: Context, g: Group): Boolean = when (g.kind) {
+        LiveItem.Kind.TRAIN -> typeOn(ctx, "trains") && g.ids.size >= minTrains(ctx)
+        LiveItem.Kind.FLIGHT -> typeOn(ctx, "flights")
+        LiveItem.Kind.EVENT -> if (g.ids.first().contains("|X|")) typeOn(ctx, "ev_end") else typeOn(ctx, "ev_start")
+    }
+
     private var app: Context? = null
 
     fun start(ctx: Context, scope: CoroutineScope) {
@@ -142,7 +160,7 @@ object LiveAlerts {
         val now = LocalDateTime.now()
         val offs = offsets(ctx).sortedDescending()
         var changed = false
-        for (g in groups(LiveInfo.items.value)) {
+        for (g in groups(LiveInfo.items.value).filter { allowed(ctx, it) }) {
             val left = Duration.between(now, g.at).toMinutes()
             if (left < 0) continue
             // the smallest offset we've reached

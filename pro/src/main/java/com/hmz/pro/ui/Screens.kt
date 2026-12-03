@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +43,11 @@ import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import com.hmz.pro.data.Gps
+import com.hmz.pro.data.LiveAlerts
+import com.hmz.pro.data.Ui
 import com.hmz.pro.data.LiveInfo
 import com.hmz.pro.data.Nav
 import com.hmz.pro.data.ProPrefs
@@ -66,35 +71,48 @@ fun ClientScreen(onBack: () -> Unit) {
     val wifi = ProPrefs.wifiName(ctx)
     val bmp = remember(link) { if (link.isNotBlank()) qr(link) else null }
     val hour = LocalTime.now().hour
-    val hello = if (hour in 5..17) "Bonjour" else "Bonsoir"
+    var en by remember { mutableStateOf(false) }
+    val remote by Sync.remote.collectAsState()
+    val trip = remote?.next?.takeIf { it.status == "enroute" || it.status == "arrived" }
+    val hello = if (en) (if (hour in 5..17) "Good morning" else "Good evening") else (if (hour in 5..17) "Bonjour" else "Bonsoir")
 
     Row(Modifier.fillMaxSize().background(C.bg).padding(36.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(RoundedCornerShape(10.dp)).background(C.accent))
                 Spacer(Modifier.width(10.dp))
-                Text("Votre chauffeur : $name" + (if (car.isNotBlank()) " · $car" else ""), color = C.muted, fontSize = 17.sp)
+                Text((if (en) "Your driver: " else "Votre chauffeur : ") + name + (if (car.isNotBlank()) " · $car" else ""), color = C.muted, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                Pill("FR", bg = if (!en) C.accent else C.chip, fg = if (!en) C.onAccent else C.text) { en = false }
+                Spacer(Modifier.width(6.dp))
+                Pill("EN", bg = if (en) C.accent else C.chip, fg = if (en) C.onAccent else C.text) { en = true }
             }
             Spacer(Modifier.height(18.dp))
-            Text("$hello, bienvenue à bord", color = C.text, fontSize = 52.sp, fontWeight = FontWeight.Bold, lineHeight = 56.sp)
+            Text(if (en) "$hello, welcome on board" else "$hello, bienvenue à bord", color = C.text, fontSize = 52.sp, fontWeight = FontWeight.Bold, lineHeight = 56.sp)
             Spacer(Modifier.height(10.dp))
-            Text("Installez-vous, on s'occupe du reste.", color = C.muted, fontSize = 20.sp)
+            Text(if (en) "Sit back and relax, we take care of the rest." else "Installez-vous, on s'occupe du reste.", color = C.muted, fontSize = 20.sp)
+            if (trip != null) {
+                Spacer(Modifier.height(18.dp))
+                CardBox(border = C.accent) {
+                    Label(if (en) "Your trip" else "Votre trajet")
+                    Text((if (en) "Destination: " else "Destination : ") + trip.to, color = C.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             Spacer(Modifier.height(28.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (wifi.isNotBlank()) Box(Modifier.weight(1f)) {
                     CardBox {
-                        Label("Wi-Fi offert")
+                        Label(if (en) "Free Wi-Fi" else "Wi-Fi offert")
                         Spacer(Modifier.height(8.dp))
                         Text(wifi, color = C.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                         val code = ProPrefs.wifiCode(ctx)
-                        if (code.isNotBlank()) Text("Mot de passe : $code", color = C.muted, fontSize = 17.sp)
+                        if (code.isNotBlank()) Text((if (en) "Password: " else "Mot de passe : ") + code, color = C.muted, fontSize = 17.sp)
                     }
                 }
                 Box(Modifier.weight(1f)) {
                     CardBox {
-                        Label("Pendant le trajet")
+                        Label(if (en) "During the ride" else "Pendant le trajet")
                         Spacer(Modifier.height(8.dp))
-                        Text("Musique, température, arrêt : demandez simplement.", color = C.text, fontSize = 18.sp)
+                        Text(if (en) "Music, temperature, a stop: just ask." else "Musique, température, arrêt : demandez simplement.", color = C.text, fontSize = 18.sp)
                     }
                 }
             }
@@ -105,14 +123,14 @@ fun ClientScreen(onBack: () -> Unit) {
             Modifier.width(340.dp).fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(C.text).padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("VOTRE PROCHAIN TRAJET", color = Color(0xFF3D4652), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(if (en) "YOUR NEXT RIDE" else "VOTRE PROCHAIN TRAJET", color = Color(0xFF3D4652), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Spacer(Modifier.height(10.dp))
-            Text("Réservez-moi directement", color = C.bg, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
+            Text(if (en) "Book me directly" else "Réservez-moi directement", color = C.bg, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
             Spacer(Modifier.height(20.dp))
             if (bmp != null) {
                 Image(bmp.asImageBitmap(), contentDescription = "QR code de réservation", modifier = Modifier.size(210.dp))
                 Spacer(Modifier.height(16.dp))
-                Text("Scannez avec votre téléphone : réservation en ligne, sans appli.", color = Color(0xFF3D4652), fontSize = 16.sp, textAlign = TextAlign.Center)
+                Text(if (en) "Scan with your phone: book online, no app needed." else "Scannez avec votre téléphone : réservation en ligne, sans appli.", color = Color(0xFF3D4652), fontSize = 16.sp, textAlign = TextAlign.Center)
             } else {
                 Text("Le chauffeur n'a pas encore ajouté son lien de réservation.", color = Color(0xFF3D4652), fontSize = 16.sp, textAlign = TextAlign.Center)
             }
@@ -134,12 +152,23 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
     var sncf by remember { mutableStateOf(LiveInfo.sncfKey(ctx)) }
     var air by remember { mutableStateOf(LiveInfo.airKey(ctx)) }
     var server by remember { mutableStateOf(Sync.server(ctx)) }
-    var pin by remember { mutableStateOf(Sync.pin(ctx)) }
+    var key by remember { mutableStateOf(Sync.key(ctx)) }
+    var ui by remember { mutableStateOf(Ui.state.value) }
+    var offs by remember { mutableStateOf(LiveAlerts.offsets(ctx)) }
+    var showS by remember { mutableStateOf(LiveAlerts.showSeconds(ctx)) }
+    var minTrains by remember { mutableStateOf(LiveAlerts.minTrains(ctx)) }
+    var alertSound by remember { mutableStateOf(LiveAlerts.sound(ctx)) }
+    var alertsOn by remember { mutableStateOf(LiveAlerts.enabled(ctx)) }
+    var types by remember { mutableStateOf(LiveAlerts.TYPES.associate { it.first to LiveAlerts.typeOn(ctx, it.first) }) }
 
     fun save() {
         ProPrefs.save(ctx, name, car, gps, goal.toIntOrNull() ?: 250, booking, wifiName, wifiCode)
         if (sncf != LiveInfo.sncfKey(ctx) || air != LiveInfo.airKey(ctx)) LiveInfo.setKeys(ctx, sncf, air)
-        if (server != Sync.server(ctx) || pin != Sync.pin(ctx)) Sync.save(ctx, server, pin)
+        if (server != Sync.server(ctx) || key != Sync.key(ctx)) Sync.save(ctx, server, key)
+        Ui.set(ctx, ui)
+        LiveAlerts.setEnabled(ctx, alertsOn); LiveAlerts.setOffsets(ctx, offs); LiveAlerts.setShowSeconds(ctx, showS)
+        LiveAlerts.setMinTrains(ctx, minTrains); LiveAlerts.setSound(ctx, alertSound)
+        types.forEach { (t, v) -> LiveAlerts.setType(ctx, t, v) }
     }
 
     Row(Modifier.fillMaxSize().background(C.bg).padding(28.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -179,8 +208,9 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
             Label("Liaison avec ton téléphone")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Adresse du site HMZ (ex. hmz-pro.vercel.app)", server, Modifier.weight(2f), KeyboardType.Uri) { server = it }
-                Field("Code PIN", pin, Modifier.weight(1f), KeyboardType.Number) { pin = it.filter(Char::isDigit).take(8) }
+                Field("Code de liaison", key, Modifier.weight(1f), KeyboardType.Ascii) { key = it.uppercase().filter(Char::isLetterOrDigit).take(12) }
             }
+            Text("Le code est dans l'appli chauffeur, onglet Profil. Tes réservations, bons de commande et clients arrivent alors ici.", color = C.muted, fontSize = 14.sp)
             Label("Toi")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Prénom", name, Modifier.weight(1f)) { name = it }
@@ -199,8 +229,64 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
                 Field("Clé SNCF", sncf, Modifier.weight(1f)) { sncf = it }
                 Field("Clé AirLabs", air, Modifier.weight(1f)) { air = it }
             }
+            Toggle("Alertes de demande activées", alertsOn) { alertsOn = it }
+            Text("Quelles alertes", color = C.muted, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LiveAlerts.TYPES.forEach { (t, label) ->
+                    val on = types[t] == true
+                    Chip(label, on, Modifier.weight(1f)) { types = types + (t to !on) }
+                }
+            }
+            Text("Me prévenir avant (plusieurs choix possibles)", color = C.muted, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LiveAlerts.ALL_OFFSETS.forEach { o ->
+                    val on = o in offs
+                    Chip("$o min", on, Modifier.weight(1f)) { offs = if (on && offs.size > 1) offs - o else offs + o }
+                }
+            }
+            Text("L'alerte reste affichée", color = C.muted, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LiveAlerts.SHOW_CHOICES.forEach { v -> Chip(if (v == 0) "Jusqu'à OK" else "$v s", showS == v, Modifier.weight(1f)) { showS = v } }
+            }
+            Text("Trains : seulement s'il en arrive au moins", color = C.muted, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1, 2, 3).forEach { v -> Chip(if (v == 1) "1 train" else "$v trains", minTrains == v, Modifier.weight(1f)) { minTrains = v } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { Toggle("Son des alertes", alertSound) { alertSound = it } }
+                Box(Modifier.weight(1f)) { Toggle("Son des réservations", ui.bookingSound) { ui = ui.copy(bookingSound = it) } }
+            }
+            Pill("Tester une alerte", modifier = Modifier.fillMaxWidth()) { save(); LiveAlerts.demo() }
+            Label("Affichage du panneau")
+            Text("Taille du texte", color = C.muted, fontSize = 14.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1f to "Normal", 1.15f to "Grand", 1.3f to "Très grand").forEach { (v, l) -> Chip(l, ui.textScale == v, Modifier.weight(1f)) { ui = ui.copy(textScale = v) } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Panneau à droite", !ui.left, Modifier.weight(1f)) { ui = ui.copy(left = false) }
+                Chip("Panneau à gauche", ui.left, Modifier.weight(1f)) { ui = ui.copy(left = true) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Compact", !ui.wide, Modifier.weight(1f)) { ui = ui.copy(wide = false) }
+                Chip("Large", ui.wide, Modifier.weight(1f)) { ui = ui.copy(wide = true) }
+            }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable
+private fun Chip(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Pill(label, bg = if (on) C.accent else C.chip, fg = if (on) C.onAccent else C.text, modifier = modifier, onClick = onClick)
+
+@Composable
+private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.card).clickable { onChange(!on) }.padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedThumbColor = C.onAccent, checkedTrackColor = C.accent, uncheckedThumbColor = C.muted, uncheckedTrackColor = C.chip))
     }
 }
 

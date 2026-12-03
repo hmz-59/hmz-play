@@ -13,6 +13,9 @@ import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
+import com.hmz.pro.data.Ui
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
@@ -55,6 +58,7 @@ class PanelService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMod
         ssrc.performRestore(null)
         reg.currentState = Lifecycle.State.CREATED
         Day.load(this)
+        com.hmz.pro.data.Ui.load(this)
         LiveInfo.start(this)
         com.hmz.pro.data.Sync.start(this)
         goForeground()
@@ -101,11 +105,21 @@ class PanelService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMod
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        ).apply { gravity = side(Ui.state.value.left) }
         runCatching { wm.addView(compose, lp); view = compose }
+        // the driver can move the panel left/right from the settings, live
+        main.launch {
+            Ui.state.collect { st ->
+                if (lp.gravity != side(st.left)) { lp.gravity = side(st.left); runCatching { wm.updateViewLayout(compose, lp) } }
+            }
+        }
     }
 
+    private val main = kotlinx.coroutines.MainScope()
+    private fun side(left: Boolean) = (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
+
     override fun onDestroy() {
+        main.cancel()
         reg.currentState = Lifecycle.State.DESTROYED
         view?.let { v -> runCatching { getSystemService(WindowManager::class.java).removeView(v) } }
         view = null

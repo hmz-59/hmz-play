@@ -2,7 +2,18 @@ package com.hmz.pro.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.hmz.pro.data.Ui
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,14 +77,26 @@ object C {
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
 
+/** Big rounded button: same colours, with a pressed effect, a light top edge and a 52 dp touch target. */
 @Composable
 fun Pill(label: String, bg: Color = C.chip, fg: Color = C.text, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "press")
+    val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(bg).clickable(onClick = onClick)
-            .height(48.dp).padding(horizontal = 14.dp),
+        modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            .shadow(if (bg == C.accent) 10.dp else 3.dp, shape, ambientColor = bg, spotColor = if (bg == C.accent) C.accent else Color.Black)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(lighten(bg, if (pressed) 0f else 0.06f), bg)))
+            .border(1.dp, Color.White.copy(alpha = if (bg == C.chip) 0.07f else 0.12f), shape)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .heightIn(min = 52.dp).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+    ) { Text(label, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
+
+private fun lighten(c: Color, f: Float) = Color(c.red + (1 - c.red) * f, c.green + (1 - c.green) * f, c.blue + (1 - c.blue) * f, c.alpha)
 
 @Composable
 fun CardBox(border: Color? = null, content: @Composable () -> Unit) {
@@ -93,6 +116,13 @@ fun duration(ms: Long): String { val m = ms / 60_000; return if (m < 60) "$m min
 /** The panel the driver sees on top of Waze / Google Maps. */
 @Composable
 fun DriverPanel() {
+    val ui by Ui.state.collectAsState()
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * ui.textScale)) { PanelBody(ui.left, ui.wide) }
+}
+
+@Composable
+private fun PanelBody(left: Boolean, wide: Boolean) {
     val ctx = LocalContext.current
     val expanded by Panel.expanded.collectAsState()
     val day by Day.state.collectAsState()
@@ -101,7 +131,7 @@ fun DriverPanel() {
 
     if (!expanded) {
         Column(
-            Modifier.padding(end = 8.dp).clip(RoundedCornerShape(18.dp)).background(C.glass)
+            Modifier.padding(start = if (left) 8.dp else 0.dp, end = if (left) 0.dp else 8.dp).clip(RoundedCornerShape(18.dp)).background(C.glass)
                 .clickable { Panel.expanded.value = true }.padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -110,7 +140,7 @@ fun DriverPanel() {
             }
             Spacer(Modifier.height(6.dp))
             Text(euros(day.totalCents), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text("‹", color = C.muted, fontSize = 22.sp)
+            Text(if (left) "›" else "‹", color = C.muted, fontSize = 22.sp)
         }
         return
     }
@@ -120,7 +150,7 @@ fun DriverPanel() {
     val goal = ProPrefs.goal(ctx)
 
     Column(
-        Modifier.width(360.dp).fillMaxHeight().padding(8.dp).clip(RoundedCornerShape(24.dp)).background(C.glass)
+        Modifier.width(if (wide) 420.dp else 360.dp).fillMaxHeight().padding(8.dp).clip(RoundedCornerShape(24.dp)).background(C.glass)
             .padding(12.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -133,7 +163,7 @@ fun DriverPanel() {
                 (if (day.paused) "En pause · " else "En ligne · ") + LocalDateTime.now().format(HM),
                 color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
             )
-            Pill("›", onClick = { Panel.expanded.value = false })
+            Pill(if (left) "‹" else "›", onClick = { Panel.expanded.value = false })
         }
 
         // Ma journée
@@ -202,6 +232,9 @@ private fun AlertCard(ctx: Context) {
     val items by LiveInfo.items.collectAsState()
     val a = alert
     if (a != null) {
+        val showS = remember(a) { LiveAlerts.showSeconds(ctx) }
+        var left by remember(a) { mutableStateOf(showS) }
+        if (showS > 0) LaunchedEffect(a) { while (left > 0) { delay(1000); left-- }; LiveAlerts.dismiss() }
         CardBox(border = C.accent) {
             Label("Alerte demande", C.accent)
             Text(a.headline.lowercase().replaceFirstChar { it.uppercase() } + " · " + a.at.format(HM), color = C.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -212,7 +245,13 @@ private fun AlertCard(ctx: Context) {
                 if (a.lat != null && a.lon != null) Pill("Y aller", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) {
                     Nav.navigate(ctx, a.lat, a.lon, a.place); LiveAlerts.dismiss()
                 }
-                Pill("OK", modifier = Modifier.weight(1f)) { LiveAlerts.dismiss() }
+                Pill(if (showS > 0) "OK · $left s" else "OK", modifier = Modifier.weight(1f)) { LiveAlerts.dismiss() }
+            }
+            if (showS > 0) {
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)).background(C.chip)) {
+                    Box(Modifier.fillMaxWidth(left / showS.toFloat()).height(4.dp).background(C.accent))
+                }
             }
         }
         return
@@ -281,8 +320,19 @@ private fun BookingCard(ctx: Context) {
         val n = r.next
         if (n == null) Text("Aucune pour l'instant.", color = C.text, fontSize = 15.sp)
         else {
+            if (n.status == "enroute" || n.status == "arrived") Text(if (n.status == "enroute") "En route vers le client" else "Sur place", color = C.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text("${n.date.drop(5).split('-').reversed().joinToString("/")} · ${n.time} · ${n.name}" + (n.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("${n.from} → ${n.to}", color = C.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val extra = listOfNotNull(n.flight.takeIf { it.isNotBlank() }?.let { "Vol/train $it" }, n.bon.takeIf { it.isNotBlank() }?.let { "Bon $it" }, if (n.passengers > 1) "${n.passengers} pers." else null)
+            if (extra.isNotEmpty()) Text(extra.joinToString(" · "), color = C.muted, fontSize = 13.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (n.status) {
+                    "accepted" -> Pill("Je pars", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.enroute(n.id) }
+                    "enroute" -> Pill("Je suis arrivé", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.arrived(n.id) }
+                    else -> Pill("Course terminée", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.done(n.id) }
+                }
+            }
         }
     }
 }

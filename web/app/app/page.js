@@ -1,62 +1,88 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 
-const STATUS = { pending: 'À accepter', accepted: 'Confirmée', refused: 'Refusée', done: 'Terminée' };
+const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée' };
+const COLOR = { pending: 'var(--orange)', refused: 'var(--red)' };
 const fmtDate = (d) => { try { return new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return d; } };
-const euros = (n) => `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
+const euros = (n) => `${Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
+const post = (body) => fetch('/api/driver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 export default function DriverApp() {
-  const [pin, setPin] = useState(null);
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('home');
   const [err, setErr] = useState('');
+  const [draft, setDraft] = useState(null);
 
-  useEffect(() => { try { setPin(localStorage.getItem('hmz-pin') || ''); } catch { setPin(''); } }, []);
+  useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
 
-  const load = useCallback(async (p = pin) => {
-    if (!p) return;
-    const r = await fetch('/api/driver', { headers: { 'x-hmz-pin': p }, cache: 'no-store' }).catch(() => null);
+  const load = useCallback(async () => {
+    const r = await fetch('/api/driver', { cache: 'no-store' }).catch(() => null);
     if (!r) return setErr('Pas de connexion');
-    if (r.status === 401) { const j = await r.json().catch(() => ({})); setPin(''); try { localStorage.removeItem('hmz-pin'); } catch {} return setErr(j.error || 'Code PIN incorrect'); }
+    if (r.status === 401) { location.href = '/connexion'; return; }
     setErr(''); setData(await r.json());
-  }, [pin]);
+  }, []);
+  useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
 
-  useEffect(() => { if (!pin) return; load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [pin, load]);
-
-  const act = async (body) => {
-    const r = await fetch('/api/driver', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hmz-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
-    if (!r) return setErr('Pas de connexion');
+  const act = useCallback(async (body) => {
+    const r = await post(body).catch(() => null);
+    if (!r) { setErr('Pas de connexion'); return false; }
     const j = await r.json();
-    if (!r.ok) return setErr(j.error || 'Erreur');
-    setErr(''); setData(j);
+    if (!r.ok) { setErr(j.error || 'Erreur'); return false; }
+    setErr(''); setData(j); return true;
+  }, []);
+
+  // live position shared with the client while "en route"
+  const enrouteId = data?.bookings.find((b) => b.status === 'enroute')?.id;
+  const watch = useRef(null);
+  useEffect(() => {
+    if (!enrouteId || !navigator.geolocation) return;
+    let last = 0;
+    watch.current = navigator.geolocation.watchPosition((p) => {
+      if (Date.now() - last < 15000) return;
+      last = Date.now();
+      post({ action: 'position', id: enrouteId, lat: p.coords.latitude, lon: p.coords.longitude }).catch(() => {});
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+    return () => navigator.geolocation.clearWatch(watch.current);
+  }, [enrouteId]);
+
+  if (!data) return <div className="wrap" style={{ padding: 24 }}><div className="muted">{err || 'Chargement…'}</div></div>;
+  const pending = data.bookings.filter((b) => b.status === 'pending');
+  const p = data.profile;
+  const openDoc = (type, booking) => {
+    setDraft({
+      type,
+      client: { name: booking?.name || '', address: '', email: booking?.email || '', siret: '' },
+      lines: [{ label: booking ? `Transport de personnes le ${fmtDate(booking.date)} à ${booking.time} : ${booking.from} → ${booking.to}` : 'Transport de personnes', qty: 1, unit: booking?.price || '' }],
+      bookingId: booking?.id || '', dueDays: 0, note: '', serviceDate: booking?.date || data.today,
+    });
+    setTab('docs');
   };
 
-  if (pin === null) return null;
-  if (!pin) return <Login onPin={(p) => { try { localStorage.setItem('hmz-pin', p); } catch {} setPin(p); }} err={err} />;
-  if (!data) return <div className="wrap" style={{ padding: 24 }}><div className="muted">Chargement…</div></div>;
-
-  const pending = data.bookings.filter((b) => b.status === 'pending');
   return (
     <div className="wrap">
       <header className="row" style={{ padding: '18px 18px 8px', gap: 10 }}>
-        <div className="num" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>HMZ</div>
+        <div className="num" style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>HMZ</div>
         <div className="grow">
-          <div style={{ fontSize: 17, fontWeight: 700 }}>{hello()} {data.driver.name}</div>
-          <div className="small" style={{ color: data.persistent ? 'var(--accent)' : 'var(--orange)', fontWeight: 600 }}>
-            {data.persistent ? '● Synchronisé avec la voiture' : '● Mode test : données non enregistrées'}
-          </div>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>{hello()} {p.firstName}</div>
+          <div className="small" style={{ color: data.persistent ? 'var(--accent)' : 'var(--orange)', fontWeight: 600 }}>{data.persistent ? '● Synchronisé avec la voiture' : '● Mode test : données non enregistrées'}</div>
         </div>
       </header>
       {err && <div style={{ margin: '0 16px', color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       <main className="col grow" style={{ padding: '8px 16px 16px' }}>
+        {!data.complete && tab !== 'profil' && (
+          <div className="warn">Complète ton profil (entreprise, SIRET, carte VTC, véhicule) : il sert aux bons de commande et aux factures.
+            <div><button className="btn small" style={{ marginTop: 8 }} onClick={() => setTab('profil')}>Compléter mon profil</button></div>
+          </div>
+        )}
         {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} />}
-        {tab === 'resa' && <Bookings data={data} act={act} />}
+        {tab === 'resa' && <Bookings data={data} act={act} openDoc={openDoc} />}
         {tab === 'clients' && <Clients data={data} />}
-        {tab === 'bills' && <Bills data={data} act={act} pin={pin} />}
+        {tab === 'docs' && <Docs data={data} act={act} draft={draft} setDraft={setDraft} openDoc={openDoc} />}
+        {tab === 'profil' && <Profile data={data} act={act} />}
       </main>
-      <nav className="tabs">
-        {[['home', 'Accueil'], ['resa', 'Résas'], ['clients', 'Clients'], ['bills', 'Factures']].map(([id, label]) => (
+      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+        {[['home', 'Accueil'], ['resa', 'Résas'], ['clients', 'Clients'], ['docs', 'Factures'], ['profil', 'Profil']].map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
             {label}{id === 'resa' && pending.length > 0 && <span className="dot">{pending.length}</span>}
           </button>
@@ -68,34 +94,19 @@ export default function DriverApp() {
 
 function hello() { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir'; }
 
-function Login({ onPin, err }) {
-  const [p, setP] = useState('');
-  return (
-    <form className="wrap col" style={{ padding: 24, justifyContent: 'center' }} onSubmit={(e) => { e.preventDefault(); if (p) onPin(p); }}>
-      <div className="num" style={{ fontSize: 36 }}>HMZ Pro</div>
-      <div className="muted">Entre ton code PIN chauffeur.</div>
-      <label className="field">Code PIN<input inputMode="numeric" type="password" value={p} onChange={(e) => setP(e.target.value)} autoFocus /></label>
-      {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
-      <button className="btn main full">Entrer</button>
-    </form>
-  );
-}
-
+// ---------------- Accueil ----------------
 function Home({ data, pending, act, go }) {
-  const { day, driver } = data;
+  const { day, profile } = data;
   const [adding, setAdding] = useState(false);
-  const pct = Math.min(100, Math.round((day.total / driver.goal) * 100));
-  const next = data.bookings.filter((b) => b.status === 'accepted').sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0];
+  const pct = Math.min(100, Math.round((day.total / (profile.goal || 1)) * 100));
+  const upcoming = data.bookings.filter((b) => ['accepted', 'enroute', 'arrived'].includes(b.status)).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return (
     <>
       <div className="card">
         <div className="label">Aujourd'hui</div>
-        <div className="row" style={{ alignItems: 'baseline' }}>
-          <div className="num" style={{ fontSize: 44 }}>{euros(day.total)}</div>
-          <div className="muted">/ {driver.goal} €</div>
-        </div>
+        <div className="row" style={{ alignItems: 'baseline' }}><div className="num" style={{ fontSize: 44 }}>{euros(day.total)}</div><div className="muted">/ {profile.goal} €</div></div>
         <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-        <div className="muted small" style={{ marginTop: 8 }}>{day.count} course{day.count > 1 ? 's' : ''} · notées depuis la voiture ou ici</div>
+        <div className="muted small" style={{ marginTop: 8 }}>{day.count} course{day.count > 1 ? 's' : ''} · facturé ce mois : {euros(data.stats.monthInvoiced)}</div>
         {!adding ? (
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn light grow" onClick={() => setAdding(true)}>+ Course</button>
@@ -103,7 +114,7 @@ function Home({ data, pending, act, go }) {
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginTop: 12 }}>
-            {[10, 15, 20, 25, 30, 40, 50, 70].map((v) => <button key={v} className="btn" onClick={() => { act({ action: 'ride', amount: v, from: 'phone' }); setAdding(false); }}>{v} €</button>)}
+            {[10, 15, 20, 25, 30, 40, 50, 70].map((v) => <button key={v} className="btn small" onClick={() => { act({ action: 'ride', amount: v, from: 'phone' }); setAdding(false); }}>{v} €</button>)}
           </div>
         )}
       </div>
@@ -115,12 +126,9 @@ function Home({ data, pending, act, go }) {
         </div>
       )}
       <div className="card">
-        <div className="label">Prochaine course confirmée</div>
-        {next ? <BookingLine b={next} /> : <div className="muted" style={{ marginTop: 6 }}>Aucune pour l'instant.</div>}
-      </div>
-      <div className="card">
-        <div className="label" style={{ color: 'var(--orange)' }}>Alertes de demande</div>
-        <div className="muted small" style={{ marginTop: 6 }}>Trains, avions et fins d'événements s'affichent dans la voiture (HMZ Pro).</div>
+        <div className="label">Prochaines courses</div>
+        {upcoming.length === 0 && <div className="muted" style={{ marginTop: 6 }}>Aucune pour l'instant.</div>}
+        {upcoming.slice(0, 3).map((b) => <BookingLine key={b.id} b={b} />)}
       </div>
     </>
   );
@@ -128,44 +136,63 @@ function Home({ data, pending, act, go }) {
 
 function BookingLine({ b }) {
   return (
-    <div style={{ marginTop: 6 }}>
-      <div style={{ fontSize: 17, fontWeight: 600 }}>{fmtDate(b.date)} · {b.time} · {b.name}</div>
-      <div className="muted small">{b.from} → {b.to}</div>
+    <div style={{ marginTop: 8 }}>
+      <div style={{ fontSize: 17, fontWeight: 600 }}>{fmtDate(b.date)} · {b.time} · {b.name}{b.price ? ` · ${b.price} €` : ''}</div>
+      <div className="muted small">{b.from} → {b.to}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.flight ? ` · vol/train ${b.flight}` : ''}{b.weekly ? ' · chaque semaine' : ''}{b.lang === 'en' ? ' · EN' : ''}</div>
       {b.note && <div className="muted small">« {b.note} »</div>}
     </div>
   );
 }
 
-function Bookings({ data, act }) {
+// ---------------- Réservations ----------------
+function Bookings({ data, act, openDoc }) {
   const [prices, setPrices] = useState({});
   const [qr, setQr] = useState('');
-  const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.driver.slug}` : '';
+  const [filter, setFilter] = useState('open');
+  const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.profile.slug}` : '';
   useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 320 }).then(setQr).catch(() => {}); }, [link]);
-  const share = () => { if (navigator.share) navigator.share({ title: `Réserver ${data.driver.name}`, url: link }).catch(() => {}); else navigator.clipboard?.writeText(link); };
+  const share = () => { if (navigator.share) navigator.share({ title: `Réserver ${data.profile.firstName}`, url: link }).catch(() => {}); else navigator.clipboard?.writeText(link); };
+  const list = data.bookings.filter((b) => (filter === 'open' ? !['done', 'refused'].includes(b.status) : ['done', 'refused'].includes(b.status)));
+  const go = (b) => {
+    if (!navigator.geolocation) return act({ action: 'enroute', id: b.id });
+    navigator.geolocation.getCurrentPosition((pos) => act({ action: 'enroute', id: b.id, lat: pos.coords.latitude, lon: pos.coords.longitude }), () => act({ action: 'enroute', id: b.id }), { timeout: 8000 });
+  };
   return (
     <>
-      <div style={{ fontSize: 22, fontWeight: 700 }}>Réservations</div>
-      {data.bookings.length === 0 && <div className="muted">Aucune réservation pour l'instant. Partage ton lien ou ton QR code ci-dessous.</div>}
-      {data.bookings.map((b) => (
+      <div className="section-title">Réservations</div>
+      <div className="seg"><button className={filter === 'open' ? 'on' : ''} onClick={() => setFilter('open')}>À venir</button><button className={filter === 'past' ? 'on' : ''} onClick={() => setFilter('past')}>Historique</button></div>
+      {list.length === 0 && <div className="muted">Rien ici pour l'instant.</div>}
+      {list.map((b) => (
         <div key={b.id} className={`card${b.status === 'pending' ? ' hi' : ''}`}>
-          <div className="row"><span className="status grow" style={{ color: b.status === 'pending' ? 'var(--orange)' : b.status === 'refused' ? 'var(--red)' : 'var(--accent)' }}>{STATUS[b.status]}</span><span className="muted small">{b.source === 'nfc' ? 'Carte NFC' : 'QR code'}</span></div>
+          <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{STATUS[b.status]}</span><span className="muted small">{{ nfc: 'Carte NFC', qr: 'QR code', client: 'Appli client' }[b.source] || 'Lien'}</span></div>
           <BookingLine b={b} />
-          <div className="muted small">{b.phone} {b.price ? `· ${b.price} €` : ''}</div>
+          <div className="muted small">{b.phone}{b.bon ? ` · Bon ${b.bon.num}` : ''}</div>
           {b.status === 'pending' && (
             <>
-              <label className="field" style={{ marginTop: 10 }}>Prix annoncé au client (facultatif)
-                <input inputMode="numeric" placeholder="ex. 32" value={prices[b.id] || ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} />
-              </label>
+              <label className="field" style={{ marginTop: 10 }}>Prix de la course (€)<input inputMode="numeric" placeholder="ex. 32" value={prices[b.id] || ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} /></label>
               <div className="row" style={{ marginTop: 10 }}>
                 <button className="btn main grow" onClick={() => act({ action: 'accept', id: b.id, price: prices[b.id] })}>Accepter</button>
-                <button className="btn grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
+                <button className="btn danger grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
               </div>
+              <button className="btn ghost full small" style={{ marginTop: 8 }} onClick={() => openDoc('devis', { ...b, price: prices[b.id] || b.price })}>Faire un devis</button>
             </>
           )}
-          {b.status === 'accepted' && (
+          {['accepted', 'enroute', 'arrived'].includes(b.status) && (
+            <div className="col" style={{ gap: 8, marginTop: 10 }}>
+              <div className="row">
+                {b.status === 'accepted' && <button className="btn main grow" onClick={() => go(b)}>Je pars le chercher</button>}
+                {b.status === 'enroute' && <button className="btn main grow" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>}
+                {b.status === 'arrived' && <button className="btn main grow" onClick={() => act({ action: 'done', id: b.id })}>Course terminée</button>}
+                <a className="btn grow" href={`tel:${b.phone}`}>Appeler</a>
+              </div>
+              <a className="btn ghost small" href={`/bon?id=${b.id}`}>Bon de commande {b.bon?.num}</a>
+              {b.status === 'enroute' && <div className="muted small">Ta position est partagée avec le client tant que cette page reste ouverte.</div>}
+            </div>
+          )}
+          {b.status === 'done' && (
             <div className="row" style={{ marginTop: 10 }}>
-              <a className="btn grow" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: 'var(--text)' }} href={`tel:${b.phone}`}>Appeler</a>
-              <button className="btn grow" onClick={() => act({ action: 'done', id: b.id })}>Course faite</button>
+              <button className="btn grow" onClick={() => openDoc('facture', b)}>Facturer</button>
+              {b.bon && <a className="btn ghost grow" href={`/bon?id=${b.id}`}>Bon de commande</a>}
             </div>
           )}
         </div>
@@ -173,69 +200,231 @@ function Bookings({ data, act }) {
       <div className="card" style={{ background: 'var(--text)', color: '#07090b' }}>
         <div style={{ fontWeight: 700 }}>Ton lien de réservation</div>
         <div className="small" style={{ color: '#3d4652', wordBreak: 'break-all' }}>{link}</div>
-        {qr && <img src={qr} alt="QR code de réservation" style={{ width: 180, height: 180, display: 'block', margin: '12px auto' }} />}
-        <button className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} onClick={share}>Partager le lien</button>
+        {qr && <img src={qr} alt="QR code de réservation" style={{ width: 170, height: 170, display: 'block', margin: '12px auto' }} />}
+        <div className="row">
+          <button className="btn grow" style={{ background: '#07090b', color: '#f4f6f8' }} onClick={share}>Partager</button>
+          <a className="btn grow" style={{ background: '#e3e8ee', color: '#07090b' }} href="/carte">Carte QR / NFC</a>
+        </div>
       </div>
     </>
   );
 }
 
+// ---------------- Clients ----------------
 function Clients({ data }) {
   return (
     <>
-      <div style={{ fontSize: 22, fontWeight: 700 }}>Mes clients</div>
+      <div className="section-title">Mes clients</div>
       <div className="muted small">Les clients qui t'ont réservé en direct, du plus fidèle au moins fidèle.</div>
       {data.clients.length === 0 && <div className="muted">Tes clients apparaîtront ici après leur première réservation.</div>}
       {data.clients.map((c) => (
         <div key={c.phone || c.name} className="card row" style={{ gap: 12 }}>
           <div className="num" style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--chip)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(c.name || '?')[0].toUpperCase()}</div>
-          <div className="grow"><div style={{ fontWeight: 600 }}>{c.name}</div><div className="muted small">{c.route}</div></div>
-          <div style={{ textAlign: 'right' }}><div className="small" style={{ color: 'var(--accent)', fontWeight: 700 }}>{c.count} résa{c.count > 1 ? 's' : ''}</div><a className="small" href={`tel:${c.phone}`}>Appeler</a></div>
+          <div className="grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{c.name}</div><div className="muted small">{c.route}</div>{c.spent > 0 && <div className="muted small">{euros(c.spent)} au total</div>}</div>
+          <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}><span className="small" style={{ color: 'var(--accent)', fontWeight: 700 }}>{c.count} résa{c.count > 1 ? 's' : ''}</span><a className="btn small" href={`tel:${c.phone}`}>Appeler</a></div>
         </div>
       ))}
     </>
   );
 }
 
-function Bills({ data, act, pin }) {
-  const [f, setF] = useState({ client: '', clientAddress: '', label: 'Transport de personnes', amount: '' });
-  const [open, setOpen] = useState(false);
-  const total = data.invoices.reduce((s, i) => s + (i.paid ? 0 : i.amount), 0);
+// ---------------- Devis & factures ----------------
+function Docs({ data, act, draft, setDraft, openDoc }) {
+  const [filter, setFilter] = useState('facture');
+  const vat = data.profile.company?.vat === 'assujetti' ? 10 : 0;
+  const list = data.docs.filter((x) => x.type === filter);
+  const due = data.docs.filter((x) => x.type === 'facture' && x.status !== 'payée').reduce((s, x) => s + x.totalTTC, 0);
   const exportCsv = () => {
-    const rows = [['Numéro', 'Date', 'Client', 'Libellé', 'Montant', 'Payée'], ...data.invoices.map((i) => [i.num, i.date, i.client, i.label, String(i.amount).replace('.', ','), i.paid ? 'oui' : 'non'])];
-    const csv = rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const rows = [['Numéro', 'Type', 'Date', 'Client', 'SIRET client', 'Total HT', 'TVA', 'Total TTC', 'Statut'], ...data.docs.map((x) => [x.num, x.type, x.date, x.client.name, x.client.siret, x.totalHT, x.tva, x.totalTTC, x.status].map((v) => String(v ?? '').replace('.', ',')))];
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
-    a.download = `factures-hmz-${data.today}.csv`; a.click();
+    a.download = `hmz-devis-factures-${data.today}.csv`; a.click();
   };
+  if (draft) return <DocEditor draft={draft} setDraft={setDraft} vat={vat} act={act} />;
   return (
     <>
-      <div style={{ fontSize: 22, fontWeight: 700 }}>Factures</div>
+      <div className="section-title">Devis & factures</div>
       <div className="row">
-        <button className="btn main grow" onClick={() => setOpen(!open)}>{open ? 'Fermer' : 'Nouvelle facture'}</button>
-        <button className="btn grow" onClick={exportCsv} disabled={!data.invoices.length}>Export comptable</button>
+        <button className="btn main grow" onClick={() => openDoc('facture')}>Nouvelle facture</button>
+        <button className="btn grow" onClick={() => openDoc('devis')}>Nouveau devis</button>
       </div>
-      {total > 0 && <div className="muted small">Reste à encaisser : {euros(total)}</div>}
-      {open && (
-        <form className="card col" onSubmit={(e) => { e.preventDefault(); act({ action: 'invoice', ...f }); setOpen(false); setF({ client: '', clientAddress: '', label: 'Transport de personnes', amount: '' }); }}>
-          <label className="field">Client (nom ou société)<input required value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} /></label>
-          <label className="field">Adresse du client (pour un pro)<input value={f.clientAddress} onChange={(e) => setF({ ...f, clientAddress: e.target.value })} /></label>
-          <label className="field">Libellé<input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></label>
-          <label className="field">Montant (€)<input required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
-          <button className="btn main full">Créer la facture</button>
-        </form>
-      )}
-      {data.invoices.map((i) => (
-        <div key={i.num} className="card">
-          <div className="row"><span className="muted small grow" style={{ fontWeight: 700 }}>{i.num} · {fmtDate(i.date)}</span><span className="num" style={{ fontSize: 18 }}>{euros(i.amount)}</span></div>
-          <div style={{ fontWeight: 600 }}>{i.client}</div>
-          <div className="muted small">{i.label}</div>
-          <div className="row" style={{ marginTop: 10 }}>
-            <a className="btn grow" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: 'var(--text)' }} href={`/facture?n=${encodeURIComponent(i.num)}`}>Voir / PDF</a>
-            <button className={`btn grow${i.paid ? ' main' : ''}`} onClick={() => act({ action: 'paid', num: i.num })}>{i.paid ? 'Payée ✓' : 'Marquer payée'}</button>
+      <div className="row"><span className="muted small grow">Reste à encaisser : {euros(due)}</span><button className="btn ghost small" onClick={exportCsv} disabled={!data.docs.length}>Export comptable</button></div>
+      <div className="seg"><button className={filter === 'facture' ? 'on' : ''} onClick={() => setFilter('facture')}>Factures</button><button className={filter === 'devis' ? 'on' : ''} onClick={() => setFilter('devis')}>Devis</button></div>
+      {list.length === 0 && <div className="muted">Aucun document. Astuce : depuis une réservation, « Facturer » ou « Faire un devis » remplit tout tout seul.</div>}
+      {list.map((x) => (
+        <div key={x.num} className="card">
+          <div className="row"><span className="muted small grow" style={{ fontWeight: 700 }}>{x.num} · {fmtDate(x.date)}</span><span className="num" style={{ fontSize: 18 }}>{euros(x.totalTTC)}</span></div>
+          <div style={{ fontWeight: 600 }}>{x.client.name}</div>
+          <div className="muted small">{x.lines[0]?.label}{x.lines.length > 1 ? ` (+${x.lines.length - 1})` : ''}</div>
+          <div className="status" style={{ color: x.status === 'payée' || x.status === 'accepté' ? 'var(--accent)' : x.status === 'refusé' ? 'var(--red)' : 'var(--orange)', marginTop: 4 }}>{x.status}{x.fromDevis ? ` · depuis ${x.fromDevis}` : ''}</div>
+          <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
+            <a className="btn grow small" href={`/doc?n=${encodeURIComponent(x.num)}`}>Voir / PDF</a>
+            {x.type === 'facture' && <button className={`btn grow small${x.status === 'payée' ? ' main' : ''}`} onClick={() => act({ action: 'docStatus', num: x.num })}>{x.status === 'payée' ? 'Payée ✓' : 'Marquer payée'}</button>}
+            {x.type === 'devis' && x.status === 'envoyé' && <button className="btn main grow small" onClick={() => act({ action: 'convert', num: x.num })}>Accepté → facture</button>}
+            {x.type === 'devis' && x.status === 'envoyé' && <button className="btn danger small" onClick={() => act({ action: 'docStatus', num: x.num, status: 'refusé' })}>Refusé</button>}
           </div>
         </div>
       ))}
     </>
+  );
+}
+
+function DocEditor({ draft, setDraft, vat, act }) {
+  const [busy, setBusy] = useState(false);
+  const setClient = (k, v) => setDraft({ ...draft, client: { ...draft.client, [k]: v } });
+  const setLine = (i, k, v) => setDraft({ ...draft, lines: draft.lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)) });
+  const n = (v) => Number(String(v).replace(',', '.')) || 0;
+  const ht = draft.lines.reduce((s, l) => s + n(l.qty) * n(l.unit), 0);
+  const tva = Math.round(ht * vat) / 100;
+  const save = async () => { setBusy(true); const ok = await act({ action: 'doc', ...draft }); setBusy(false); if (ok) setDraft(null); };
+  return (
+    <form className="col" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <div className="row"><div className="section-title grow">{draft.type === 'devis' ? 'Nouveau devis' : 'Nouvelle facture'}</div><button type="button" className="btn ghost small" onClick={() => setDraft(null)}>Fermer</button></div>
+      <div className="seg"><button type="button" className={draft.type === 'facture' ? 'on' : ''} onClick={() => setDraft({ ...draft, type: 'facture' })}>Facture</button><button type="button" className={draft.type === 'devis' ? 'on' : ''} onClick={() => setDraft({ ...draft, type: 'devis' })}>Devis</button></div>
+      <div className="card col">
+        <div className="label">Client</div>
+        <label className="field">Nom ou société<input required value={draft.client.name} onChange={(e) => setClient('name', e.target.value)} /></label>
+        <label className="field">Adresse (obligatoire pour un pro)<input value={draft.client.address} onChange={(e) => setClient('address', e.target.value)} /></label>
+        <div className="row">
+          <label className="field grow">E-mail<input type="email" value={draft.client.email} onChange={(e) => setClient('email', e.target.value)} /></label>
+          <label className="field grow">SIRET (pro)<input value={draft.client.siret} onChange={(e) => setClient('siret', e.target.value)} /></label>
+        </div>
+      </div>
+      <div className="card col">
+        <div className="label">Prestations</div>
+        {draft.lines.map((l, i) => (
+          <div key={i} className="col" style={{ gap: 6, paddingBottom: 8, borderBottom: '1px solid var(--line)' }}>
+            <label className="field">Désignation<input required value={l.label} onChange={(e) => setLine(i, 'label', e.target.value)} /></label>
+            <div className="row">
+              <label className="field" style={{ width: 90 }}>Qté<input inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} /></label>
+              <label className="field grow">Prix unitaire{vat ? ' HT' : ''} (€)<input required inputMode="decimal" value={l.unit} onChange={(e) => setLine(i, 'unit', e.target.value)} /></label>
+              {draft.lines.length > 1 && <button type="button" className="btn danger small" style={{ alignSelf: 'flex-end' }} onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_, j) => j !== i) })}>×</button>}
+            </div>
+          </div>
+        ))}
+        <button type="button" className="btn ghost small" onClick={() => setDraft({ ...draft, lines: [...draft.lines, { label: '', qty: 1, unit: '' }] })}>+ Ajouter une ligne</button>
+      </div>
+      <div className="card col">
+        <div className="row">
+          <label className="field grow">Date de la prestation<input type="date" value={draft.serviceDate} onChange={(e) => setDraft({ ...draft, serviceDate: e.target.value })} /></label>
+          {draft.type === 'facture' && <label className="field grow">Paiement<select value={draft.dueDays} onChange={(e) => setDraft({ ...draft, dueDays: Number(e.target.value) })}><option value={0}>À réception</option><option value={15}>15 jours</option><option value={30}>30 jours</option></select></label>}
+        </div>
+        <label className="field">Note (facultatif)<input value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} /></label>
+        <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted small">{vat ? `HT ${euros(ht)} · TVA 10 % ${euros(tva)}` : 'TVA non applicable (franchise)'}</span><span className="num" style={{ fontSize: 22 }}>{euros(ht + tva)}</span></div>
+      </div>
+      <button className="btn main big full" disabled={busy}>{busy ? '…' : draft.type === 'devis' ? 'Créer le devis' : 'Créer la facture'}</button>
+      <div className="muted small">Numérotation automatique et continue. Les mentions légales viennent de ton profil.</div>
+    </form>
+  );
+}
+
+// ---------------- Profil ----------------
+function Profile({ data, act }) {
+  const [p, setP] = useState(() => JSON.parse(JSON.stringify(data.profile)));
+  const [saved, setSaved] = useState(false);
+  const up = (fn) => { setSaved(false); setP((x) => fn(JSON.parse(JSON.stringify(x)))); };
+  const set = (k, v) => up((x) => { x[k] = v; return x; });
+  const setC = (k, v) => up((x) => { x.company[k] = v; return x; });
+  const setR = (k, v) => up((x) => { x.rates[k] = v; return x; });
+  const setV = (i, k, v) => up((x) => { x.vehicles[i][k] = v; return x; });
+  const save = async () => { if (await act({ action: 'profile', profile: p })) setSaved(true); };
+  const logout = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/connexion'; };
+  const inp = { height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', minWidth: 0, fontSize: 15 };
+  return (
+    <form className="col" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <div className="section-title">Mon profil</div>
+
+      <div className="card col">
+        <div className="label">Identité</div>
+        <div className="row">
+          <label className="field grow">Prénom<input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} /></label>
+          <label className="field grow">Nom<input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} /></label>
+        </div>
+        <div className="row">
+          <label className="field grow">Téléphone<input type="tel" value={p.phone} onChange={(e) => set('phone', e.target.value)} /></label>
+          <label className="field grow">Ville<input value={p.city} onChange={(e) => set('city', e.target.value)} placeholder="Lille" /></label>
+        </div>
+        <div className="muted small">E-mail du compte : {p.email}</div>
+      </div>
+
+      <div className="card col">
+        <div className="label">Entreprise (bons de commande et factures)</div>
+        <label className="field">Nom commercial ou raison sociale<input value={p.company.name} onChange={(e) => setC('name', e.target.value)} placeholder="ex. HMZ Drive" /></label>
+        <div className="seg"><button type="button" className={p.company.status === 'micro' ? 'on' : ''} onClick={() => setC('status', 'micro')}>Micro-entreprise</button><button type="button" className={p.company.status === 'societe' ? 'on' : ''} onClick={() => setC('status', 'societe')}>Société</button></div>
+        <label className="field">SIRET<input inputMode="numeric" value={p.company.siret} onChange={(e) => setC('siret', e.target.value)} /></label>
+        <label className="field">Adresse<input value={p.company.address} onChange={(e) => setC('address', e.target.value)} /></label>
+        <div className="seg"><button type="button" className={p.company.vat === 'franchise' ? 'on' : ''} onClick={() => setC('vat', 'franchise')}>Sans TVA (franchise)</button><button type="button" className={p.company.vat === 'assujetti' ? 'on' : ''} onClick={() => setC('vat', 'assujetti')}>Avec TVA (10 %)</button></div>
+        {p.company.vat === 'assujetti' && <label className="field">N° de TVA intracommunautaire<input value={p.company.vatNumber} onChange={(e) => setC('vatNumber', e.target.value)} /></label>}
+      </div>
+
+      <div className="card col">
+        <div className="label">Activité VTC</div>
+        <label className="field">N° de carte professionnelle VTC<input value={p.vtcCard} onChange={(e) => set('vtcCard', e.target.value)} /></label>
+        <label className="field">N° d'inscription au registre VTC (EVTC)<input value={p.evtc} onChange={(e) => set('evtc', e.target.value)} /></label>
+        <label className="field">Assurance (compagnie et n° de contrat)<input value={p.insurance} onChange={(e) => set('insurance', e.target.value)} /></label>
+      </div>
+
+      <div className="card col">
+        <div className="label">Véhicules</div>
+        {p.vehicles.map((v, i) => (
+          <div key={v.id || i} className="col" style={{ gap: 6, paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
+            <div className="row">
+              <label className="field grow">Marque<input value={v.brand} onChange={(e) => setV(i, 'brand', e.target.value)} placeholder="Toyota" /></label>
+              <label className="field grow">Modèle<input value={v.model} onChange={(e) => setV(i, 'model', e.target.value)} placeholder="Prius" /></label>
+            </div>
+            <div className="row">
+              <label className="field grow">Immatriculation<input value={v.plate} onChange={(e) => setV(i, 'plate', e.target.value)} placeholder="AB-123-CD" /></label>
+              <label className="field grow">Couleur<input value={v.color} onChange={(e) => setV(i, 'color', e.target.value)} /></label>
+            </div>
+            <div className="row">
+              <label className="field grow">Places passagers<input inputMode="numeric" value={v.seats} onChange={(e) => setV(i, 'seats', e.target.value)} /></label>
+              <label className="field grow">Énergie<select value={v.energy || ''} onChange={(e) => setV(i, 'energy', e.target.value)}><option value="">—</option><option>Hybride</option><option>Électrique</option><option>Essence</option><option>Diesel</option></select></label>
+            </div>
+            <button type="button" className="btn danger small" onClick={() => up((x) => { x.vehicles.splice(i, 1); return x; })}>Retirer ce véhicule</button>
+          </div>
+        ))}
+        <button type="button" className="btn ghost small" onClick={() => up((x) => { x.vehicles.push({ brand: '', model: '', plate: '', color: '', seats: 4, energy: '' }); return x; })}>+ Ajouter un véhicule</button>
+      </div>
+
+      <div className="card col">
+        <div className="label">Tarifs (indicatifs pour le client)</div>
+        <div className="row">
+          <label className="field grow">Prise en charge<input inputMode="decimal" value={p.rates.pickup} onChange={(e) => setR('pickup', e.target.value)} /></label>
+          <label className="field grow">€ / km<input inputMode="decimal" value={p.rates.perKm} onChange={(e) => setR('perKm', e.target.value)} /></label>
+          <label className="field grow">Minimum<input inputMode="decimal" value={p.rates.minimum} onChange={(e) => setR('minimum', e.target.value)} /></label>
+        </div>
+        <div className="small muted">Forfaits (ex. « Lille → Aéroport de Lesquin »)</div>
+        {p.rates.fixed.map((f, i) => (
+          <div key={i} className="row">
+            <input className="grow" style={inp} value={f.label} placeholder="Trajet" onChange={(e) => up((x) => { x.rates.fixed[i].label = e.target.value; return x; })} />
+            <input style={{ ...inp, width: 80 }} inputMode="decimal" value={f.price} placeholder="€" onChange={(e) => up((x) => { x.rates.fixed[i].price = e.target.value; return x; })} />
+            <button type="button" className="btn danger small" onClick={() => up((x) => { x.rates.fixed.splice(i, 1); return x; })}>×</button>
+          </div>
+        ))}
+        <button type="button" className="btn ghost small" onClick={() => up((x) => { x.rates.fixed.push({ label: '', price: '' }); return x; })}>+ Ajouter un forfait</button>
+      </div>
+
+      <div className="card col">
+        <div className="label">Mode client et objectif</div>
+        <div className="row">
+          <label className="field grow">Wi-Fi : nom<input value={p.wifiName} onChange={(e) => set('wifiName', e.target.value)} /></label>
+          <label className="field grow">Wi-Fi : mot de passe<input value={p.wifiCode} onChange={(e) => set('wifiCode', e.target.value)} /></label>
+        </div>
+        <label className="field">Lien pour laisser un avis Google<input type="url" value={p.googleReview} onChange={(e) => set('googleReview', e.target.value)} placeholder="https://g.page/r/…" /></label>
+        <label className="field">Objectif du jour (€)<input inputMode="numeric" value={p.goal} onChange={(e) => set('goal', e.target.value)} /></label>
+      </div>
+
+      <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer mon profil'}</button>
+
+      <div className="card col">
+        <div className="label">Liaison avec l'écran voiture</div>
+        <div className="muted small">Dans l'appli HMZ Pro de la voiture : Réglages → Liaison, adresse <b>{typeof window !== 'undefined' ? location.host : ''}</b> et ce code :</div>
+        <div className="num" style={{ fontSize: 32, letterSpacing: 4 }}>{data.profile.carKey}</div>
+        <button type="button" className="btn ghost small" onClick={() => act({ action: 'carkey' })}>Changer le code (déconnecte l'ancienne voiture)</button>
+        <a className="btn small" href="/voiture">Ouvrir l'écran voiture dans ce navigateur</a>
+      </div>
+      <button type="button" className="btn danger full" onClick={logout}>Se déconnecter</button>
+    </form>
   );
 }

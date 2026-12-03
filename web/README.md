@@ -11,3 +11,12 @@
    et pour les factures `DRIVER_LEGAL_NAME`, `DRIVER_SIRET`, `DRIVER_ADDRESS`, `DRIVER_VTC_CARD`.
 3. Onglet Storage → ajouter une base **Upstash Redis** (gratuite) et la relier au projet : les données sont alors enregistrées.
    Sans base, le site tourne en « mode test » et oublie tout à chaque redémarrage.
+
+
+## Comptes chauffeurs (depuis décembre 2026)
+
+- Chaque chauffeur crée son compte sur `/connexion` (e-mail + mot de passe), puis complète son profil (entreprise, SIRET, carte VTC, EVTC, véhicules, tarifs).
+- Variables Vercel nécessaires : **Upstash Redis** (ajoute l'intégration, elle crée `KV_REST_API_URL` et `KV_REST_API_TOKEN`) et **AUTH_SECRET** (une longue chaîne aléatoire, sert à signer les sessions).
+- Sans Redis en production, l'inscription est bloquée (les comptes ne doivent jamais vivre en mémoire).
+- `DRIVER_PIN` et les autres `DRIVER_*` ne servent plus.
+- La voiture se relie avec le **code de liaison** affiché dans l'appli chauffeur (onglet Profil).

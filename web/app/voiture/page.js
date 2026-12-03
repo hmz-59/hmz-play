@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchDriver, setKey } from '@/lib/carkey';
 
 // The car screen in a browser: same data as the phone, new bookings pop up with a sound.
 const euros = (n) => `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
@@ -18,16 +19,15 @@ function chime() {
 }
 
 export default function Car() {
-  const [pin, setPin] = useState(null);
-  const [p, setP] = useState('');
+  const [ready, setReady] = useState(false);
+  const [needKey, setNeedKey] = useState(false);
+  const [k, setK] = useState('');
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [pop, setPop] = useState(null);
   const [folded, setFolded] = useState(false);
   const [adding, setAdding] = useState(false);
   const seen = useRef(null);
-
-  useEffect(() => { try { setPin(localStorage.getItem('hmz-pin') || ''); } catch { setPin(''); } }, []);
 
   const apply = useCallback((j) => {
     setData(j);
@@ -40,37 +40,36 @@ export default function Car() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!pin) return;
-    const r = await fetch('/api/driver', { headers: { 'x-hmz-pin': pin }, cache: 'no-store' }).catch(() => null);
-    if (!r) return setErr('Hors ligne');
-    const j = await r.json();
-    if (!r.ok) { setErr(j.error); if (r.status === 401) { setPin(''); try { localStorage.removeItem('hmz-pin'); } catch {} } return; }
-    setErr(''); apply(j);
-  }, [pin, apply]);
+    const r = await fetchDriver();
+    setReady(true);
+    if (r.offline) return setErr('Hors ligne');
+    if (r.unauthorized) { setKey(''); setNeedKey(true); return; }
+    if (r.error) return setErr(r.error);
+    setErr(''); setNeedKey(false); apply(r.data);
+  }, [apply]);
 
-  useEffect(() => { if (!pin) return; load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [pin, load]);
+  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
 
-  const act = async (body) => {
-    const r = await fetch('/api/driver', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hmz-pin': pin }, body: JSON.stringify(body) }).catch(() => null);
-    if (r && r.ok) apply(await r.json());
-  };
+  const act = async (body) => { const r = await fetchDriver(body); if (r.data) apply(r.data); };
 
-  if (pin === null) return null;
-  if (!pin) {
+  if (!ready) return null;
+  if (needKey) {
     return (
-      <form className="wrap col" style={{ padding: 24, justifyContent: 'center' }} onSubmit={(e) => { e.preventDefault(); try { localStorage.setItem('hmz-pin', p); } catch {} setPin(p); }}>
+      <form className="wrap col" style={{ padding: 24, justifyContent: 'center' }} onSubmit={(e) => { e.preventDefault(); setKey(k.trim()); load(); }}>
         <div className="num" style={{ fontSize: 36 }}>HMZ Pro · voiture</div>
-        <label className="field">Code PIN<input type="password" inputMode="numeric" value={p} onChange={(e) => setP(e.target.value)} autoFocus /></label>
+        <div className="muted">Entre le code de liaison affiché dans ton appli chauffeur (onglet Profil).</div>
+        <label className="field">Code de liaison<input value={k} onChange={(e) => setK(e.target.value.toUpperCase())} autoFocus autoCapitalize="characters" /></label>
         {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
-        <button className="btn main full">Entrer</button>
+        <button className="btn main big full">Relier la voiture</button>
       </form>
     );
   }
-  if (!data) return <div style={{ padding: 24 }} className="muted">Chargement…</div>;
+  if (!data) return <div style={{ padding: 24 }} className="muted">{err || 'Chargement…'}</div>;
 
   const pend = data.bookings.filter((b) => b.status === 'pending');
-  const next = data.bookings.filter((b) => b.status === 'accepted').sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0];
-  const pct = Math.min(100, Math.round((data.day.total / data.driver.goal) * 100));
+  const active = data.bookings.find((b) => ['enroute', 'arrived'].includes(b.status));
+  const next = active || data.bookings.filter((b) => b.status === 'accepted').sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0];
+  const pct = Math.min(100, Math.round((data.day.total / (data.profile.goal || 1)) * 100));
   const now = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
   return (
@@ -109,7 +108,7 @@ export default function Car() {
           </div>
           <div className="card">
             <div className="row"><span className="label grow">Ma journée</span><span className="muted small">{data.day.count} courses</span></div>
-            <div className="row" style={{ alignItems: 'baseline' }}><span className="num" style={{ fontSize: 42 }}>{euros(data.day.total)}</span><span className="muted">/ {data.driver.goal} €</span></div>
+            <div className="row" style={{ alignItems: 'baseline' }}><span className="num" style={{ fontSize: 42 }}>{euros(data.day.total)}</span><span className="muted">/ {data.profile.goal} €</span></div>
             <div className="bar"><div style={{ width: `${pct}%` }} /></div>
             {!adding ? (
               <div className="row" style={{ marginTop: 10 }}>
@@ -134,8 +133,17 @@ export default function Car() {
             </div>
           ) : (
             <div className="card">
-              <div className="label">Prochaine réservation</div>
-              {next ? <><div style={{ fontSize: 18, fontWeight: 600, marginTop: 4 }}>{short(next.date)} · {next.time} · {next.name}{next.price ? ` · ${next.price} €` : ''}</div><div className="muted small">{next.from} → {next.to}</div></> : <div className="muted" style={{ marginTop: 4 }}>Aucune pour l'instant.</div>}
+              <div className="label">{active ? "Course en cours" : "Prochaine réservation"}</div>
+              {next ? <>
+                <div style={{ fontSize: 18, fontWeight: 600, marginTop: 4 }}>{short(next.date)} · {next.time} · {next.name}{next.price ? ` · ${next.price} €` : ''}</div>
+                <div className="muted small">{next.from} → {next.to}{next.flight ? ` · ${next.flight}` : ''}</div>
+                <div className="row" style={{ marginTop: 10 }}>
+                  {next.status === 'accepted' && <button className="btn main grow small" onClick={() => act({ action: 'enroute', id: next.id })}>Je pars</button>}
+                  {next.status === 'enroute' && <button className="btn main grow small" onClick={() => act({ action: 'arrived', id: next.id })}>Arrivé</button>}
+                  {next.status === 'arrived' && <button className="btn main grow small" onClick={() => act({ action: 'done', id: next.id })}>Terminée</button>}
+                  {next.bon && <a className="btn grow small" href={`/bon?id=${next.id}`}>Bon {next.bon.num}</a>}
+                </div>
+              </> : <div className="muted" style={{ marginTop: 4 }}>Aucune pour l'instant.</div>}
             </div>
           )}
           <div className="card">
