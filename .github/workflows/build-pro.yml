@@ -71,3 +71,36 @@ jobs:
           files: HMZ-Pro.apk
           make_latest: false
           overwrite_files: true
+
+  preview:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: HMZ-Pro
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 9 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -skin 1280x720 -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash ci/check-pro.sh
+      - name: Publish screenshots
+        run: |
+          git config user.name "hmz-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan ci-pro-check
+          git rm -rf --cached . >/dev/null
+          git add -f out
+          git commit -qm "preview ${{ github.run_number }}"
+          git push -f origin ci-pro-check

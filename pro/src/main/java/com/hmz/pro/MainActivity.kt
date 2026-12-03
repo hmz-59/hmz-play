@@ -12,7 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.hmz.pro.data.Day
+import com.hmz.pro.data.Gps
+import com.hmz.pro.data.LiveAlerts
 import com.hmz.pro.data.LiveInfo
+import com.hmz.pro.data.ProPrefs
 import com.hmz.pro.data.Nav
 import com.hmz.pro.data.Panel
 import com.hmz.pro.ui.SetupScreen
@@ -44,6 +47,33 @@ class MainActivity : ComponentActivity() {
                 stop = { Day.pause(); PanelService.stop(this) },
                 client = { startActivity(Intent(this, ClientActivity::class.java)) },
             )
+        }
+        demo(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        demo(intent)
+    }
+
+    /** Screens for the automatic preview on the build server (adb extras only). */
+    private fun demo(i: Intent) {
+        when (i.getStringExtra("hmz_demo")) {
+            "fill" -> {
+                ProPrefs.save(this, "Hamza", "Toyota Prius", Gps.WAZE.id, 250, "https://exemple.com/reserver-hamza", "HMZ-Invité", "bienvenue")
+                setIntent(Intent(i).apply { removeExtra("hmz_demo") })
+                recreate()
+            }
+            "panel" -> {
+                if (Day.state.value.rides.isEmpty()) listOf(18, 25, 12, 30).forEach { Day.addRide(it) }
+                Day.goOnline()
+                Panel.expanded.value = true
+                PanelService.start(this)
+                LiveAlerts.demo()
+            }
+            "fold" -> Panel.expanded.value = false
+            "unfold" -> Panel.expanded.value = true
+            "client" -> startActivity(Intent(this, ClientActivity::class.java))
         }
     }
 
