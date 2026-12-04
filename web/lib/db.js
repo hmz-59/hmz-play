@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { serviceClient } from './supa';
+import { mailAccepted, mailNote } from './mail';
 
 // ---------- helpers ----------
 const TZ = 'Europe/Paris';
@@ -98,7 +99,7 @@ export async function snapshot({ sb, uid, user }) {
   }));
 
   const docsOut = docs.filter((d) => d.type !== 'bon').map((d) => ({
-    id: d.id, num: d.number, type: d.type, date: parisDate(d.issued_at),
+    id: d.id, num: d.number, type: d.type, date: parisDate(d.issued_at), seller: d.seller,
     client: { name: d.buyer?.name || '', address: d.buyer?.address || '', email: d.buyer?.email || '', siret: d.buyer?.siret || '' },
     lines: (d.document_lines || []).sort((a, b) => a.position - b.position || a.id - b.id).map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price) })),
     vatRate: Number(d.vat_rate), totalHT: Number(d.total_ht), tva: Number(d.total_tva), totalTTC: Number(d.total_ttc),
@@ -232,7 +233,9 @@ export async function act(ctx, a) {
       if (b.status !== 'pending') throw new Error('Déjà traitée');
       const patch = { status: 'accepted' };
       if (a.price !== undefined && a.price !== '') patch.price_estimate = Math.max(0, num(a.price));
-      await setStatus(b.id, patch); break; // le bon de commande est créé par la base
+      await setStatus(b.id, patch); // le bon de commande est créé par la base
+      await mailAccepted(b.id).catch(() => {});
+      break;
     }
     case 'refuse': { const b = await booking(); await setStatus(b.id, { status: 'refused' }); break; }
     case 'enroute': { const b = await booking(); await setStatus(b.id, { status: 'enroute' }); await pos(b.id); break; }
@@ -242,6 +245,7 @@ export async function act(ctx, a) {
       const b = await booking();
       const price = a.price !== undefined && a.price !== '' ? Math.max(0, num(a.price)) : (b.price_final ?? b.price_estimate);
       await setStatus(b.id, { status: 'done', price_final: price, payment_method: PAY.includes(a.payment) ? a.payment : b.payment_method });
+      await mailNote(b.id).catch(() => {});
       break; // la note client est créée par la base (dès 25 €, ou toujours si le chauffeur l'a choisi)
     }
     case 'expense': {
