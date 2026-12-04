@@ -1,0 +1,1 @@
+    mResumedActivity: ActivityRecord{b99fec7 u0 com.hmz.pro/.ClientActivity t6}

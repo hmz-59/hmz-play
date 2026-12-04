@@ -1,0 +1,80 @@
+12-04 18:43:39.331  2257  2257 D ImsResolver: maybeAddedImsService, packageName: com.hmz.pro
+12-04 18:43:39.387  5035  5035 W com.hmz.pro: Class androidx.compose.runtime.snapshots.SnapshotStateList failed lock verification and will run slower.
+12-04 18:43:39.388  5035  5035 W com.hmz.pro: Common causes for lock verification issues are non-optimized dex code
+12-04 18:43:39.388  5035  5035 W com.hmz.pro: and incorrect proguard optimizations.
+12-04 18:43:39.461  1972  1989 W ActivityManager: Activity pause timeout for ActivityRecord{98878b4 u0 com.hmz.pro/.MainActivity t6}
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getAlpha()F (dark greylist, linking)
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getCameraDistance()F (dark greylist, linking)
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getClipToOutline()Z (dark greylist, linking)
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getElevation()F (dark greylist, linking)
+12-04 18:43:39.968  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getInverseMatrix(Landroid/graphics/Matrix;)V (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getMatrix(Landroid/graphics/Matrix;)V (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getPivotX()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getPivotY()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getRotationX()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getRotationY()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getRotation()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleY()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getTranslationX()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getTranslationY()F (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->hasOverlappingRendering()Z (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->offsetTopAndBottom(I)Z (dark greylist, linking)
+12-04 18:43:39.969  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setAlpha(F)Z (dark greylist, linking)
+12-04 18:43:39.970  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setCameraDistance(F)Z (dark greylist, linking)
+12-04 18:43:39.970  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setClipToOutline(Z)Z (dark greylist, linking)
+12-04 18:43:39.970  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setLayerType(I)Z (dark greylist, linking)
+12-04 18:43:39.970  5035  5035 I chatty  : uid=10086(com.hmz.pro) identical 1 line
+12-04 18:43:39.970  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setLayerType(I)Z (dark greylist, linking)
+12-04 18:43:39.970  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setElevation(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setOutline(Landroid/graphics/Outline;)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setPivotX(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setPivotY(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setRotationX(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setRotationY(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setRotation(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setScaleX(F)Z (dark greylist, linking)
+12-04 18:43:39.971  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setScaleY(F)Z (dark greylist, linking)
+12-04 18:43:39.972  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setTranslationX(F)Z (dark greylist, linking)
+12-04 18:43:39.972  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->setTranslationY(F)Z (dark greylist, linking)
+12-04 18:43:39.976  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:43:40.119  5035  5047 I com.hmz.pro: Background concurrent copying GC freed 47459(5MB) AllocSpace objects, 16(2040KB) LOS objects, 49% free, 5MB/11MB, paused 514us total 372.791ms
+12-04 18:43:40.350  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:43:41.173  2485  4889 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-04 18:43:41.232  2485  4892 I FontLog : Package com.hmz.pro has no metadata [CONTEXT service_id=132 ]
+12-04 18:43:41.265  2150  4851 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-04 18:43:41.265  2150  4939 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-04 18:43:41.312  2485  4889 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://r6YjsGiTrPG0Uh1RbTvEs3cQSB8seBkSA813n8QXzjck2ZnYle5GGrh26hQT3FcGehk7HfFRf_qLAm05jhmIRQ==@com.hmz.pro/ was not found. Marking affiliation data as stale...
+12-04 18:43:41.589  5035  5041 I com.hmz.pro: Compiler allocated 4MB to compile void androidx.compose.material3.internal.TextFieldImplKt.CommonDecorationBox(androidx.compose.material3.internal.TextFieldType, java.lang.String, kotlin.jvm.functions.Function2, androidx.compose.ui.text.input.VisualTransformation, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function2, kotlin.jvm.functions.Function2, boolean, boolean, boolean, androidx.compose.foundation.interaction.InteractionSource, androidx.compose.foundation.layout.PaddingValues, androidx.compose.material3.TextFieldColors, kotlin.jvm.functions.Function2, androidx.compose.runtime.Composer, int, int, int)
+12-04 18:43:41.822  5035  5041 I com.hmz.pro: JIT allocated 104KB for stack maps of void com.hmz.pro.ui.ScreensKt.SetupScreen(boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int)
+12-04 18:43:41.822  5035  5041 I com.hmz.pro: JIT allocated 67KB for compiled code of void com.hmz.pro.ui.ScreensKt.SetupScreen(boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int)
+12-04 18:43:41.823  5035  5041 I com.hmz.pro: Compiler allocated 17MB to compile void com.hmz.pro.ui.ScreensKt.SetupScreen(boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int)
+12-04 18:43:44.889  5035  5171 D ProfileInstaller: Installing profile for com.hmz.pro
+12-04 18:43:50.344  1972  4128 I ActivityManager: START u0 {flg=0x10000000 cmp=com.hmz.pro/.MainActivity (has extras)} from uid 2000
+12-04 18:43:50.561  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:43:57.408  1972  4649 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-04 18:43:57.413  1972  1989 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-04 18:43:57.413  1972  1989 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-04 18:43:57.413  1972  1989 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-04 18:43:57.413  1972  1989 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-04 18:43:57.413  1972  1989 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.pro flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-04 18:44:00.441  5418  5418 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 18:44:00.517  5418  5418 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-04 18:44:00.985  5035  5041 I com.hmz.pro: Compiler allocated 4MB to compile void androidx.compose.foundation.text.CoreTextFieldKt.CoreTextField(androidx.compose.ui.text.input.TextFieldValue, kotlin.jvm.functions.Function1, androidx.compose.ui.Modifier, androidx.compose.ui.text.TextStyle, androidx.compose.ui.text.input.VisualTransformation, kotlin.jvm.functions.Function1, androidx.compose.foundation.interaction.MutableInteractionSource, androidx.compose.ui.graphics.Brush, boolean, int, int, androidx.compose.ui.text.input.ImeOptions, androidx.compose.foundation.text.KeyboardActions, boolean, boolean, kotlin.jvm.functions.Function3, androidx.compose.runtime.Composer, int, int, int)
+12-04 18:44:01.342  5418  5418 D AndroidRuntime: Shutting down VM
+12-04 18:44:07.644  1972  2022 I ActivityManager: START u0 {flg=0x10000000 cmp=com.hmz.pro/.MainActivity (has extras)} from uid 2000
+12-04 18:44:09.715  5456  5456 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 18:44:09.765  5456  5456 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-04 18:44:10.476  5456  5456 D AndroidRuntime: Shutting down VM
+12-04 18:44:14.642  1972  3934 I ActivityManager: START u0 {flg=0x10000000 cmp=com.hmz.pro/.MainActivity (has extras)} from uid 2000
+12-04 18:44:14.958  1972  2024 I WindowManager: Screen frozen for +307ms due to Window{8bbd36 u0 com.hmz.pro/com.hmz.pro.MainActivity}
+12-04 18:44:16.713  5479  5479 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 18:44:16.750  5479  5479 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-04 18:44:17.501  5479  5479 D AndroidRuntime: Shutting down VM
+12-04 18:44:20.605  1972  2022 I ActivityManager: START u0 {flg=0x10000000 cmp=com.hmz.pro/.MainActivity (has extras)} from uid 2000
+12-04 18:44:20.663  1972  3934 I ActivityManager: START u0 {cmp=com.hmz.pro/.ClientActivity} from uid 10086
+12-04 18:44:21.050  5035  5035 W com.hmz.pro: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-04 18:44:21.122  5035  5047 I com.hmz.pro: Background concurrent copying GC freed 266542(7MB) AllocSpace objects, 15(1900KB) LOS objects, 49% free, 5MB/10MB, paused 2.107ms total 140.912ms
+12-04 18:44:21.286  1972  1997 I ActivityManager: Displayed com.hmz.pro/.ClientActivity: +564ms (total +43s34ms)
