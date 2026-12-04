@@ -74,7 +74,9 @@ m=re.search(r'text=\"Accepter\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
 print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
 echo "accept_button=$B" >> $OUT/mock.log
 # la carte est dans une fenêtre par-dessus l'appli (invisible pour uiautomator) : bouton Accepter à sa place connue
-[ -z "$B" ] && B="460 468"
+W=$(python3 -c "import struct;d=open('$OUT/12_reservation_par_dessus_une_appli.png','rb').read(24);print(struct.unpack('>I',d[16:20])[0])")
+echo "screen_width=$W" >> $OUT/mock.log
+[ -z "$B" ] && { [ "$W" -lt 1000 ] && B="190 760" || B="460 468"; }
 adb shell input tap $B
 sleep 8; shot 13_apres_accepter
 adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 25; shot 14_home_course_acceptee
