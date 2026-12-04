@@ -43,9 +43,20 @@ object Nav {
         g.pkg == null || runCatching { ctx.packageManager.getPackageInfo(g.pkg, 0) }.isSuccess
 
     /** Opens the driver's GPS as it is (start of the day). */
+    /** GPS apps installed on this screen (everything that opens a "geo:" address). */
+    fun navApps(ctx: Context): List<Pair<String, String>> = runCatching {
+        ctx.packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:50.63,3.06?q=Lille")), 0)
+            .map { it.loadLabel(ctx.packageManager).toString() to it.activityInfo.packageName }
+            .filter { it.second != ctx.packageName }.distinctBy { it.second }.sortedBy { it.first }
+    }.getOrDefault(emptyList())
+
+    fun otherPkg(ctx: Context) = ctx.getSharedPreferences("pro", Context.MODE_PRIVATE).getString("gps_pkg", "").orEmpty()
+    fun setOtherPkg(ctx: Context, pkg: String) = ctx.getSharedPreferences("pro", Context.MODE_PRIVATE).edit().putString("gps_pkg", pkg).apply()
+
     fun openGps(ctx: Context) {
         val g = Gps.of(ProPrefs.gps(ctx))
-        val i = g.pkg?.let { ctx.packageManager.getLaunchIntentForPackage(it) }
+        val pkg = g.pkg ?: otherPkg(ctx).ifBlank { null }
+        val i = pkg?.let { ctx.packageManager.getLaunchIntentForPackage(it) }
         if (i == null) {
             if (g.pkg != null) toast(ctx, "${g.label} n'est pas installé sur cet écran")
             return
@@ -63,6 +74,7 @@ object Nav {
         }
         val i = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (g.pkg != null && installed(ctx, g)) i.setPackage(g.pkg)
+        else if (g == Gps.OTHER && otherPkg(ctx).isNotBlank()) i.setPackage(otherPkg(ctx))
         runCatching { ctx.startActivity(i) }.onFailure { toast(ctx, "Aucune appli GPS ne peut ouvrir cette adresse") }
     }
 

@@ -138,13 +138,13 @@ export async function snapshot({ sb, uid, user }) {
   const profile = {
     id: uid, slug: m.slug, carKey: dev.link_code, role: m.role,
     firstName: p.first_name, lastName: p.last_name, phone: p.phone || '', email: p.email || '',
-    company: { name: co.name, status: co.legal_status, siret: co.siret || '', address: co.address || '', vat: co.vat_regime, vatNumber: co.vat_number || '' },
+    company: { kind: co.kind || 'vtc', ads: co.ads_number || '', adsCommune: co.ads_commune || '', claimAddress: co.claim_address || '', name: co.name, status: co.legal_status, siret: co.siret || '', address: co.address || '', vat: co.vat_regime, vatNumber: co.vat_number || '' },
     vtcCard: m.pro_card || '', evtc: co.evtc_number || '', insurance: co.insurance || '',
     vehicles: vehicles.map((v) => ({ id: v.id, brand: v.brand || '', model: v.model || '', plate: v.plate || '', color: v.color || '', seats: v.seats, energy: v.energy || '' })),
     rates: {
       pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 1.5), minimum: Number(rates?.minimum ?? 12),
       costPerKm: Number(rates?.cost_per_km ?? 0.15), targetHourly: Number(rates?.target_hourly ?? 30), countReturn: Boolean(rates?.count_return),
-      notesAlways: Boolean(rates?.notes_always), cancelFee: Number(rates?.cancel_fee ?? 0), nightPct: Number(rates?.surcharges?.night?.pct ?? 0), sundayPct: Number(rates?.surcharges?.sunday_pct ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
+      notesAlways: Boolean(rates?.notes_always), cancelFee: Number(rates?.cancel_fee ?? 0), nightPct: Number(rates?.surcharges?.night?.pct ?? 0), bookingFee: Number(rates?.surcharges?.booking ?? 0), sundayPct: Number(rates?.surcharges?.sunday_pct ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
     },
     alerts: { trains: true, flights: true, shows: true, matches: true, reminders: true, offsets: [60, 30, 10], reminderOffsets: [60, 15], push: true, ...(m.alerts || {}) },
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
@@ -380,6 +380,7 @@ export async function act(ctx, a) {
           siret: clean(c.siret, 20).replace(/\s/g, '') || null, address: clean(c.address, 200) || null,
           vat_regime: c.vat === 'assujetti' ? 'assujetti' : 'franchise', vat_number: clean(c.vatNumber, 20) || null,
           evtc_number: clean(p.evtc, 40) || null, insurance: clean(p.insurance, 160) || null,
+          kind: c.kind === 'taxi' ? 'taxi' : 'vtc', ads_number: clean(c.ads, 30) || null, ads_commune: clean(c.adsCommune, 80) || null, claim_address: clean(c.claimAddress, 200) || null,
         }).eq('id', m.company_id));
       }
       if (Array.isArray(p.vehicles)) {
@@ -392,11 +393,14 @@ export async function act(ctx, a) {
       }
       if (p.rates) {
         const r = p.rates;
+        const taxi = (p.company?.kind || (await svc.from('companies').select('kind').eq('id', m.company_id).single()).data?.kind) === 'taxi';
+        // taxi : plafonds nationaux 2026 (prise en charge 4,48 €, km 1,30 €, course minimum 8 €)
+        const cap = (v, max) => (taxi ? Math.min(max, v) : v);
         must(await svc.from('rates').upsert({
-          driver_id: uid, pickup: Math.max(0, num(r.pickup)), per_km: Math.max(0, num(r.perKm, 1.5)), minimum: Math.max(0, num(r.minimum, 12)),
+          driver_id: uid, pickup: cap(Math.max(0, num(r.pickup)), 4.48), per_km: cap(Math.max(0, num(r.perKm, taxi ? 1.3 : 1.5)), 1.3), minimum: Math.max(0, num(r.minimum, taxi ? 8 : 12)),
           cost_per_km: Math.max(0, num(r.costPerKm, 0.15)), target_hourly: Math.max(0, num(r.targetHourly, 30)),
           count_return: Boolean(r.countReturn), notes_always: Boolean(r.notesAlways), cancel_fee: Math.max(0, num(r.cancelFee)),
-          surcharges: { night: { from: '22:00', to: '06:00', pct: Math.min(100, Math.max(0, num(r.nightPct))) }, sunday_pct: Math.min(100, Math.max(0, num(r.sundayPct))) },
+          surcharges: { night: { from: '22:00', to: '06:00', pct: Math.min(taxi ? 50 : 100, Math.max(0, num(r.nightPct))) }, sunday_pct: Math.min(100, Math.max(0, num(r.sundayPct))), taxi, booking: taxi ? Math.min(20, Math.max(0, num(r.bookingFee))) : 0 },
         }));
         must(await svc.from('fixed_fares').delete().eq('driver_id', uid));
         const ff = (r.fixed || []).slice(0, 12).map((f) => ({ driver_id: uid, label: clean(f.label, 60), price: Math.max(0, num(f.price)) })).filter((f) => f.label);
@@ -464,7 +468,7 @@ export async function driverBySlug(slug) {
     public: {
       slug: m.slug, name: p.first_name || 'Chauffeur', city: m.city || '',
       car: v ? `${v.brand || ''} ${v.model || ''}`.trim() : '', color: v?.color || '', seats: v?.seats || 4,
-      googleReview: m.google_review_url || '',
+      googleReview: m.google_review_url || '', taxi: Boolean(rates?.surcharges?.taxi),
       rates: { pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 0), minimum: Number(rates?.minimum ?? 0), cancelFee: Number(rates?.cancel_fee ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })) },
     },
   };

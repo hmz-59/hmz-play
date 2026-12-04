@@ -232,7 +232,8 @@ export default function Booking({ d }) {
                 <div className="small" style={{ color: '#3d4652' }}>
                   {est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}
                 </div>
-                <div className="small" style={{ color: '#3d4652' }}>{t.confirmPrice(d.name)}</div>
+                {est.detail?.booking ? <div className="small" style={{ color: '#3d4652' }}>{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</div> : null}
+                <div className="small" style={{ color: '#3d4652' }}>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</div>
               </div>
             )}
             <button className="btn big full" disabled={sending} style={dark}>{sending ? t.sending : t.send}</button>

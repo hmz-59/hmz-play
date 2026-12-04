@@ -30,6 +30,8 @@ class BootReceiver : BroadcastReceiver() {
         Day.goOnline()
         Panel.expanded.value = true
         PanelService.start(ctx)
-        Nav.openGps(ctx)
+        // HMZ Play est l'écran d'accueil : c'est lui qui ouvre déjà le GPS en écran partagé, on ne fait qu'ajouter le panneau
+        val home = ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+        if (home != "com.hmz.play") Nav.openGps(ctx)
     }
 }

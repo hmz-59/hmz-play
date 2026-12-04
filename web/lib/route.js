@@ -48,8 +48,9 @@ export function estimate(rates, fixed, { km, from, to, pickupAt }) {
     if (s.sunday_pct && day === 'Sun') extras.push({ label: 'Dimanche', pct: s.sunday_pct });
   }
   base *= 1 + extras.reduce((a, e) => a + Number(e.pct) / 100, 0);
-  const price = Math.round(Math.max(minimum, base));
-  return { price, detail: { pickup, perKm, km, minimum, extras, applied: base < minimum ? 'minimum' : 'km' } };
+  const booking = s.taxi ? Number(s.booking || 0) : 0; // taxi : supplément réservation du tarif préfectoral
+  const price = Math.round(Math.max(minimum, base) + booking);
+  return { price, detail: { pickup, perKm, km, minimum, extras, booking, taxi: Boolean(s.taxi), applied: base < minimum ? 'minimum' : 'km' } };
 }
 
 // rentabilité pour le chauffeur

@@ -15,6 +15,11 @@
 
     <queries>
         <package android:name="com.waze" />
+        <package android:name="com.hmz.play" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <package android:name="com.google.android.apps.maps" />
         <intent>
             <action android:name="android.intent.action.VIEW" />

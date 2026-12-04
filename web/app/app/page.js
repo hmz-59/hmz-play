@@ -100,6 +100,30 @@ export default function DriverApp() {
 function hello() { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir'; }
 
 // ---------------- Accueil ----------------
+// Bandeau en haut de l'accueil tant que les notifications ne sont pas actives sur ce téléphone (un seul appui).
+function PushBanner() {
+  const [st, setSt] = useState('on');
+  const [ios, setIos] = useState(false);
+  useEffect(() => {
+    const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+    setIos(iPhone && !standalone);
+    pushState().then(setSt);
+  }, []);
+  if (st === 'on' || st === 'denied') return null;
+  if (ios) return (
+    <div className="card col" style={{ borderColor: 'var(--orange)' }}>
+      <div style={{ fontWeight: 700 }}>Recevoir les réservations en notification</div>
+      <div className="small">Sur iPhone : touche <b>Partager</b> (le carré avec la flèche) → <b>Sur l'écran d'accueil</b>, puis ouvre l'appli depuis sa nouvelle icône. Le bouton pour activer les notifications apparaîtra ici.</div>
+    </div>
+  );
+  return (
+    <button type="button" className="btn main full" onClick={async () => { const r = await enablePush(); setSt(r.ok ? 'on' : 'denied'); }}>
+      🔔 Activer les notifications (réservations, messages, rappels)
+    </button>
+  );
+}
+
 function Home({ data, pending, act, go }) {
   const { day, profile } = data;
   const [adding, setAdding] = useState(false);
@@ -107,6 +131,7 @@ function Home({ data, pending, act, go }) {
   const upcoming = data.bookings.filter((b) => ['accepted', 'enroute', 'arrived'].includes(b.status)).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return (
     <>
+      <PushBanner />
       <div className="card">
         <div className="label">Aujourd'hui</div>
         <div className="row" style={{ alignItems: 'baseline' }}><div className="num" style={{ fontSize: 44 }}>{euros(day.total)}</div><div className="muted">/ {profile.goal} €</div></div>
@@ -285,9 +310,10 @@ function Bookings({ data, act, openDoc }) {
               </div>
               {b.status === 'arrived' && (
                 <>
+                  <label className="field">{data.profile.company.kind === 'taxi' ? 'Montant au taximètre (€)' : 'Prix final (€)'}<input id={`final-${b.id}`} inputMode="decimal" defaultValue={b.price ?? ''} /></label>
                   <div className="label">Course terminée : payée en</div>
                   <div className="row">
-                    {[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow small" onClick={() => act({ action: 'done', id: b.id, payment: k })}>{l}</button>)}
+                    {[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow small" onClick={() => act({ action: 'done', id: b.id, payment: k, price: (document.getElementById(`final-${b.id}`)?.value || '').replace(',', '.') })}>{l}</button>)}
                   </div>
                 </>
               )}
@@ -729,9 +755,17 @@ function Profile({ data, act }) {
       </div>
 
       <div className="card col">
-        <div className="label">Activité VTC</div>
-        <label className="field">N° de carte professionnelle VTC<input value={p.vtcCard} onChange={(e) => set('vtcCard', e.target.value)} /></label>
-        <label className="field">N° d'inscription au registre VTC (EVTC)<input value={p.evtc} onChange={(e) => set('evtc', e.target.value)} /></label>
+        <div className="label">Mon activité</div>
+        <div className="seg"><button type="button" className={p.company.kind !== 'taxi' ? 'on' : ''} onClick={() => setC('kind', 'vtc')}>Chauffeur VTC</button><button type="button" className={p.company.kind === 'taxi' ? 'on' : ''} onClick={() => setC('kind', 'taxi')}>Taxi</button></div>
+        <label className="field">N° de carte professionnelle {p.company.kind === 'taxi' ? 'taxi' : 'VTC'}<input value={p.vtcCard} onChange={(e) => set('vtcCard', e.target.value)} /></label>
+        {p.company.kind === 'taxi' ? <>
+          <div className="row">
+            <label className="field grow">N° d'autorisation de stationnement (ADS)<input value={p.company.ads} onChange={(e) => setC('ads', e.target.value)} /></label>
+            <label className="field grow">Commune de rattachement<input value={p.company.adsCommune} onChange={(e) => setC('adsCommune', e.target.value)} /></label>
+          </div>
+          <label className="field">Adresse pour les réclamations (affichée sur la note)<input value={p.company.claimAddress} onChange={(e) => setC('claimAddress', e.target.value)} placeholder="ex. DDPP du Nord, adresse de la préfecture" /></label>
+          <div className="muted small">Taxi : le prix affiché aux clients est une estimation au tarif préfectoral, le taximètre fait foi. À la fin de la course, entre le montant du compteur.</div>
+        </> : <label className="field">N° d'inscription au registre VTC (EVTC)<input value={p.evtc} onChange={(e) => set('evtc', e.target.value)} /></label>}
         <label className="field">Assurance (compagnie et n° de contrat)<input value={p.insurance} onChange={(e) => set('insurance', e.target.value)} /></label>
       </div>
 
@@ -758,7 +792,7 @@ function Profile({ data, act }) {
       </div>
 
       <div className="card col">
-        <div className="label">Tarifs (indicatifs pour le client)</div>
+        <div className="label">{p.company.kind === 'taxi' ? 'Tarif préfectoral (pour les estimations)' : 'Tarifs (indicatifs pour le client)'}</div>
         <div className="row">
           <label className="field grow">Prise en charge<input inputMode="decimal" value={p.rates.pickup} onChange={(e) => setR('pickup', e.target.value)} /></label>
           <label className="field grow">€ / km<input inputMode="decimal" value={p.rates.perKm} onChange={(e) => setR('perKm', e.target.value)} /></label>
@@ -766,7 +800,9 @@ function Profile({ data, act }) {
         </div>
         <div className="row">
           <label className="field grow">Majoration nuit 22 h–6 h (%)<input inputMode="numeric" value={p.rates.nightPct} onChange={(e) => setR('nightPct', e.target.value)} /></label>
-          <label className="field grow">Majoration dimanche (%)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>
+          {p.company.kind === 'taxi'
+            ? <label className="field grow">Supplément réservation (€)<input inputMode="decimal" value={p.rates.bookingFee} onChange={(e) => setR('bookingFee', e.target.value)} /></label>
+            : <label className="field grow">Majoration dimanche (%)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>}
         </div>
         <label className="field">Frais si le client annule moins de 2 h avant (€, 0 = gratuit)<input inputMode="decimal" value={p.rates.cancelFee} onChange={(e) => setR('cancelFee', e.target.value)} /></label>
         <div className="small muted">Forfaits (ex. « Lille → Lesquin »). Le prix estimé les applique tout seul quand le trajet correspond.</div>
@@ -778,7 +814,9 @@ function Profile({ data, act }) {
           </div>
         ))}
         <button type="button" className="btn ghost small" onClick={() => up((x) => { x.rates.fixed.push({ label: '', price: '' }); return x; })}>+ Ajouter un forfait</button>
-        {(Number(p.rates.perKm) < 1.5 || Number(p.rates.minimum) < 12) && <div className="warn">Tarif conseillé HMZ : 1,50 €/km et 12 € minimum. C'est toi qui décides.</div>}
+        {p.company.kind === 'taxi'
+          ? ((Number(p.rates.pickup) > 4.48 || Number(p.rates.perKm) > 1.3 || Number(p.rates.nightPct) > 50) && <div className="warn">Plafonds nationaux 2026 : 4,48 € de prise en charge, 1,30 €/km, nuit +50 % maximum. Entre le tarif de ton arrêté préfectoral.</div>)
+          : ((Number(p.rates.perKm) < 1.5 || Number(p.rates.minimum) < 12) && <div className="warn">Tarif conseillé HMZ : 1,50 €/km et 12 € minimum. C'est toi qui décides.</div>)}
       </div>
 
       <div className="card col">

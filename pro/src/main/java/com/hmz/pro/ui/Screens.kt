@@ -271,6 +271,17 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
                     Pill(g.label + if (ok) "" else " (absent)", bg = if (on) C.accent else C.chip, fg = if (on) C.onAccent else C.text, modifier = Modifier.weight(1f)) { gps = g.id }
                 }
             }
+            if (gps == Gps.OTHER.id) {
+                val apps = remember { Nav.navApps(ctx) }
+                var other by remember { mutableStateOf(Nav.otherPkg(ctx)) }
+                if (apps.isEmpty()) Text("Aucune autre appli GPS trouvée sur cet écran.", color = C.muted, fontSize = 14.sp)
+                apps.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (label, pkg) -> Pill(label, bg = if (other == pkg) C.accent else C.chip, fg = if (other == pkg) C.onAccent else C.text, modifier = Modifier.weight(1f)) { other = pkg; Nav.setOtherPkg(ctx, pkg) } }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
             Label("Liaison manuelle (si besoin)")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Adresse du site HMZ (ex. hmz-pro.vercel.app)", server, Modifier.weight(2f), KeyboardType.Uri) { server = it }

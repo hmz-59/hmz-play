@@ -32,7 +32,11 @@ export default function DocView({ x, sel, back = true }) {
             <div>{[d.phone, d.email].filter(Boolean).join(' · ')}</div>
             <div>SIRET {d.company.siret || '—'}</div>
             {d.company.vat === 'assujetti' && d.company.vatNumber && <div>TVA intracom. {d.company.vatNumber}</div>}
-            {d.evtc && <div>Registre VTC {d.evtc}</div>}
+            {sel.kind === 'taxi' ? <>
+              <div>Taxi{sel.ads ? ` · ADS n° ${sel.ads}` : ''}{sel.ads_commune ? ` · ${sel.ads_commune}` : ''}</div>
+              {sel.pro_card && <div>Carte professionnelle {sel.pro_card}</div>}
+            </> : d.evtc && <div>Registre VTC {d.evtc}</div>}
+            {sel.plate && <div>Véhicule immatriculé {sel.plate}</div>}
           </div>
           <div style={{ textAlign: 'right' }}>
             <div className="num" style={{ fontSize: 28 }}>{TITLE}</div>
@@ -63,6 +67,7 @@ export default function DocView({ x, sel, back = true }) {
         </div>
         {!x.vatRate && <div style={{ marginTop: 10, fontWeight: 600 }}>TVA non applicable, art. 293 B du CGI</div>}
         {x.note && <div style={{ marginTop: 10 }}>{x.note}</div>}
+        {sel.kind === 'taxi' && sel.claim_address && <div style={{ marginTop: 10 }}>Réclamations : {sel.claim_address}</div>}
         <div style={{ marginTop: 22, fontSize: 12, color: '#3d4652', lineHeight: 1.5 }}>
           {isF ? <>
             {x.status === 'payée' && <div style={{ color: '#07090b', fontWeight: 700 }}>Acquittée le {frDate(x.paidAt || x.date)}.</div>}

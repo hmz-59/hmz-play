@@ -5,7 +5,7 @@ export const metadata = {
   description: 'Le copilote des chauffeurs VTC et taxis',
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'HMZ Pro', statusBarStyle: 'black-translucent' },
-  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
 };
 export const viewport = { themeColor: '#07090b', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
