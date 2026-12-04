@@ -18,9 +18,21 @@ data class Booking(
     val id: String, val date: String, val time: String, val name: String,
     val from: String, val to: String, val note: String, val status: String, val price: Int?,
     val flight: String = "", val bon: String = "", val passengers: Int = 1,
+    val km: Double? = null, val min: Int? = null, val partner: String = "", val room: String = "",
+    val offer: Boolean = false, val unread: Int = 0, val lastClient: String = "",
 )
 
-data class Remote(val slug: String, val pending: List<Booking>, val next: Booking?, val dayTotal: Double, val dayCount: Int)
+data class Remote(
+    val slug: String, val pending: List<Booking>, val next: Booking?, val dayTotal: Double, val dayCount: Int,
+    val inbox: List<Booking> = emptyList(), val costPerKm: Double = 0.15, val target: Double = 30.0,
+)
+
+/** Rentabilité d'une course pour le chauffeur : € net de l'heure et verdict (sans l'approche, inconnue ici). */
+fun Remote.hourly(b: Booking, price: Int?): Pair<Int, String>? {
+    val km = b.km ?: return null; val min = (b.min ?: return null).coerceAtLeast(1); val p = price ?: return null
+    val h = ((p - km * costPerKm) / min * 60).toInt()
+    return h to when { h >= target -> "Rentable"; h >= 0.7 * target -> "Moyen"; else -> "Peu rentable" }
+}
 
 /**
  * Link with the HMZ server (the driver's phone app and booking page): bookings arrive in the car,
@@ -76,6 +88,10 @@ object Sync {
     fun enroute(id: String) = post(JSONObject().put("action", "enroute").put("id", id))
     fun arrived(id: String) = post(JSONObject().put("action", "arrived").put("id", id))
     fun done(id: String) = post(JSONObject().put("action", "done").put("id", id))
+    fun offer(id: String, take: Boolean) = post(JSONObject().put("action", "offer").put("id", id).put("accept", take))
+    fun message(id: String, text: String) { post(JSONObject().put("action", "message").put("id", id).put("body", text).put("quick", true)); post(JSONObject().put("action", "read").put("id", id)) }
+    fun read(id: String) = post(JSONObject().put("action", "read").put("id", id))
+    private var seenMsg: Set<String>? = null
 
     private fun post(body: JSONObject) {
         val ctx = app ?: return
@@ -119,12 +135,18 @@ object Sync {
                 b.optString("from"), b.optString("to"), b.optString("note"), b.optString("status"),
                 if (b.has("price") && !b.isNull("price")) b.optInt("price") else null,
                 b.optString("flight"), b.optJSONObject("bon")?.optString("num").orEmpty(), b.optInt("passengers", 1),
+                if (b.isNull("km")) null else b.optDouble("km"), if (b.isNull("min")) null else b.optInt("min"),
+                b.optJSONObject("partner")?.optString("name").orEmpty(), b.optString("room"),
+                !b.isNull("offer"), b.optInt("unread", 0),
+                b.optJSONArray("messages")?.let { m -> (m.length() - 1 downTo 0).map { m.getJSONObject(it) }.firstOrNull { it.optString("sender") == "client" }?.optString("body") }.orEmpty(),
             )
         }
+        val newMsg = all.filter { it.unread > 0 }.map { "${it.id}:${it.lastClient}" }.toSet()
         // a new booking: sound + panel opens, so the driver sees it at once on the car screen
         val pendingIds = all.filter { it.status == "pending" }.map { it.id }.toSet()
         val known = seen
-        if (known != null && (pendingIds - known).isNotEmpty()) {
+        val knownMsg = seenMsg
+        if ((known != null && (pendingIds - known).isNotEmpty()) || (knownMsg != null && (newMsg - knownMsg).isNotEmpty())) {
             Panel.expanded.value = true
             if (Ui.state.value.bookingSound) runCatching {
                 val t = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 80)
@@ -133,6 +155,8 @@ object Sync {
             }
         }
         seen = pendingIds
+        seenMsg = newMsg
+        val rates = j.getJSONObject("profile").optJSONObject("rates")
         val day = j.getJSONObject("day")
         _remote.value = Remote(
             slug = j.getJSONObject("profile").optString("slug"),
@@ -141,6 +165,9 @@ object Sync {
                 ?: all.filter { it.status == "accepted" }.minByOrNull { "${it.date} ${it.time}" },
             dayTotal = day.optDouble("total", 0.0),
             dayCount = day.optInt("count", 0),
+            inbox = all.filter { it.unread > 0 },
+            costPerKm = rates?.optDouble("costPerKm", 0.15) ?: 0.15,
+            target = rates?.optDouble("targetHourly", 30.0) ?: 30.0,
         )
         _status.value = "Relié au téléphone"
     }

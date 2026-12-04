@@ -200,6 +200,7 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
         AlertCard(ctx)
 
         // Réservation directe (arrive du téléphone / de la page de réservation)
+        MessageCard()
         BookingCard(ctx)
 
         if (reporting) {
@@ -284,6 +285,23 @@ private fun AlertCard(ctx: Context) {
 }
 
 @Composable
+private fun MessageCard() {
+    val remote by Sync.remote.collectAsState()
+    val m = remote?.inbox?.firstOrNull() ?: return
+    CardBox(border = C.accent) {
+        Label("Message · ${m.name}", C.accent)
+        Text("« ${m.lastClient} »", color = C.text, fontSize = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        // en roulant : réponses rapides seulement, jamais de clavier
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("J'arrive", "Je suis devant", "5 min de retard").forEach { q -> Pill(q, modifier = Modifier.weight(1f)) { Sync.message(m.id, q) } }
+        }
+        Spacer(Modifier.height(6.dp))
+        Pill("Lu", modifier = Modifier.fillMaxWidth()) { Sync.read(m.id) }
+    }
+}
+
+@Composable
 private fun BookingCard(ctx: Context) {
     val remote by Sync.remote.collectAsState()
     val status by Sync.status.collectAsState()
@@ -303,14 +321,24 @@ private fun BookingCard(ctx: Context) {
     val p = r.pending.firstOrNull()
     if (p != null) {
         CardBox(border = C.accent) {
-            Label(if (r.pending.size > 1) "${r.pending.size} demandes à accepter" else "Nouvelle demande", C.accent)
-            Text("${p.date.drop(5).split('-').reversed().joinToString("/")} · ${p.time} · ${p.name}", color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Label(if (p.offer) "Offre de ${p.partner}" else if (r.pending.size > 1) "${r.pending.size} demandes à accepter" else "Nouvelle demande", C.accent)
+            Text("${p.date.drop(5).split('-').reversed().joinToString("/")} · ${p.time} · ${p.name}" + (if (p.room.isNotBlank()) " (ch. ${p.room})" else "") + (p.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("${p.from} → ${p.to}", color = C.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (p.min != null && p.km != null) Text("${p.min} min · ${"%.1f".format(p.km).replace('.', ',')} km", color = C.muted, fontSize = 13.sp)
+            r.hourly(p, p.price)?.let { (h, v) ->
+                val col = when (v) { "Rentable" -> C.accent; "Moyen" -> C.orange; else -> Color(0xFFFF6B5E) }
+                Text("$v · ≈ $h €/h net", color = col, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
             if (p.note.isNotBlank()) Text("« ${p.note} »", color = C.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Accepter", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.accept(p.id) }
-                Pill("Refuser", modifier = Modifier.weight(1f)) { Sync.refuse(p.id) }
+                if (p.offer) {
+                    Pill("Je prends", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.offer(p.id, true) }
+                    Pill("Je passe", modifier = Modifier.weight(1f)) { Sync.offer(p.id, false) }
+                } else {
+                    Pill("Accepter", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.accept(p.id) }
+                    Pill("Refuser", modifier = Modifier.weight(1f)) { Sync.refuse(p.id) }
+                }
             }
         }
         return
