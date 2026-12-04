@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
 import Chat from '@/components/Chat';
+import { enablePush, pushState } from '@/lib/pushClient';
 
-const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée' };
-const COLOR = { pending: 'var(--orange)', refused: 'var(--red)' };
+const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée', cancelled: 'Annulée par le client' };
+const OPEN = ['pending', 'accepted', 'enroute', 'arrived'];
+const COLOR = { pending: 'var(--orange)', refused: 'var(--red)', cancelled: 'var(--red)' };
 const fmtDate = (d) => { try { return new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return d; } };
 const euros = (n) => `${Number(n || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 const post = (body) => fetch('/api/driver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -199,6 +201,27 @@ function BookingChat({ b, act }) {
   );
 }
 
+function Week({ data }) {
+  const days = [...Array(7)].map((_, i) => { const d = new Date(`${data.today}T12:00`); d.setDate(d.getDate() + i); return d.toLocaleDateString('fr-CA'); });
+  const rides = data.bookings.filter((b) => ['accepted', 'enroute', 'arrived', 'pending'].includes(b.status));
+  return days.map((d) => {
+    const list = rides.filter((b) => b.date === d).sort((a, b) => a.time.localeCompare(b.time));
+    const total = list.filter((b) => b.status !== 'pending').reduce((s, b) => s + Number(b.price || 0), 0);
+    return (
+      <div key={d} className="card">
+        <div className="row"><span className="grow" style={{ fontWeight: 700, textTransform: 'capitalize' }}>{d === data.today ? "Aujourd'hui" : fmtDate(d)}</span><span className="muted small">{list.length ? `${list.length} course${list.length > 1 ? 's' : ''}${total ? ` · ${euros(total)}` : ''}` : 'Libre'}</span></div>
+        {list.map((b) => (
+          <div key={b.id} className="row small" style={{ marginTop: 6, gap: 8 }}>
+            <span className="num" style={{ width: 48 }}>{b.time}</span>
+            <span className="grow" style={{ minWidth: 0 }}>{b.name} · {b.from} → {b.to}</span>
+            <span style={{ color: b.status === 'pending' ? 'var(--orange)' : 'var(--accent)', fontWeight: 700 }}>{b.status === 'pending' ? 'à accepter' : b.price ? `${b.price} €` : ''}</span>
+          </div>
+        ))}
+      </div>
+    );
+  });
+}
+
 function Bookings({ data, act, openDoc }) {
   const [prices, setPrices] = useState({});
   const approach = useApproach(data.bookings.filter((b) => b.status === 'pending'));
@@ -207,7 +230,7 @@ function Bookings({ data, act, openDoc }) {
   const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.profile.slug}` : '';
   useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 320 }).then(setQr).catch(() => {}); }, [link]);
   const share = () => { if (navigator.share) navigator.share({ title: `Réserver ${data.profile.firstName}`, url: link }).catch(() => {}); else navigator.clipboard?.writeText(link); };
-  const list = data.bookings.filter((b) => (filter === 'open' ? !['done', 'refused'].includes(b.status) : ['done', 'refused'].includes(b.status)));
+  const list = filter === 'week' ? [] : data.bookings.filter((b) => (filter === 'open' ? OPEN.includes(b.status) : !OPEN.includes(b.status)));
   const go = (b) => {
     if (!navigator.geolocation) return act({ action: 'enroute', id: b.id });
     navigator.geolocation.getCurrentPosition((pos) => act({ action: 'enroute', id: b.id, lat: pos.coords.latitude, lon: pos.coords.longitude }), () => act({ action: 'enroute', id: b.id }), { timeout: 8000 });
@@ -215,8 +238,9 @@ function Bookings({ data, act, openDoc }) {
   return (
     <>
       <div className="section-title">Réservations</div>
-      <div className="seg"><button className={filter === 'open' ? 'on' : ''} onClick={() => setFilter('open')}>À venir</button><button className={filter === 'past' ? 'on' : ''} onClick={() => setFilter('past')}>Historique</button></div>
-      {list.length === 0 && <div className="muted">Rien ici pour l'instant.</div>}
+      <div className="seg">{[['open', 'À venir'], ['week', 'Semaine'], ['past', 'Historique']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}</div>
+      {filter === 'week' && <Week data={data} />}
+      {filter !== 'week' && list.length === 0 && <div className="muted">Rien ici pour l'instant.</div>}
       {list.map((b) => (
         <div key={b.id} className={`card${b.status === 'pending' ? ' hi' : ''}`}>
           <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{b.offer ? 'Offre à prendre' : STATUS[b.status]}</span><span className="muted small">{b.partner ? b.partner.name : ({ nfc: 'Carte NFC', qr: 'QR code', client: 'Appli client' }[b.source] || 'Lien')}</span></div>
@@ -505,6 +529,44 @@ function Team({ data, act }) {
   );
 }
 
+// ---------------- Alertes et rappels ----------------
+const OFFS = [[120, '2 h'], [90, '1 h 30'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [10, '10 min'], [5, '5 min']];
+const ROFFS = [[1440, 'La veille'], [120, '2 h'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [5, '5 min']];
+
+function AlertsCard({ data, act }) {
+  const [a, setA] = useState(data.profile.alerts);
+  const [push, setPush] = useState('…');
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { pushState().then(setPush); }, []);
+  const tog = (k) => { setSaved(false); setA({ ...a, [k]: !a[k] }); };
+  const multi = (k, v) => { setSaved(false); const cur = a[k] || []; setA({ ...a, [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }); };
+  const on = async () => { const r = await enablePush(); setPush(r.ok ? 'on' : r.error === 'ios' ? 'unsupported' : r.error); };
+  const Chip = ({ on: o, children, onClick }) => <button type="button" className={`btn small${o ? ' main' : ''}`} onClick={onClick}>{children}</button>;
+  return (
+    <div className="card col">
+      <div className="label">Alertes et rappels</div>
+      {push === 'on' ? <div className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>● Notifications activées sur ce téléphone</div>
+        : push === 'unsupported' ? <div className="warn">Sur iPhone : ajoute d'abord l'appli à l'écran d'accueil (Partager → « Sur l'écran d'accueil »), ouvre-la depuis l'icône, puis reviens ici.</div>
+        : <button type="button" className="btn main full" onClick={on}>Activer les notifications sur ce téléphone</button>}
+      {push === 'denied' && <div className="warn">Notifications bloquées : autorise-les dans les réglages du navigateur.</div>}
+      <div className="muted small">Réservations, messages et offres d'hôtels arrivent toujours. Choisis en plus :</div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <Chip on={a.shows} onClick={() => tog('shows')}>Spectacles et concerts</Chip>
+        <Chip on={a.matches} onClick={() => tog('matches')}>Matchs</Chip>
+        <Chip on={a.trains} onClick={() => tog('trains')}>Trains</Chip>
+        <Chip on={a.flights} onClick={() => tog('flights')}>Avions</Chip>
+      </div>
+      <div className="muted small">Me prévenir avant (plusieurs choix possibles, aucun = pas d'alerte)</div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{OFFS.map(([v, l]) => <Chip key={v} on={a.offsets?.includes(v)} onClick={() => multi('offsets', v)}>{l}</Chip>)}</div>
+      <label className="check"><input type="checkbox" checked={a.reminders} onChange={() => tog('reminders')} />Rappels de mes courses</label>
+      {a.reminders && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{ROFFS.map(([v, l]) => <Chip key={v} on={a.reminderOffsets?.includes(v)} onClick={() => multi('reminderOffsets', v)}>{l}</Chip>)}</div>}
+      <label className="check"><input type="checkbox" checked={a.push} onChange={() => tog('push')} />Recevoir les alertes et rappels sur le téléphone</label>
+      <button type="button" className="btn full" onClick={async () => { if (await act({ action: 'alerts', alerts: a })) setSaved(true); }}>{saved ? 'Enregistré ✓' : 'Enregistrer mes alertes'}</button>
+      <div className="muted small">L'écran de la voiture reprend les mêmes choix.</div>
+    </div>
+  );
+}
+
 // ---------------- Profil ----------------
 function Profile({ data, act }) {
   const [p, setP] = useState(() => JSON.parse(JSON.stringify(data.profile)));
@@ -584,6 +646,7 @@ function Profile({ data, act }) {
           <label className="field grow">Majoration nuit 22 h–6 h (%)<input inputMode="numeric" value={p.rates.nightPct} onChange={(e) => setR('nightPct', e.target.value)} /></label>
           <label className="field grow">Majoration dimanche (%)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>
         </div>
+        <label className="field">Frais si le client annule moins de 2 h avant (€, 0 = gratuit)<input inputMode="decimal" value={p.rates.cancelFee} onChange={(e) => setR('cancelFee', e.target.value)} /></label>
         <div className="small muted">Forfaits (ex. « Lille → Lesquin »). Le prix estimé les applique tout seul quand le trajet correspond.</div>
         {p.rates.fixed.map((f, i) => (
           <div key={i} className="row">
@@ -617,6 +680,8 @@ function Profile({ data, act }) {
       </div>
 
       <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer mon profil'}</button>
+
+      <AlertsCard data={data} act={act} />
 
       <Team data={data} act={act} />
 

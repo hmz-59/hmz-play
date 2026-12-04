@@ -37,7 +37,7 @@ object LiveAlerts {
     private val queue = ArrayDeque<LiveAlert>()
     private val lock = Any()
 
-    val ALL_OFFSETS = listOf(90, 60, 30, 15, 10)
+    val ALL_OFFSETS = listOf(120, 90, 60, 30, 15, 10, 5)
     private fun p(ctx: Context) = ctx.getSharedPreferences("live", Context.MODE_PRIVATE)
     fun enabled(ctx: Context) = p(ctx).getBoolean("alerts", true)
     fun setEnabled(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("alerts", v).apply()
@@ -91,6 +91,9 @@ object LiveAlerts {
             50.6394, 3.0755, 30,
         ),
     )
+
+    /** Booking reminders ("Course dans 15 min"), reusing the same on-screen alert. */
+    fun remind(a: LiveAlert) = push(a)
 
     private fun push(a: LiveAlert) {
         synchronized(lock) { if (_current.value == null) _current.value = a else queue.addLast(a) }

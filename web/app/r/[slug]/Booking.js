@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Address from './Address';
 import Chat from '@/components/Chat';
+import { enablePush, pushState } from '@/lib/pushClient';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
 const T = {
@@ -12,7 +13,7 @@ const T = {
     flightHelp: 'Le chauffeur suit votre arrivée en cas de retard.', weekly: 'Je fais ce trajet chaque semaine', note: 'Précision (facultatif)', notePh: 'Bagages, siège enfant…',
     send: 'Envoyer ma demande', sending: 'Envoi…', noPay: (n) => `Aucun paiement en ligne. ${n} confirme votre demande, vous réglez à bord.`,
     fares: 'Tarifs indicatifs', pickup: 'Prise en charge', km: 'par km', min: 'minimum',
-    st: { pending: 'Demande envoyée', accepted: 'Course confirmée', enroute: 'Votre chauffeur arrive', arrived: 'Votre chauffeur est là', done: 'Bon trajet !', refused: 'Indisponible' },
+    st: { cancelled: 'Réservation annulée', pending: 'Demande envoyée', accepted: 'Course confirmée', enroute: 'Votre chauffeur arrive', arrived: 'Votre chauffeur est là', done: 'Bon trajet !', refused: 'Indisponible' },
     pendingTxt: (n) => `${n} l'a reçue dans sa voiture et sur son téléphone. Cette page se met à jour dès qu'il répond.`,
     acceptedTxt: (n, p) => `${n} sera là. ${p ? `Prix annoncé : ${p} €, à régler à bord.` : 'Vous réglez à bord.'}`,
     enrouteTxt: (n) => `${n} est en route vers vous.`, arrivedTxt: (n, c) => `${n} vous attend${c ? ` : ${c}` : ''}.`,
@@ -30,7 +31,7 @@ const T = {
     flightHelp: 'Your driver follows your arrival in case of delay.', weekly: 'I take this ride every week', note: 'Notes (optional)', notePh: 'Luggage, child seat…',
     send: 'Send my request', sending: 'Sending…', noPay: (n) => `No online payment. ${n} confirms your request, you pay on board.`,
     fares: 'Indicative fares', pickup: 'Pickup', km: 'per km', min: 'minimum',
-    st: { pending: 'Request sent', accepted: 'Ride confirmed', enroute: 'Your driver is on the way', arrived: 'Your driver is here', done: 'Have a nice trip!', refused: 'Not available' },
+    st: { cancelled: 'Booking cancelled', pending: 'Request sent', accepted: 'Ride confirmed', enroute: 'Your driver is on the way', arrived: 'Your driver is here', done: 'Have a nice trip!', refused: 'Not available' },
     pendingTxt: (n) => `${n} received it in the car and on the phone. This page updates as soon as there is an answer.`,
     acceptedTxt: (n, p) => `${n} will be there. ${p ? `Announced price: €${p}, paid on board.` : 'You pay on board.'}`,
     enrouteTxt: (n) => `${n} is on the way to you.`, arrivedTxt: (n, c) => `${n} is waiting for you${c ? `: ${c}` : ''}.`,
@@ -48,6 +49,32 @@ function km(a, b) {
   const dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
   return Math.max(0.1, Math.round(2 * R * Math.asin(Math.sqrt(h)) * 10) / 10);
+}
+
+export function ClientTools({ id, lang, onCancelled }) {
+  const en = lang === 'en';
+  const [push, setPush] = useState('');
+  const [fee, setFee] = useState(null);
+  useEffect(() => { pushState().then(setPush); }, []);
+  const ask = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, check: true }) }).then((x) => x.json()).catch(() => null); if (r) setFee(r.fee); };
+  const cancel = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null); if (r?.ok) onCancelled(); };
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      {push !== 'on' && push !== 'unsupported' && <button className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={async () => setPush((await enablePush(id)).ok ? 'on' : 'denied')}>{en ? 'Notify me on this phone' : 'Me prévenir sur ce téléphone'}</button>}
+      {push === 'on' && <div className="small" style={{ color: '#0b7a55', fontWeight: 600 }}>● {en ? 'Notifications on' : 'Vous serez prévenu sur ce téléphone'}</div>}
+      {fee === null
+        ? <button className="btn ghost small full" style={{ borderColor: '#c9d1db', color: '#3d4652' }} onClick={ask}>{en ? 'Cancel my booking' : 'Annuler ma réservation'}</button>
+        : (
+          <div style={{ background: '#fff', borderRadius: 14, padding: 12, border: '1px solid #dde3ea' }}>
+            <div style={{ fontWeight: 600 }}>{fee ? (en ? `Late cancellation fee: €${fee}` : `Frais d'annulation : ${fee} € (moins de 2 h avant)`) : (en ? 'Free cancellation' : 'Annulation gratuite')}</div>
+            <div className="row" style={{ marginTop: 8 }}>
+              <button className="btn small grow" style={{ background: '#c0392b', color: '#fff' }} onClick={cancel}>{en ? 'Confirm' : 'Confirmer l’annulation'}</button>
+              <button className="btn small grow" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={() => setFee(null)}>{en ? 'Keep it' : 'Garder ma course'}</button>
+            </div>
+          </div>
+        )}
+    </div>
+  );
 }
 
 export default function Booking({ d }) {
@@ -240,7 +267,8 @@ export default function Booking({ d }) {
             )}
             {st === 'done' && d.googleReview && <a className="btn big full" style={dark} href={d.googleReview} target="_blank" rel="noreferrer">★ {t.review}</a>}
             {sent.route && <div style={{ background: '#fff', borderRadius: 16, padding: '14px 16px' }}>{sent.route}<br />{sent.when}</div>}
-            {st !== 'refused' && (
+            {['pending', 'accepted', 'enroute'].includes(st) && <ClientTools id={sent.id} lang={lang} onCancelled={() => setSent({ ...sent, status: 'cancelled' })} />}
+            {st !== 'refused' && st !== 'cancelled' && (
               <>
                 <div style={{ fontWeight: 700, marginTop: 4 }}>{t.chat(d.name)}</div>
                 <Chat light me="client" messages={msgs} quick={t.quick} onSend={sendMsg} placeholder={t.chatPh} sendLabel={t.sendMsg} />

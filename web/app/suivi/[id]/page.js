@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Chat from '@/components/Chat';
+import { ClientTools } from '../../r/[slug]/Booking';
 
 const LABEL = { pending: 'Demande envoyée', accepted: 'Course confirmée', enroute: 'Votre chauffeur arrive', arrived: 'Votre chauffeur est là', done: 'Course terminée', refused: 'Indisponible', cancelled: 'Annulée' };
 
@@ -32,6 +33,7 @@ export default function Suivi({ params }) {
         {d && <div style={{ color: '#3d4652' }}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.color ? ` ${d.color}` : ''}{s.price ? ` · ${s.price} €, à régler à bord` : ''}</div>}
         {s.pos && <a className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} href={`https://www.google.com/maps/search/?api=1&query=${s.pos.lat},${s.pos.lon}`} target="_blank" rel="noreferrer">Voir où est mon chauffeur</a>}
         {s.status === 'done' && d?.googleReview && <a className="btn big full" style={{ background: '#07090b', color: '#f4f6f8' }} href={d.googleReview} target="_blank" rel="noreferrer">★ Laisser un avis Google</a>}
+        {['pending', 'accepted', 'enroute'].includes(s.status) && <ClientTools id={id} lang="fr" onCancelled={() => setS({ ...s, status: 'cancelled' })} />}
         <div style={{ fontWeight: 700, marginTop: 6 }}>Messages</div>
         <Chat light me="client" messages={msgs} quick={["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?']} onSend={send} />
         {d?.slug && <a className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} href={`/r/${d.slug}?src=client`}>Réserver à nouveau avec {d.name}</a>}

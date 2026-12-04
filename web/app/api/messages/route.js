@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { serviceClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
+import { pushMessage } from '@/lib/notify';
 
 export const dynamic = 'force-dynamic';
 const okId = (id) => /^[0-9a-f-]{36}$/.test(id || '');
@@ -39,5 +40,6 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Trop de messages, patientez un peu' }, { status: 429 });
   }
   await serviceClient().from('booking_messages').insert({ booking_id: b.booking, sender: 'client', body, quick: Boolean(b.quick) });
+  await pushMessage(b.booking, 'client', body).catch(() => {});
   return NextResponse.json({ messages: (await load(b.booking)).messages });
 }

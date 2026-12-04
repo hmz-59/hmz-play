@@ -1,0 +1,24 @@
+import { NextResponse } from 'next/server';
+import { serviceClient, configured } from '@/lib/supa';
+import { notConfigured } from '@/lib/auth';
+import { notifyUser } from '@/lib/push';
+
+export const dynamic = 'force-dynamic';
+
+// Annulation par le client (lien secret de sa réservation). Frais du chauffeur si la course confirmée commence dans moins de 2 h.
+export async function POST(req) {
+  if (!configured) return notConfigured();
+  const b = await req.json().catch(() => ({}));
+  if (!/^[0-9a-f-]{36}$/.test(b.booking || '')) return NextResponse.json({ error: 'Introuvable' }, { status: 404 });
+  const svc = serviceClient();
+  const { data: bk } = await svc.from('bookings').select('*').eq('id', b.booking).maybeSingle();
+  if (!bk || !['pending', 'accepted'].includes(bk.status)) return NextResponse.json({ error: 'Cette course ne peut plus être annulée' }, { status: 400 });
+  const { data: r } = await svc.from('rates').select('cancel_fee').eq('driver_id', bk.driver_id).maybeSingle();
+  const late = bk.status === 'accepted' && Date.parse(bk.pickup_at) - Date.now() < 2 * 36e5;
+  const fee = late ? Number(r?.cancel_fee || 0) : 0;
+  if (b.check) return NextResponse.json({ fee });
+  await svc.from('bookings').update({ status: 'cancelled', price_detail: { ...(bk.price_detail || {}), cancelFee: fee } }).eq('id', bk.id);
+  await svc.from('booking_messages').insert({ booking_id: bk.id, sender: 'system', body: fee ? `Annulée par le client. Frais d'annulation : ${fee} €.` : 'Annulée par le client.' });
+  await notifyUser(bk.driver_id, { title: 'Course annulée par le client', body: `${bk.guest_name || 'Client'} · ${new Date(bk.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' })}${fee ? ` · frais ${fee} €` : ''}`, url: '/app?tab=resa' }).catch(() => {});
+  return NextResponse.json({ ok: true, fee });
+}

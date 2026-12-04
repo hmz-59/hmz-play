@@ -169,6 +169,48 @@ object Sync {
             costPerKm = rates?.optDouble("costPerKm", 0.15) ?: 0.15,
             target = rates?.optDouble("targetHourly", 30.0) ?: 30.0,
         )
+        app?.let { ctx ->
+            runCatching { applyAlerts(ctx, j.getJSONObject("profile").optJSONObject("alerts")) }
+            runCatching { reminders(ctx, all) }
+        }
         _status.value = "Relié au téléphone"
+    }
+
+    /** Same choices as the phone: types, how long before, reminders. Applied only when they change on the phone. */
+    private fun applyAlerts(ctx: Context, a: JSONObject?) {
+        if (a == null) return
+        val sig = a.toString()
+        if (p(ctx).getString("srv_alerts", null) == sig) return
+        p(ctx).edit().putString("srv_alerts", sig).apply()
+        val offs = a.optJSONArray("offsets")?.let { o -> (0 until o.length()).map { o.optInt(it) }.toSet() } ?: emptySet()
+        val ev = a.optBoolean("shows", true) || a.optBoolean("matches", true)
+        LiveAlerts.setType(ctx, "trains", a.optBoolean("trains", true))
+        LiveAlerts.setType(ctx, "flights", a.optBoolean("flights", true))
+        LiveAlerts.setType(ctx, "ev_start", ev)
+        LiveAlerts.setType(ctx, "ev_end", ev)
+        LiveAlerts.setOffsets(ctx, offs)
+        LiveAlerts.setEnabled(ctx, offs.isNotEmpty())
+        val r = a.optJSONArray("reminderOffsets")?.let { o -> (0 until o.length()).map { o.optInt(it).toString() }.toSet() } ?: emptySet()
+        p(ctx).edit().putBoolean("reminders", a.optBoolean("reminders", true)).putStringSet("reminder_offsets", r).apply()
+    }
+
+    /** "Course dans 15 min" on the car screen, at the moments the driver chose. */
+    private fun reminders(ctx: Context, all: List<Booking>) {
+        if (!p(ctx).getBoolean("reminders", true)) return
+        val offs = p(ctx).getStringSet("reminder_offsets", setOf("60", "15"))!!.mapNotNull { it.toIntOrNull() }
+        val fired = p(ctx).getStringSet("reminded", emptySet())!!.toMutableSet()
+        val now = java.time.LocalDateTime.now()
+        all.filter { it.status == "accepted" }.forEach { b ->
+            val at = runCatching { java.time.LocalDateTime.parse("${b.date}T${b.time}") }.getOrNull() ?: return@forEach
+            val left = java.time.Duration.between(now, at).toMinutes().toInt()
+            offs.filter { left in (it - 10)..it }.forEach { o ->
+                val k = "${b.id}:$o"
+                if (fired.add(k)) LiveAlerts.remind(
+                    LiveAlert(LiveItem.Kind.EVENT, "COURSE DANS ${if (o >= 60) "${o / 60} H" else "$o MIN"}", at, b.from,
+                        listOfNotNull("${b.name} · ${b.time}", "${b.from} → ${b.to}", b.price?.let { "$it €" }), null, null, o),
+                )
+            }
+        }
+        p(ctx).edit().putStringSet("reminded", fired.toList().takeLast(200).toSet()).apply()
     }
 }

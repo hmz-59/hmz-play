@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Address from '../r/[slug]/Address';
 import Chat from '@/components/Chat';
+import { enablePush } from '@/lib/pushClient';
 
 const STATUS = { pending: 'En attente', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Terminée', refused: 'Personne de dispo', cancelled: 'Annulée' };
 const COLOR = { pending: 'var(--orange)', refused: 'var(--red)', cancelled: 'var(--muted)' };
@@ -176,6 +177,8 @@ function Bills({ data }) {
   );
 }
 
+function alertBox(r) { const el = document.getElementById('push-msg'); if (el) el.textContent = r.ok ? 'Notifications activées ✓' : r.error === 'ios' ? 'Sur iPhone : ajoutez d’abord le site à l’écran d’accueil.' : 'Notifications refusées par le navigateur.'; }
+
 function Settings({ data, act }) {
   const [f, setF] = useState({ ...data.partner });
   const [saved, setSaved] = useState(false);
@@ -192,7 +195,9 @@ function Settings({ data, act }) {
         <label className="field">E-mail de facturation<input type="email" value={f.billingEmail} onChange={set('billingEmail')} /></label>
         <label className="check"><input type="checkbox" checked={f.monthly} onChange={set('monthly')} />Une facture par mois (sinon une par course)</label>
       </div>
+      <button type="button" className="btn full" onClick={async () => { const r = await enablePush(); alertBox(r); }}>Recevoir les notifications sur cet appareil</button>
       {data.isAdmin && <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer'}</button>}
+      <div id="push-msg" className="muted small" />
       <button type="button" className="btn danger full" onClick={logout}>Se déconnecter</button>
     </form>
   );

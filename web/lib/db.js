@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { serviceClient } from './supa';
 import { mailAccepted, mailNote } from './mail';
+import { pushStatus, pushMessage, pushOffers } from './notify';
 
 // ---------- helpers ----------
 const TZ = 'Europe/Paris';
@@ -27,8 +28,8 @@ export async function ensureDriver(uid, user) {
   if (m) return m;
   const p = must(await svc.from('profiles').select('*').eq('id', uid).single());
   const meta = user?.user_metadata || {};
-  if (p.role !== 'driver' || (!p.phone && meta.phone)) {
-    await svc.from('profiles').update({ role: 'driver', phone: p.phone || clean(meta.phone, 30) || null }).eq('id', uid);
+  if (p.role === 'client' || (!p.phone && meta.phone)) {
+    await svc.from('profiles').update({ role: p.role === 'client' ? 'driver' : p.role, phone: p.phone || clean(meta.phone, 30) || null }).eq('id', uid);
   }
   const base = slugify(p.first_name || (p.email || '').split('@')[0]);
   let slug = base; let i = 2;
@@ -51,6 +52,7 @@ const docStatus = (d) => (d.type === 'devis'
 export async function snapshot({ sb, uid, user }) {
   const m = await ensureDriver(uid, user);
   await serviceClient().rpc('advance_offers');
+  pushOffers().catch(() => {});
   const since = startOfParisDay();
   const [p, co, vehicles, rates, fixed, device, bookings, docs, quick] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid).single().then(must),
@@ -86,7 +88,7 @@ export async function snapshot({ sb, uid, user }) {
     id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
     from: b.from_address, to: b.to_address, name: b.guest_name || 'Client', phone: b.guest_phone || '', email: b.guest_email || '',
     passengers: b.passengers, flight: b.flight_number || '', note: b.note || '', weekly: b.weekly || Boolean(b.recurrence_id),
-    lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'cancelled' || b.status === 'no_show' ? 'refused' : b.status,
+    lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'no_show' ? 'cancelled' : b.status,
     price: b.price_final ?? b.price_estimate ?? null, payment: b.payment_method,
     bon: byBooking[b.id]?.bon ? { num: byBooking[b.id].bon } : null,
     noteNum: byBooking[b.id]?.note || byBooking[b.id]?.facture || null,
@@ -130,8 +132,9 @@ export async function snapshot({ sb, uid, user }) {
     rates: {
       pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 1.5), minimum: Number(rates?.minimum ?? 12),
       costPerKm: Number(rates?.cost_per_km ?? 0.15), targetHourly: Number(rates?.target_hourly ?? 30), countReturn: Boolean(rates?.count_return),
-      notesAlways: Boolean(rates?.notes_always), nightPct: Number(rates?.surcharges?.night?.pct ?? 0), sundayPct: Number(rates?.surcharges?.sunday_pct ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
+      notesAlways: Boolean(rates?.notes_always), cancelFee: Number(rates?.cancel_fee ?? 0), nightPct: Number(rates?.surcharges?.night?.pct ?? 0), sundayPct: Number(rates?.surcharges?.sunday_pct ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
     },
+    alerts: { trains: true, flights: true, shows: true, matches: true, reminders: true, offsets: [60, 30, 10], reminderOffsets: [60, 15], push: true, ...(m.alerts || {}) },
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
   };
   // ---- équipe : flotte et collègues ----
@@ -222,7 +225,7 @@ export async function act(ctx, a) {
     if (!b) throw new Error('Réservation introuvable');
     return b;
   };
-  const setStatus = async (id, patch) => must(await sb.from('bookings').update(patch).eq('id', id).eq('driver_id', uid));
+  const setStatus = async (id, patch) => { must(await sb.from('bookings').update(patch).eq('id', id).eq('driver_id', uid)); if (patch.status) await pushStatus(id, patch.status).catch(() => {}); };
   const pos = async (id) => {
     if (a.lat && a.lon) must(await sb.from('live_positions').upsert({ booking_id: id, lat: num(a.lat), lon: num(a.lon), at: new Date().toISOString() }));
   };
@@ -308,7 +311,8 @@ export async function act(ctx, a) {
       const o = must(await svc.from('booking_offers').select('*').eq('booking_id', a.id).eq('driver_id', uid).eq('status', 'offered').maybeSingle());
       if (!o) throw new Error('Offre expirée ou déjà prise');
       must(await svc.from('booking_offers').update({ status: a.accept ? 'accepted' : 'declined' }).eq('booking_id', a.id).eq('driver_id', uid));
-      if (!a.accept) await svc.rpc('advance_offers');
+      if (!a.accept) { await svc.rpc('advance_offers'); await pushOffers().catch(() => {}); }
+      else await pushStatus(a.id, 'accepted').catch(() => {});
       break;
     }
     case 'partner': {
@@ -328,6 +332,7 @@ export async function act(ctx, a) {
       const body = clean(a.body, 1000);
       if (!body) throw new Error('Message vide');
       must(await serviceClient().from('booking_messages').insert({ booking_id: b.id, sender: 'driver', body, quick: Boolean(a.quick) }));
+      await pushMessage(b.id, 'driver', body).catch(() => {});
       break;
     }
     case 'read': {
@@ -375,13 +380,23 @@ export async function act(ctx, a) {
         must(await svc.from('rates').upsert({
           driver_id: uid, pickup: Math.max(0, num(r.pickup)), per_km: Math.max(0, num(r.perKm, 1.5)), minimum: Math.max(0, num(r.minimum, 12)),
           cost_per_km: Math.max(0, num(r.costPerKm, 0.15)), target_hourly: Math.max(0, num(r.targetHourly, 30)),
-          count_return: Boolean(r.countReturn), notes_always: Boolean(r.notesAlways),
+          count_return: Boolean(r.countReturn), notes_always: Boolean(r.notesAlways), cancel_fee: Math.max(0, num(r.cancelFee)),
           surcharges: { night: { from: '22:00', to: '06:00', pct: Math.min(100, Math.max(0, num(r.nightPct))) }, sunday_pct: Math.min(100, Math.max(0, num(r.sundayPct))) },
         }));
         must(await svc.from('fixed_fares').delete().eq('driver_id', uid));
         const ff = (r.fixed || []).slice(0, 12).map((f) => ({ driver_id: uid, label: clean(f.label, 60), price: Math.max(0, num(f.price)) })).filter((f) => f.label);
         if (ff.length) must(await svc.from('fixed_fares').insert(ff));
       }
+      break;
+    }
+    case 'alerts': {
+      const x = a.alerts || {};
+      const pick = (arr, allowed) => [...new Set((Array.isArray(arr) ? arr : []).map(Number).filter((n) => allowed.includes(n)))].sort((p, q) => q - p);
+      must(await serviceClient().from('company_members').update({ alerts: {
+        trains: x.trains !== false, flights: x.flights !== false, shows: x.shows !== false, matches: x.matches !== false,
+        reminders: x.reminders !== false, push: x.push !== false,
+        offsets: pick(x.offsets, [120, 90, 60, 30, 15, 10, 5]), reminderOffsets: pick(x.reminderOffsets, [1440, 120, 60, 30, 15, 5]),
+      } }).eq('company_id', m.company_id).eq('user_id', uid));
       break;
     }
     case 'carkey': {
@@ -435,7 +450,7 @@ export async function driverBySlug(slug) {
       slug: m.slug, name: p.first_name || 'Chauffeur', city: m.city || '',
       car: v ? `${v.brand || ''} ${v.model || ''}`.trim() : '', color: v?.color || '', seats: v?.seats || 4,
       googleReview: m.google_review_url || '',
-      rates: { pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 0), minimum: Number(rates?.minimum ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })) },
+      rates: { pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 0), minimum: Number(rates?.minimum ?? 0), cancelFee: Number(rates?.cancel_fee ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })) },
     },
   };
 }

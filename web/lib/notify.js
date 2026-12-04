@@ -1,0 +1,53 @@
+import { serviceClient } from './supa';
+import { notifyUser, notifyBooking } from './push';
+
+const svc = () => serviceClient();
+const when = (iso) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+async function partnerUsers(partnerId) {
+  if (!partnerId) return [];
+  const { data } = await svc().from('partner_members').select('user_id').eq('partner_id', partnerId);
+  return (data || []).map((x) => x.user_id);
+}
+
+// au chauffeur : nouvelle demande directe
+export async function pushNewBooking(b) {
+  const price = b.price_estimate ? ` · ${Number(b.price_estimate)} €` : '';
+  return notifyUser(b.driver_id, { title: 'Nouvelle réservation', body: `${when(b.pickup_at)} · ${b.from_address} → ${b.to_address}${price}`, url: '/app?tab=resa', tag: `resa-${b.id}` });
+}
+
+// offres d'hôtel nouvellement proposées (cascade) : une notification par chauffeur concerné
+export async function pushOffers() {
+  const { data: offers } = await svc().from('booking_offers').select('booking_id, driver_id, expires_at').eq('status', 'offered').eq('notified', false);
+  for (const o of offers || []) {
+    const { data: b } = await svc().from('bookings').select('*, partners(name)').eq('id', o.booking_id).maybeSingle();
+    if (b) await notifyUser(o.driver_id, { title: `Offre de ${b.partners?.name || 'un hôtel'}`, body: `${when(b.pickup_at)} · ${b.to_address} · 5 min pour répondre`, url: '/app?tab=resa', tag: `offre-${b.id}` });
+    await svc().from('booking_offers').update({ notified: true }).eq('booking_id', o.booking_id).eq('driver_id', o.driver_id);
+  }
+}
+
+const STATUS_TXT = {
+  accepted: 'Votre course est confirmée', refused: 'Le chauffeur n’est pas disponible', enroute: 'Votre chauffeur est en route',
+  arrived: 'Votre chauffeur est arrivé', done: 'Course terminée, merci !', cancelled: 'Course annulée',
+};
+
+// au client (sa course) et à l'hôtel qui a réservé
+export async function pushStatus(bookingId, status) {
+  const txt = STATUS_TXT[status]; if (!txt) return;
+  const { data: b } = await svc().from('bookings').select('id, partner_id, guest_name, pickup_at').eq('id', bookingId).maybeSingle();
+  if (!b) return;
+  await notifyBooking(b.id, { title: txt, body: when(b.pickup_at), url: `/suivi/${b.id}`, tag: `suivi-${b.id}` });
+  for (const u of await partnerUsers(b.partner_id)) await notifyUser(u, { title: `${b.guest_name || 'Client'} : ${txt.toLowerCase()}`, body: when(b.pickup_at), url: '/hotel', tag: `suivi-${b.id}` });
+}
+
+// message dans la discussion d'une course
+export async function pushMessage(bookingId, from, body) {
+  const { data: b } = await svc().from('bookings').select('id, driver_id, partner_id, guest_name').eq('id', bookingId).maybeSingle();
+  if (!b) return;
+  if (from === 'driver') {
+    await notifyBooking(b.id, { title: 'Message de votre chauffeur', body, url: `/suivi/${b.id}`, tag: `msg-${b.id}` });
+    for (const u of await partnerUsers(b.partner_id)) await notifyUser(u, { title: 'Message du chauffeur', body, url: '/hotel', tag: `msg-${b.id}` });
+  } else {
+    await notifyUser(b.driver_id, { title: `Message de ${b.guest_name || 'votre client'}`, body, url: '/app?tab=resa', tag: `msg-${b.id}` });
+  }
+}

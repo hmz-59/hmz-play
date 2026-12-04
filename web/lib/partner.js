@@ -1,6 +1,7 @@
 import { serviceClient } from './supa';
 import { clean, num, today, parisToISO, driverBySlug } from './db';
 import { quote } from './quote';
+import { pushNewBooking, pushOffers, pushMessage, pushStatus } from './notify';
 
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 const TZ = 'Europe/Paris';
@@ -23,6 +24,7 @@ export async function partnerSnapshot(uid, user) {
   const svc = serviceClient();
   const pm = await ensurePartner(uid, user);
   await svc.rpc('advance_offers');
+  await pushOffers().catch(() => {});
   const [p, links, bookings, docs, team] = await Promise.all([
     svc.from('partners').select('*').eq('id', pm.partner_id).single().then(must),
     svc.from('partner_drivers').select('*').eq('partner_id', pm.partner_id).order('position').then(must),
@@ -111,10 +113,12 @@ export async function partnerAct(uid, user, a) {
       const q = d ? await quote(d, { from: row.from_address, to: row.to_address, date, time, fromLat: a.fromLat, fromLon: a.fromLon, toLat: a.toLat, toLon: a.toLon }).catch(() => null) : null;
       if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon });
       if (chosen) { row.driver_id = chosen.driver_id; row.company_id = fm.company_id; }
-      const b = must(await svc.from('bookings').insert(row).select('id').single());
+      const b = must(await svc.from('bookings').insert(row).select('*').single());
+      if (chosen) await pushNewBooking(b).catch(() => {});
       if (!chosen) {
         must(await svc.from('booking_offers').insert(accepted.map((x, k) => ({ booking_id: b.id, driver_id: x.driver_id, position: k + 1, status: 'waiting' }))));
         await svc.rpc('advance_offers');
+        await pushOffers().catch(() => {});
       }
       break;
     }
@@ -130,6 +134,7 @@ export async function partnerAct(uid, user, a) {
       if (!b) throw new Error('Course introuvable');
       const body = clean(a.body, 1000); if (!body) throw new Error('Message vide');
       must(await svc.from('booking_messages').insert({ booking_id: b.id, sender: 'client', body, quick: Boolean(a.quick) }));
+      await pushMessage(b.id, 'client', body).catch(() => {});
       break;
     }
     default: throw new Error('Action inconnue');
