@@ -54,9 +54,12 @@ class SplitService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
+        // Nos propres fenêtres (barre, carte de réservation, alertes) ne veulent pas dire que HMZ Play est revenu devant :
+        // seul l'écran HMZ Play lui-même (une Activity) compte.
+        if (pkg == packageName && event.className?.toString()?.endsWith("Activity") != true) return
         if (pkg == lastPkg) return
         when {
-            pkg == packageName -> { lastPkg = pkg; dock?.hide() }
+            pkg == packageName -> { lastPkg = pkg; dock?.hide(); com.hmz.play.pro.Popup.poke() }
             pkg in homes -> { lastPkg = pkg; hmz?.hide(); dock?.hide() }
             // Ignore system bars, keyboards, dialogs: they don't change the app on screen.
             packageManager.getLaunchIntentForPackage(pkg) == null -> Unit
