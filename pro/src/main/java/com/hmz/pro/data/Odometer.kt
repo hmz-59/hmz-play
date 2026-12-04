@@ -46,7 +46,14 @@ object Odometer {
         _today.value = Today(day, meters / 1000, (seconds / 60).toInt())
     }
 
-    private val listener = LocationListener { loc -> onLocation(loc) }
+    private val listener = object : LocationListener {
+        override fun onLocationChanged(location: Location) = onLocation(location)
+        // obligatoires sur Android 9 et avant (sinon plantage quand le GPS s'allume ou s'éteint)
+        override fun onProviderEnabled(provider: String) = Unit
+        override fun onProviderDisabled(provider: String) = Unit
+        @Deprecated("Android < 10")
+        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+    }
 
     private fun onLocation(loc: Location) {
         val c = ctx ?: return
