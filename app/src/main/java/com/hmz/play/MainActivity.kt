@@ -101,6 +101,7 @@ open class MainActivity : ComponentActivity() {
         Shell.hmzVisible = true
         enterSoundMode()
         SplitService.instance?.refresh()
+        com.hmz.play.pro.Popup.poke()
     }
 
     override fun onStop() {
@@ -109,6 +110,7 @@ open class MainActivity : ComponentActivity() {
         com.hmz.play.data.BlackBox.flush()
         Shell.hmzVisible = com.hmz.play.data.SoundMode.active()
         SplitService.instance?.refresh()
+        com.hmz.play.pro.Popup.poke()
     }
 
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
@@ -148,6 +150,8 @@ open class MainActivity : ComponentActivity() {
         i.getStringExtra("hmz_screen")?.let { s -> com.hmz.play.ui.Screen.entries.firstOrNull { it.name == s }?.let { com.hmz.play.ui.NavRequest.screen = it } }
         when (i.getStringExtra("hmz_demo")) {
             "alert" -> com.hmz.play.data.LiveAlerts.demo()
+            // vérification automatique : relie l'écran à un faux serveur de test
+            "server" -> com.hmz.play.pro.Sync.save(this, i.getStringExtra("hmz_server").orEmpty(), i.getStringExtra("hmz_key").orEmpty())
             "doors" -> com.hmz.play.data.Doors.demo()
             "nav" -> com.hmz.play.data.Split.navigateTo(this, "Gare Lille Europe")
             "sign" -> com.hmz.play.ui.VtcState.signName = "M. Dupont"

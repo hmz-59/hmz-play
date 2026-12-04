@@ -18,6 +18,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val p = ctx.getSharedPreferences("pro", Context.MODE_PRIVATE)
         if (!p.getBoolean("autostart", true)) return
+        // tout est maintenant dans HMZ Play : l'ancienne appli séparée ne se lance plus toute seule
+        if (runCatching { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo("com.hmz.play", 0)) >= 54 }.getOrDefault(false)) return
         val now = System.currentTimeMillis()
         if (now - p.getLong("last_auto", 0) < 60_000) return       // several signals for the same start
         p.edit().putLong("last_auto", now).apply()

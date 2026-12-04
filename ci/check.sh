@@ -58,6 +58,34 @@ adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 15; shot 06
 # open another app to see the dock (CarPlay bar)
 adb shell am start -a android.settings.SETTINGS; sleep 4; shot 07_dock_over_other_app
 adb shell input keyevent KEYCODE_HOME; sleep 4; shot 08_after_home_key
+# ---- réservations : faux serveur, carte par-dessus une autre appli, bouton Accepter, liaison ----
+python3 ci/mock_server.py $OUT/mock.log > /dev/null 2>&1 &
+sleep 2
+adb shell am start -n $PKG/.MainActivity --es hmz_demo server --es hmz_server http://10.0.2.2:8765 --es hmz_key TESTKEY
+sleep 30; shot 11_home_relie
+adb shell am start -a android.settings.SETTINGS; sleep 4
+touch $OUT/mock.log.flag
+sleep 30; shot 12_reservation_par_dessus_une_appli
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > $OUT/ui_popup.xml
+B=$(python3 -c "
+import re,sys
+x=open('$OUT/ui_popup.xml').read()
+m=re.search(r'text=\"Accepter\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
+print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
+echo "accept_button=$B" >> $OUT/mock.log
+[ -n "$B" ] && adb shell input tap $B
+sleep 8; shot 13_apres_accepter
+adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 25; shot 14_home_course_acceptee
+adb shell am start -n $PKG/.MainActivity --es hmz_screen SETTINGS; sleep 5; shot 15_reglages_compte_sons
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > $OUT/ui_settings.xml
+B=$(python3 -c "
+import re
+x=open('$OUT/ui_settings.xml').read()
+m=re.search(r'text=\"Relier un autre téléphone\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
+print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
+[ -n "$B" ] && adb shell input tap $B
+sleep 6; shot 16_liaison_qr
+adb shell input swipe 1000 620 1000 300 500; sleep 2; shot 17_sons
 {
   echo "=== crashes ==="
   adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in" -A25 | head -200
@@ -65,6 +93,10 @@ adb shell input keyevent KEYCODE_HOME; sleep 4; shot 08_after_home_key
   adb logcat -d | grep -iE "hmz|com\.hmz" | grep -E " [EW] " | head -150
   echo "=== process alive ==="
   adb shell pidof $PKG
+  echo "=== mock server log ==="
+  cat $OUT/mock.log
+  echo "=== sound errors ==="
+  adb logcat -d | grep -iE "MediaPlayer|AudioTrack" | grep -E " [EW] " | head -20
   echo "=== crash file ==="
   adb shell run-as $PKG sh -c 'ls -R files; cat files/crash*.txt 2>/dev/null' | head -80
 } > $OUT/report.txt 2>&1
