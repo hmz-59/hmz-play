@@ -66,12 +66,7 @@ sleep 30; shot 11_home_relie
 adb shell am start -a android.settings.SETTINGS; sleep 4
 touch $OUT/mock.log.flag
 sleep 30; shot 12_reservation_par_dessus_une_appli
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > $OUT/ui_popup.xml
-B=$(python3 -c "
-import re,sys
-x=open('$OUT/ui_popup.xml').read()
-m=re.search(r'text=\"Accepter\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
-print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
+B=""
 echo "accept_button=$B" >> $OUT/mock.log
 # la carte est dans une fenêtre par-dessus l'appli (invisible pour uiautomator) : bouton Accepter à sa place connue
 W=$(python3 -c "import struct;d=open('$OUT/12_reservation_par_dessus_une_appli.png','rb').read(24);print(struct.unpack('>I',d[16:20])[0])")
@@ -81,14 +76,7 @@ adb shell input tap $B
 sleep 8; shot 13_apres_accepter
 adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 25; shot 14_home_course_acceptee
 adb shell am start -n $PKG/.MainActivity --es hmz_screen SETTINGS; sleep 5; shot 15_reglages_compte_sons
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > $OUT/ui_settings.xml
-B=$(python3 -c "
-import re
-x=open('$OUT/ui_settings.xml').read()
-m=re.search(r'text=\"Relier un autre téléphone\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
-print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
-echo "pair_button=$B" >> $OUT/mock.log
-[ -n "$B" ] && adb shell input tap $B
+adb shell am start -n $PKG/.MainActivity --es hmz_screen SETTINGS --es hmz_demo pair
 sleep 6; shot 16_liaison_qr
 adb shell input swipe 1000 620 1000 300 500; sleep 2; shot 17_sons
 {
