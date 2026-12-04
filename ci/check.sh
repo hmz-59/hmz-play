@@ -63,7 +63,7 @@ python3 ci/mock_server.py $OUT/mock.log > /dev/null 2>&1 &
 sleep 2
 adb shell am start -n $PKG/.MainActivity --es hmz_demo server --es hmz_server http://10.0.2.2:8765 --es hmz_key TESTKEY
 sleep 30; shot 11_home_relie
-adb shell am start -a android.settings.SETTINGS; sleep 4
+adb shell monkey -p com.google.android.apps.maps -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 8
 touch $OUT/mock.log.flag
 sleep 30; shot 12_reservation_par_dessus_une_appli
 B=""
