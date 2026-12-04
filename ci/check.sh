@@ -84,9 +84,11 @@ adb emu geo fix 3.0573 50.6292 >/dev/null 2>&1
 adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 4
 adb emu geo fix 3.0575 50.6295 >/dev/null 2>&1
 adb shell am start -n $PKG/.MainActivity --es hmz_demo guide --es hmz_dest "Gare Lille Flandres"
-sleep 15; shot 18_gps_hmz
+sleep 15; date; shot 18_gps_hmz
 adb emu geo fix 3.0600 50.6310 >/dev/null 2>&1; sleep 6; shot 19_gps_hmz_suivi
 {
+  echo "=== hmz crash stacks ==="
+  adb logcat -d -b crash | grep -A40 "Process: com.hmz.play" | head -160
   echo "=== crashes ==="
   adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in" -A25 | head -200
   echo "=== HMZ warnings/errors ==="
