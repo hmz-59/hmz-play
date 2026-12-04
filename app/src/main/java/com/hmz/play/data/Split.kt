@@ -101,8 +101,21 @@ object Split {
     @Volatile
     var autoOpenedThisBoot = false
 
+    /** GPS choisi par le chauffeur (demandé à la première ouverture). */
+    fun navChoice(ctx: Context): String? =
+        prefs(ctx).getString("nav_pkg", null)?.takeIf { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+    fun setNavChoice(ctx: Context, pkg: String) = prefs(ctx).edit().putString("nav_pkg", pkg).apply()
+
+    /** GPS installés sur la tablette : les connus d'abord, puis tout ce qui ouvre une adresse. */
+    fun navApps(ctx: Context): List<Pair<String, String>> {
+        val pm = ctx.packageManager
+        val geo = runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:50.63,3.06?q=Lille")), 0).map { it.activityInfo.packageName } }.getOrDefault(emptyList())
+        return (NAVIGATION + geo).distinct().filter { it != ctx.packageName && pm.getLaunchIntentForPackage(it) != null }
+            .map { p -> (runCatching { pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)) to p }
+    }
+
     fun navPackage(ctx: Context): String? =
-        NAVIGATION.firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+        navChoice(ctx) ?: NAVIGATION.firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
 
     fun serviceEnabled(): Boolean = SplitService.instance != null
 
@@ -119,6 +132,15 @@ object Split {
     fun navigateTo(ctx: Context, destination: String) {
         val q = Uri.encode(destination.trim())
         addRecent(ctx, destination.trim())
+        val p = navPackage(ctx)
+        if (p != null && p != WAZE) {
+            openNavigation(ctx, intents = listOfNotNull(
+                if (p == "com.google.android.apps.maps") Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q")).setPackage(p) else null,
+                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$q")).setPackage(p),
+                Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$q")),
+            ))
+            return
+        }
         openNavigation(
             ctx,
             intents = listOf(
@@ -134,6 +156,15 @@ object Split {
     fun navigateToCoords(ctx: Context, lat: Double, lon: Double, label: String) {
         if (lat.isNaN() || lon.isNaN()) { navigateTo(ctx, label); return }
         val ll = "%.6f,%.6f".format(java.util.Locale.US, lat, lon)
+        val p = navPackage(ctx)
+        if (p != null && p != WAZE) {
+            openNavigation(ctx, intents = listOfNotNull(
+                if (p == "com.google.android.apps.maps") Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$ll")).setPackage(p) else null,
+                Intent(Intent.ACTION_VIEW, Uri.parse("geo:$ll?q=$ll(${Uri.encode(label)})")).setPackage(p),
+                Intent(Intent.ACTION_VIEW, Uri.parse("geo:$ll?q=$ll(${Uri.encode(label)})")),
+            ))
+            return
+        }
         openNavigation(
             ctx,
             intents = listOf(
@@ -161,8 +192,9 @@ object Split {
     fun setWork(ctx: Context, v: String) = prefs(ctx).edit().putString("fav_work", v.trim()).apply()
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
-    fun autoOpen(ctx: Context) = prefs(ctx).getBoolean("auto_nav", true)
-    fun setAutoOpen(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("auto_nav", on).apply()
+    // Au démarrage on reste sur l'accueil HMZ (Waze en plein écran cachait tout) : à activer soi-même si on veut.
+    fun autoOpen(ctx: Context) = prefs(ctx).getBoolean("auto_nav_full", false)
+    fun setAutoOpen(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("auto_nav_full", on).apply()
     /** Ancien mode écran partagé : désactivé (jugé illisible), le GPS s'ouvre toujours en plein écran. */
     fun splitScreen(ctx: Context) = false
 
@@ -171,6 +203,11 @@ object Split {
      * Falls back to full screen when the tablet can't do split screen.
      */
     fun openNavigation(ctx: Context, pkg: String? = null, intent: Intent? = null, intents: List<Intent>? = null) {
+        // Première fois : on demande au chauffeur son GPS (Waze, Google Maps…), une seule fois.
+        if (pkg == null && intent == null && intents == null && navChoice(ctx) == null && navApps(ctx).size > 1 && ctx is Activity) {
+            com.hmz.play.ui.Setup.askGps = true
+            return
+        }
         val candidates = intents ?: listOfNotNull(intent ?: run {
             val p = pkg ?: navPackage(ctx) ?: run { Apps.openNavigation(ctx); return }
             ctx.packageManager.getLaunchIntentForPackage(p) ?: run { Apps.openNavigation(ctx); return }

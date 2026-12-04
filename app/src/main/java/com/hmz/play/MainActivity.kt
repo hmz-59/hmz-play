@@ -49,9 +49,15 @@ open class MainActivity : ComponentActivity() {
         }
         locationGranted = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         com.hmz.play.data.Prefs.load(this)
-        com.hmz.play.pro.Sync.start(this)
         com.hmz.play.pro.Popup.start(this)
         handleExtras(intent)
+        // Démarrage plus rapide : l'écran s'affiche d'abord, le reste se lance juste après.
+        window.decorView.postDelayed({
+            com.hmz.play.pro.Sync.start(this)
+            // mise en route tant qu'il manque le GPS, la barre par-dessus les applis ou le compte
+            if (com.hmz.play.data.Split.navChoice(this) == null || !com.hmz.play.data.Split.serviceEnabled() || !com.hmz.play.pro.Sync.configured(this))
+                com.hmz.play.ui.Setup.open = true
+        }, 2500)
 
         // Reload the app grid only when an app is installed or removed (not on every resume: faster).
         ContextCompat.registerReceiver(this, object : android.content.BroadcastReceiver() {
@@ -85,6 +91,7 @@ open class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(Unit) {
                     val missing = requiredPermissions().filterNot { granted(it) }
+                    kotlinx.coroutines.delay(300) // premier écran affiché avant de lancer Bluetooth, GPS, alertes…
                     if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray()) else startLink()
                 }
                 CarRoot(

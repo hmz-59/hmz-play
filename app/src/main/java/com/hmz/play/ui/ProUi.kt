@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +52,75 @@ import com.hmz.play.pro.Sync
 import com.hmz.play.pro.hourly
 
 private val Mint = Color(0xFF2EE6A8)
+
+/** Mise en route : choisir son GPS, relier son téléphone, activer la barre par-dessus les applis. */
+object Setup {
+    var open by mutableStateOf(false)
+    var askGps by mutableStateOf(false)
+}
+
+@Composable
+fun SetupSheet() {
+    val ctx = LocalContext.current
+    if (!Setup.open && !Setup.askGps) return
+    var tick by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val r by Sync.remote.collectAsStateWithLifecycle()
+    val bt by com.hmz.play.ble.CarBluetooth.connected.collectAsStateWithLifecycle()
+    val apps = remember(tick) { com.hmz.play.data.Split.navApps(ctx) }
+    val gps = remember(tick) { com.hmz.play.data.Split.navChoice(ctx) }
+    val bar = remember(tick) { com.hmz.play.data.Split.serviceEnabled() }
+    val linked = Sync.configured(ctx) && r != null
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).clickable(remember { MutableInteractionSource() }, null) { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 880.dp).fillMaxWidth(0.88f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF1C1C1E)).padding(24.dp)
+                .androidx_verticalScroll(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(if (Setup.askGps && !Setup.open) "Quel GPS veux-tu utiliser ?" else "Mise en route · une seule fois", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            // 1. GPS
+            Text("1 · Mon GPS ${if (gps != null) "✓" else ""}", color = if (gps != null) C.Green else Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            if (apps.isEmpty()) Text("Aucun GPS installé : Waze s'installera au premier appui sur Navigation.", color = C.Sub, fontSize = 15.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                apps.take(4).forEach { (label, pkg) ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (gps == pkg) C.Blue else Color(0xFF2C2C2E))
+                            .tap(0.96f) {
+                                com.hmz.play.data.Split.setNavChoice(ctx, pkg); tick++
+                                if (Setup.askGps && !Setup.open) { Setup.askGps = false; com.hmz.play.data.Split.openNavigation(ctx) }
+                            }.padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                }
+            }
+            if (Setup.open) {
+                // 2. barre HMZ par-dessus les applis
+                Text("2 · Barre HMZ par-dessus Waze et les autres applis ${if (bar) "✓" else ""}", color = if (bar) C.Green else Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                if (!bar) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Accessibilité → HMZ Play → Activer (sans ça, Waze cache tout et les réservations n'apparaissent pas par-dessus)", color = C.Sub, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    PillButton("Ouvrir", C.Blue) { com.hmz.play.data.Split.openAccessibilitySettings(ctx) }
+                }
+                // 3. téléphone
+                Text("3 · Mon iPhone en Bluetooth ${if (bt != null) "✓ $bt" else ""}", color = if (bt != null) C.Green else Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                if (bt == null) Text("Appels, messages et musique : connecte ton iPhone en Bluetooth à la tablette (Réglages Bluetooth de l'iPhone → nom de la tablette).", color = C.Sub, fontSize = 15.sp)
+                Text("4 · Mon compte chauffeur (réservations) ${if (linked) "✓" else ""}", color = if (linked) C.Green else Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                if (!linked) PairSettings()
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Btn(if (gps != null && bar && linked) "C'est parti" else "Plus tard", if (gps != null && bar && linked) Mint else Color(0xFF2C2C2E),
+                        if (gps != null && bar && linked) MintInk else Color.White, Modifier.weight(1f)) { Setup.open = false; Setup.askGps = false }
+                }
+            } else {
+                Btn("Annuler", Color(0xFF2C2C2E), modifier = Modifier.fillMaxWidth()) { Setup.askGps = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.androidx_verticalScroll(): Modifier = this.verticalScroll(androidx.compose.foundation.rememberScrollState())
 private val MintInk = Color(0xFF06140F)
 
 private fun dm(b: Booking) = b.date.drop(5).split('-').reversed().joinToString("/")
