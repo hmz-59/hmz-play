@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { driverBySlug, clean, parisToISO } from '@/lib/db';
 import { serviceClient, userClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
+import { quote } from '@/lib/quote';
 
 export const dynamic = 'force-dynamic';
 const SRC = { qr: 'qr', nfc: 'nfc', client: 'client_app', lien: 'link' };
@@ -26,6 +27,9 @@ export async function POST(req) {
   }
   row.pickup_at = parisToISO(date, time);
   if (new Date(row.pickup_at) < new Date(Date.now() - 10 * 60e3)) return NextResponse.json({ error: en ? 'This time has passed' : 'Cet horaire est déjà passé' }, { status: 400 });
+  // prix estimé et itinéraire calculés côté serveur (le client ne peut pas les modifier)
+  const q = await quote(d, { ...b, date, time }).catch(() => null);
+  if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon });
   // client connecté (appli client) : la résa est rattachée à son compte
   try { const { data: { user } } = await userClient().auth.getUser(); if (user && user.id !== row.driver_id) row.client_id = user.id; } catch {}
   const { data, error } = await serviceClient().from('bookings').insert(row).select('id').single();

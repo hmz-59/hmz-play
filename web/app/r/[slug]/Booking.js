@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Address from './Address';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
 const T = {
@@ -18,6 +19,7 @@ const T = {
     doneTxt: 'Merci ! Un avis aide beaucoup votre chauffeur.', review: 'Laisser un avis Google',
     away: (km) => `À environ ${km} km de vous`, map: 'Voir sur la carte', again: 'Réserver un autre trajet', space: 'Mon espace : mes chauffeurs et réservations',
     share: 'Recommander ce chauffeur', err: 'Pas de connexion, réessayez.',
+    estimate: 'Prix estimé', fixed: 'forfait', minimum: 'course minimum', confirmPrice: (n) => `${n} confirme le prix en acceptant. Paiement à bord.`,
   },
   en: {
     driver: 'Private driver', direct: 'Direct booking', onboard: 'Pay on board', noapp: 'No app needed',
@@ -34,6 +36,7 @@ const T = {
     doneTxt: 'Thank you! A review really helps your driver.', review: 'Leave a Google review',
     away: (km) => `About ${km} km from you`, map: 'See on the map', again: 'Book another ride', space: 'My space: my drivers and bookings',
     share: 'Recommend this driver', err: 'No connection, please retry.',
+    estimate: 'Estimated price', fixed: 'flat rate', minimum: 'minimum fare', confirmPrice: (n) => `${n} confirms the price when accepting. Pay on board.`,
   },
 };
 
@@ -46,6 +49,8 @@ function km(a, b) {
 
 export default function Booking({ d }) {
   const [lang, setLang] = useState('fr');
+  const [geo, setGeo] = useState({ from: null, to: null });
+  const [est, setEst] = useState(null);
   const [f, setF] = useState({ from: '', to: '', date: todayStr(), time: '', name: '', phone: '', email: '', passengers: 1, flight: '', weekly: false, note: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -89,13 +94,26 @@ export default function Booking({ d }) {
     navigator.geolocation.getCurrentPosition((p) => setMe({ lat: p.coords.latitude, lon: p.coords.longitude }), () => {}, { timeout: 8000 });
   }, [sent?.status]);
 
+  // prix estimé dès que départ et arrivée sont choisis
+  useEffect(() => {
+    setEst(null);
+    if (!f.from || !f.to || f.from.length < 4 || f.to.length < 4) return;
+    const id = setTimeout(async () => {
+      const r = await fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        slug: d.slug, from: f.from, to: f.to, date: f.date, time: f.time,
+        fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
+      if (r?.ok) setEst(await r.json());
+    }, 600);
+    return () => clearTimeout(id);
+  }, [f.from, f.to, f.date, f.time, geo, d.slug]);
+
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   async function submit(e) {
     e.preventDefault();
     setSending(true); setError('');
     const source = new URLSearchParams(location.search).get('src') || 'lien';
-    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, slug: d.slug, source, lang }) }).catch(() => null);
+    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, slug: d.slug, source, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
     setSending(false);
     if (!r) return setError(t.err);
     const j = await r.json();
@@ -145,8 +163,8 @@ export default function Booking({ d }) {
         {!sent && (
           <form onSubmit={submit} className="col" style={{ padding: 20 }}>
             <div style={{ fontSize: 22, fontWeight: 700 }}>{t.title}</div>
-            <label className="field">{t.from}<input required value={f.from} onChange={set('from')} placeholder={t.fromPh} /></label>
-            <label className="field">{t.to}<input required value={f.to} onChange={set('to')} placeholder={t.toPh} /></label>
+            <Address required label={t.from} value={f.from} placeholder={t.fromPh} onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
+            <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
             <div className="row">
               <label className="field grow">{t.day}<input required type="date" value={f.date} min={todayStr()} onChange={set('date')} /></label>
               <label className="field grow">{t.hour}<input required type="time" value={f.time} onChange={set('time')} /></label>
@@ -162,6 +180,18 @@ export default function Booking({ d }) {
             <label className="check"><input type="checkbox" checked={f.weekly} onChange={set('weekly')} />{t.weekly}</label>
             <label className="field">{t.note}<textarea value={f.note} onChange={set('note')} placeholder={t.notePh} /></label>
             {error && <div style={{ color: '#c0392b', fontWeight: 600 }}>{error}</div>}
+            {est && (
+              <div style={{ background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #dde3ea' }}>
+                <div className="row" style={{ alignItems: 'baseline' }}>
+                  <span style={{ fontWeight: 700, flex: 1 }}>{t.estimate}</span>
+                  <span className="num" style={{ fontSize: 28 }}>{est.price} €</span>
+                </div>
+                <div className="small" style={{ color: '#3d4652' }}>
+                  {est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}
+                </div>
+                <div className="small" style={{ color: '#3d4652' }}>{t.confirmPrice(d.name)}</div>
+              </div>
+            )}
             <button className="btn big full" disabled={sending} style={dark}>{sending ? t.sending : t.send}</button>
             <div className="small" style={{ color: '#3d4652', textAlign: 'center' }}>{t.noPay(d.name)}</div>
             {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (

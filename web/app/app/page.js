@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { profit } from '@/lib/route';
 
 const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée' };
 const COLOR = { pending: 'var(--orange)', refused: 'var(--red)' };
@@ -138,15 +139,51 @@ function BookingLine({ b }) {
   return (
     <div style={{ marginTop: 8 }}>
       <div style={{ fontSize: 17, fontWeight: 600 }}>{fmtDate(b.date)} · {b.time} · {b.name}{b.price ? ` · ${b.price} €` : ''}</div>
-      <div className="muted small">{b.from} → {b.to}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.flight ? ` · vol/train ${b.flight}` : ''}{b.weekly ? ' · chaque semaine' : ''}{b.lang === 'en' ? ' · EN' : ''}</div>
+      <div className="muted small">{b.from} → {b.to}{b.min ? ` · ${b.min} min · ${String(b.km).replace('.', ',')} km` : ''}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.flight ? ` · vol/train ${b.flight}` : ''}{b.weekly ? ' · chaque semaine' : ''}{b.lang === 'en' ? ' · EN' : ''}</div>
       {b.note && <div className="muted small">« {b.note} »</div>}
     </div>
   );
 }
 
 // ---------------- Réservations ----------------
+const VERDICT = { rentable: ['Rentable', 'var(--accent)', 'var(--on-accent)'], moyen: ['Moyen', 'var(--orange)', '#2a1a00'], peu_rentable: ['Peu rentable', 'var(--red)', '#2a0a07'] };
+
+function Profit({ b, price, approach, rates }) {
+  if (!b.km || !price) return null;
+  const p = profit({ price: Number(price), km: b.km, min: b.min || 0, approachKm: approach?.km || 0, approachMin: approach?.min || 0 }, rates);
+  const [label, color, on] = VERDICT[p.verdict];
+  return (
+    <div style={{ marginTop: 10, borderRadius: 14, padding: '10px 12px', border: `1.5px solid ${color}`, display: 'flex', gap: 10, alignItems: 'center' }}>
+      <span style={{ background: color, color: on, borderRadius: 10, padding: '5px 9px', fontWeight: 700, fontSize: 14 }}>{label}</span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 700 }}>≈ {p.hourly} €/h net · {String(p.net.toFixed(2)).replace('.', ',')} € gagnés</div>
+        <div className="muted small">{p.minutes} min au total{approach ? ` (approche ${approach.min} min)` : ''} · {p.km} km · frais {String(p.costs.toFixed(2)).replace('.', ',')} €</div>
+      </div>
+    </div>
+  );
+}
+
+function useApproach(list) {
+  const [approach, setApproach] = useState({});
+  const ids = list.filter((b) => b.fromLat && !approach[b.id]).map((b) => b.id).join(',');
+  useEffect(() => {
+    if (!ids || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const me = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      const out = {};
+      for (const b of list.filter((x) => ids.split(',').includes(x.id))) {
+        const r = await fetch(`https://data.geopf.fr/navigation/itineraire?resource=bdtopo-osrm&start=${me.lon},${me.lat}&end=${b.fromLon},${b.fromLat}&profile=car&optimization=fastest&distanceUnit=kilometer&timeUnit=minute&getSteps=false`).then((x) => x.json()).catch(() => null);
+        if (r && Number.isFinite(r.distance)) out[b.id] = { km: Math.round(r.distance * 10) / 10, min: Math.round(r.duration) };
+      }
+      setApproach((a) => ({ ...a, ...out }));
+    }, () => {}, { timeout: 8000, maximumAge: 120000 });
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  return approach;
+}
+
 function Bookings({ data, act, openDoc }) {
   const [prices, setPrices] = useState({});
+  const approach = useApproach(data.bookings.filter((b) => b.status === 'pending'));
   const [qr, setQr] = useState('');
   const [filter, setFilter] = useState('open');
   const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.profile.slug}` : '';
@@ -169,7 +206,8 @@ function Bookings({ data, act, openDoc }) {
           <div className="muted small">{b.phone}{b.bon ? ` · Bon ${b.bon.num}` : ''}</div>
           {b.status === 'pending' && (
             <>
-              <label className="field" style={{ marginTop: 10 }}>Prix de la course (€)<input inputMode="numeric" placeholder="ex. 32" value={prices[b.id] || ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} /></label>
+              <Profit b={b} price={prices[b.id] ?? b.estimate} approach={approach[b.id]} rates={data.profile.rates} />
+              <label className="field" style={{ marginTop: 10 }}>Prix de la course (€){b.estimate ? ` · estimé ${b.estimate} €` : ''}<input inputMode="numeric" placeholder={b.estimate ? String(b.estimate) : 'ex. 32'} value={prices[b.id] ?? ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} /></label>
               <div className="row" style={{ marginTop: 10 }}>
                 <button className="btn main grow" onClick={() => act({ action: 'accept', id: b.id, price: prices[b.id] })}>Accepter</button>
                 <button className="btn danger grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
@@ -401,7 +439,11 @@ function Profile({ data, act }) {
           <label className="field grow">€ / km<input inputMode="decimal" value={p.rates.perKm} onChange={(e) => setR('perKm', e.target.value)} /></label>
           <label className="field grow">Minimum<input inputMode="decimal" value={p.rates.minimum} onChange={(e) => setR('minimum', e.target.value)} /></label>
         </div>
-        <div className="small muted">Forfaits (ex. « Lille → Aéroport de Lesquin »)</div>
+        <div className="row">
+          <label className="field grow">Majoration nuit 22 h–6 h (%)<input inputMode="numeric" value={p.rates.nightPct} onChange={(e) => setR('nightPct', e.target.value)} /></label>
+          <label className="field grow">Majoration dimanche (%)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>
+        </div>
+        <div className="small muted">Forfaits (ex. « Lille → Lesquin »). Le prix estimé les applique tout seul quand le trajet correspond.</div>
         {p.rates.fixed.map((f, i) => (
           <div key={i} className="row">
             <input className="grow" style={inp} value={f.label} placeholder="Trajet" onChange={(e) => up((x) => { x.rates.fixed[i].label = e.target.value; return x; })} />

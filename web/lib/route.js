@@ -1,0 +1,61 @@
+// Adresses et itinéraires : Géoplateforme de l'IGN (gratuite, sans clé), repli sur OSRM.
+const GEO = 'https://data.geopf.fr/geocodage/search';
+const IGN_ROUTE = 'https://data.geopf.fr/navigation/itineraire';
+
+export async function geocode(text) {
+  const r = await fetch(`${GEO}?q=${encodeURIComponent(text)}&limit=1`, { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
+  const f = r?.features?.[0];
+  return f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.label } : null;
+}
+
+export async function route(a, b) {
+  const q = `resource=bdtopo-osrm&start=${a.lon},${a.lat}&end=${b.lon},${b.lat}&profile=car&optimization=fastest&distanceUnit=kilometer&timeUnit=minute&getSteps=false&geometryFormat=polyline`;
+  const r = await fetch(`${IGN_ROUTE}?${q}`, { next: { revalidate: 3600 } }).then((x) => x.json()).catch(() => null);
+  if (r && Number.isFinite(r.distance)) return { km: Math.round(r.distance * 10) / 10, min: Math.max(1, Math.round(r.duration)) };
+  const o = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`).then((x) => x.json()).catch(() => null);
+  const rt = o?.routes?.[0];
+  return rt ? { km: Math.round(rt.distance / 100) / 10, min: Math.max(1, Math.round(rt.duration / 60)) } : null;
+}
+
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const words = (s) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+
+// forfait du chauffeur qui correspond au trajet (« Lille → Lesquin » : un mot de chaque côté)
+export function matchFixed(fixed, from, to) {
+  for (const f of fixed || []) {
+    const [a, b] = String(f.label).split(/→|->|>/).map((x) => x.trim());
+    if (!a || !b) continue;
+    const ok = (side, txt) => words(side).some((w) => norm(txt).includes(w));
+    if ((ok(a, from) && ok(b, to)) || (ok(a, to) && ok(b, from))) return f;
+  }
+  return null;
+}
+
+// Prix estimé : forfait, sinon prise en charge + km × prix au km (+ majorations), jamais sous le minimum, arrondi à l'euro.
+export function estimate(rates, fixed, { km, from, to, pickupAt }) {
+  const f = matchFixed(fixed, from, to);
+  if (f) return { price: Math.round(Number(f.price)), detail: { fixed: f.label, km } };
+  const pickup = Number(rates?.pickup ?? 0), perKm = Number(rates?.per_km ?? rates?.perKm ?? 1.5), minimum = Number(rates?.minimum ?? 12);
+  let base = pickup + km * perKm;
+  const s = rates?.surcharges || {};
+  const extras = [];
+  if (pickupAt) {
+    const d = new Date(pickupAt);
+    const hm = d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+    const day = d.toLocaleDateString('en-US', { timeZone: 'Europe/Paris', weekday: 'short' });
+    const n = s.night;
+    if (n?.pct && n.from && n.to && (n.from > n.to ? hm >= n.from || hm < n.to : hm >= n.from && hm < n.to)) { extras.push({ label: 'Nuit', pct: n.pct }); }
+    if (s.sunday_pct && day === 'Sun') extras.push({ label: 'Dimanche', pct: s.sunday_pct });
+  }
+  base *= 1 + extras.reduce((a, e) => a + Number(e.pct) / 100, 0);
+  const price = Math.round(Math.max(minimum, base));
+  return { price, detail: { pickup, perKm, km, minimum, extras, applied: base < minimum ? 'minimum' : 'km' } };
+}
+
+// rentabilité pour le chauffeur
+export function profit({ price, km, min, approachKm = 0, approachMin = 0 }, r) {
+  const cpk = Number(r?.costPerKm ?? r?.cost_per_km ?? 0.15), target = Number(r?.targetHourly ?? r?.target_hourly ?? 30), ret = Boolean(r?.countReturn ?? r?.count_return);
+  const tKm = km + approachKm + (ret ? km : 0), tMin = Math.max(1, min + approachMin + (ret ? min : 0));
+  const costs = Math.round(tKm * cpk * 100) / 100, net = Math.round((price - costs) * 100) / 100, hourly = Math.round((net / tMin) * 60);
+  return { km: Math.round(tKm * 10) / 10, minutes: tMin, costs, net, hourly, target, verdict: hourly >= target ? 'rentable' : hourly >= 0.7 * target ? 'moyen' : 'peu_rentable' };
+}

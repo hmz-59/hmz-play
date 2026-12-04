@@ -77,6 +77,8 @@ export async function snapshot({ sb, uid, user }) {
     bon: byBooking[b.id]?.bon ? { num: byBooking[b.id].bon } : null,
     noteNum: byBooking[b.id]?.note || byBooking[b.id]?.facture || null,
     createdAt: b.created_at, answeredAt: b.accepted_at, doneAt: b.done_at,
+    km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
+    detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
   }));
 
   const docsOut = docs.filter((d) => d.type !== 'bon').map((d) => ({
@@ -111,7 +113,7 @@ export async function snapshot({ sb, uid, user }) {
     rates: {
       pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 1.5), minimum: Number(rates?.minimum ?? 12),
       costPerKm: Number(rates?.cost_per_km ?? 0.15), targetHourly: Number(rates?.target_hourly ?? 30), countReturn: Boolean(rates?.count_return),
-      notesAlways: Boolean(rates?.notes_always), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
+      notesAlways: Boolean(rates?.notes_always), nightPct: Number(rates?.surcharges?.night?.pct ?? 0), sundayPct: Number(rates?.surcharges?.sunday_pct ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
     },
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
   };
@@ -226,6 +228,7 @@ export async function act(ctx, a) {
           driver_id: uid, pickup: Math.max(0, num(r.pickup)), per_km: Math.max(0, num(r.perKm, 1.5)), minimum: Math.max(0, num(r.minimum, 12)),
           cost_per_km: Math.max(0, num(r.costPerKm, 0.15)), target_hourly: Math.max(0, num(r.targetHourly, 30)),
           count_return: Boolean(r.countReturn), notes_always: Boolean(r.notesAlways),
+          surcharges: { night: { from: '22:00', to: '06:00', pct: Math.min(100, Math.max(0, num(r.nightPct))) }, sunday_pct: Math.min(100, Math.max(0, num(r.sundayPct))) },
         }));
         must(await svc.from('fixed_fares').delete().eq('driver_id', uid));
         const ff = (r.fixed || []).slice(0, 12).map((f) => ({ driver_id: uid, label: clean(f.label, 60), price: Math.max(0, num(f.price)) })).filter((f) => f.label);
@@ -279,7 +282,7 @@ export async function driverBySlug(slug) {
   ]);
   const v = vehicles[0];
   return {
-    member: m,
+    member: m, rates,
     public: {
       slug: m.slug, name: p.first_name || 'Chauffeur', city: m.city || '',
       car: v ? `${v.brand || ''} ${v.model || ''}`.trim() : '', color: v?.color || '', seats: v?.seats || 4,
