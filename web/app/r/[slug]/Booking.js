@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Address from './Address';
+import Chat from '@/components/Chat';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
 const T = {
@@ -19,6 +20,7 @@ const T = {
     doneTxt: 'Merci ! Un avis aide beaucoup votre chauffeur.', review: 'Laisser un avis Google',
     away: (km) => `À environ ${km} km de vous`, map: 'Voir sur la carte', again: 'Réserver un autre trajet', space: 'Mon espace : mes chauffeurs et réservations',
     share: 'Recommander ce chauffeur', err: 'Pas de connexion, réessayez.',
+    chat: (n) => `Écrire à ${n}`, chatPh: 'Votre message…', sendMsg: 'Envoyer', quick: ["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?'],
     estimate: 'Prix estimé', fixed: 'forfait', minimum: 'course minimum', confirmPrice: (n) => `${n} confirme le prix en acceptant. Paiement à bord.`,
   },
   en: {
@@ -36,6 +38,7 @@ const T = {
     doneTxt: 'Thank you! A review really helps your driver.', review: 'Leave a Google review',
     away: (km) => `About ${km} km from you`, map: 'See on the map', again: 'Book another ride', space: 'My space: my drivers and bookings',
     share: 'Recommend this driver', err: 'No connection, please retry.',
+    chat: (n) => `Message ${n}`, chatPh: 'Your message…', sendMsg: 'Send', quick: ["I'm at the entrance", "I'm coming", 'Can you call me?'],
     estimate: 'Estimated price', fixed: 'flat rate', minimum: 'minimum fare', confirmPrice: (n) => `${n} confirms the price when accepting. Pay on board.`,
   },
 };
@@ -57,6 +60,7 @@ export default function Booking({ d }) {
   const [sent, setSent] = useState(null);
   const [live, setLive] = useState(null);
   const [me, setMe] = useState(null);
+  const [msgs, setMsgs] = useState([]);
   const key = `hmz-booking-${d.slug}`;
   const t = T[lang];
   const car = [d.car, d.color].filter(Boolean).join(' · ');
@@ -88,6 +92,18 @@ export default function Booking({ d }) {
     const iv = setInterval(tick, sent.status === 'enroute' ? 10000 : 15000);
     return () => clearInterval(iv);
   }, [sent, key]);
+
+  // messages avec le chauffeur
+  useEffect(() => {
+    if (!sent?.id) return;
+    const pull = () => fetch(`/api/messages?booking=${sent.id}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setMsgs(j.messages)).catch(() => {});
+    pull(); const iv = setInterval(pull, 8000); return () => clearInterval(iv);
+  }, [sent?.id]);
+  const sendMsg = async (body, quick) => {
+    const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: sent.id, body, quick }) }).catch(() => null);
+    if (!r?.ok) return false;
+    setMsgs((await r.json()).messages); return true;
+  };
 
   useEffect(() => {
     if (sent?.status !== 'enroute' || !navigator.geolocation) return;
@@ -224,6 +240,12 @@ export default function Booking({ d }) {
             )}
             {st === 'done' && d.googleReview && <a className="btn big full" style={dark} href={d.googleReview} target="_blank" rel="noreferrer">★ {t.review}</a>}
             {sent.route && <div style={{ background: '#fff', borderRadius: 16, padding: '14px 16px' }}>{sent.route}<br />{sent.when}</div>}
+            {st !== 'refused' && (
+              <>
+                <div style={{ fontWeight: 700, marginTop: 4 }}>{t.chat(d.name)}</div>
+                <Chat light me="client" messages={msgs} quick={t.quick} onSend={sendMsg} placeholder={t.chatPh} sendLabel={t.sendMsg} />
+              </>
+            )}
             <button className="btn full" onClick={again} style={soft}>{t.again}</button>
             <a href="/client" className="btn full" style={dark}>{t.space}</a>
           </div>

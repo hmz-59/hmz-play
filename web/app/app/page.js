@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
+import Chat from '@/components/Chat';
 
 const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée' };
 const COLOR = { pending: 'var(--orange)', refused: 'var(--red)' };
@@ -49,6 +50,7 @@ export default function DriverApp() {
 
   if (!data) return <div className="wrap" style={{ padding: 24 }}><div className="muted">{err || 'Chargement…'}</div></div>;
   const pending = data.bookings.filter((b) => b.status === 'pending');
+  const unread = data.bookings.reduce((s, b) => s + (b.unread || 0), 0);
   const p = data.profile;
   const openDoc = (type, booking) => {
     setDraft({
@@ -85,7 +87,7 @@ export default function DriverApp() {
       <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
         {[['home', 'Accueil'], ['resa', 'Résas'], ['clients', 'Clients'], ['docs', 'Factures'], ['profil', 'Profil']].map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-            {label}{id === 'resa' && pending.length > 0 && <span className="dot">{pending.length}</span>}
+            {label}{id === 'resa' && (pending.length + unread) > 0 && <span className="dot">{pending.length + unread}</span>}
           </button>
         ))}
       </nav>
@@ -181,6 +183,22 @@ function useApproach(list) {
   return approach;
 }
 
+const QUICK_DRIVER = ['Je suis en route', 'Je suis devant', "J'ai 5 min de retard", 'Je vous vois'];
+
+function BookingChat({ b, act }) {
+  const [open, setOpen] = useState(b.unread > 0);
+  useEffect(() => { if (open && b.unread) act({ action: 'read', id: b.id }); }, [open, b.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!['pending', 'accepted', 'enroute', 'arrived', 'done'].includes(b.status)) return null;
+  return (
+    <div style={{ marginTop: 8 }}>
+      <button type="button" className="btn ghost small full" onClick={() => setOpen(!open)}>
+        Messages{b.messages.filter((m) => m.sender !== 'system').length ? ` (${b.messages.filter((m) => m.sender !== 'system').length})` : ''}{b.unread ? ` · ${b.unread} non lu${b.unread > 1 ? 's' : ''}` : ''}
+      </button>
+      {open && <div style={{ marginTop: 8 }}><Chat me="driver" messages={b.messages} quick={QUICK_DRIVER} onSend={(body, quick) => act({ action: 'message', id: b.id, body, quick })} placeholder="Écrire au client…" /></div>}
+    </div>
+  );
+}
+
 function Bookings({ data, act, openDoc }) {
   const [prices, setPrices] = useState({});
   const approach = useApproach(data.bookings.filter((b) => b.status === 'pending'));
@@ -240,6 +258,7 @@ function Bookings({ data, act, openDoc }) {
               {b.bon && <a className="btn ghost grow" href={`/bon?id=${b.id}`}>Bon de commande</a>}
             </div>
           )}
+          <BookingChat b={b} act={act} />
         </div>
       ))}
       <div className="card" style={{ background: 'var(--text)', color: '#07090b' }}>

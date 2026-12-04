@@ -61,6 +61,10 @@ export async function snapshot({ sb, uid, user }) {
     sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id).eq('driver_id', uid).order('created_at', { ascending: false }).limit(500).then(must),
     sb.from('quick_rides').select('*').eq('driver_id', uid).gte('at', since).order('at').then(must),
   ]);
+  const live = bookings.filter((b) => ['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) || (b.done_at && Date.now() - Date.parse(b.done_at) < 864e5)).map((b) => b.id);
+  const msgs = live.length ? must(await serviceClient().from('booking_messages').select('*').in('booking_id', live).order('created_at')) : [];
+  const msgBy = {};
+  for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.body, at: x.created_at, read: Boolean(x.read_at) });
   let dev = device[0];
   if (!dev) dev = must(await serviceClient().from('devices').insert({ driver_id: uid }).select().single());
 
@@ -79,6 +83,7 @@ export async function snapshot({ sb, uid, user }) {
     createdAt: b.created_at, answeredAt: b.accepted_at, doneAt: b.done_at,
     km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
     detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
+    messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
   }));
 
   const docsOut = docs.filter((d) => d.type !== 'bon').map((d) => ({
@@ -186,6 +191,18 @@ export async function act(ctx, a) {
       const price = a.price !== undefined && a.price !== '' ? Math.max(0, num(a.price)) : (b.price_final ?? b.price_estimate);
       await setStatus(b.id, { status: 'done', price_final: price, payment_method: PAY.includes(a.payment) ? a.payment : b.payment_method });
       break; // la note client est créée par la base (dès 25 €, ou toujours si le chauffeur l'a choisi)
+    }
+    case 'message': {
+      const b = await booking();
+      const body = clean(a.body, 1000);
+      if (!body) throw new Error('Message vide');
+      must(await serviceClient().from('booking_messages').insert({ booking_id: b.id, sender: 'driver', body, quick: Boolean(a.quick) }));
+      break;
+    }
+    case 'read': {
+      const b = await booking();
+      must(await serviceClient().from('booking_messages').update({ read_at: new Date().toISOString() }).eq('booking_id', b.id).eq('sender', 'client').is('read_at', null));
+      break;
     }
     case 'ride': {
       const amount = Math.round(num(a.amount));
