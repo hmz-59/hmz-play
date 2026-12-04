@@ -50,7 +50,8 @@ object Sync {
     private var seen: Set<String>? = null
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE)
-    fun server(ctx: Context) = p(ctx).getString("server", "").orEmpty()
+    const val DEFAULT_SERVER = "https://hmz-pro-beta.vercel.app"
+    fun server(ctx: Context) = p(ctx).getString("server", "").orEmpty().ifBlank { DEFAULT_SERVER }
     fun key(ctx: Context) = p(ctx).getString("key", "").orEmpty()
     fun configured(ctx: Context) = server(ctx).isNotBlank() && key(ctx).isNotBlank()
 
@@ -92,6 +93,58 @@ object Sync {
         call(ctx, "POST", JSONObject().put("action", "odometer").put("day", t.day).put("km", t.km).put("min", t.minutes).toString())
         lastKm = sig; lastKmAt = System.currentTimeMillis()
     }
+
+    // ---------- liaison rapide avec le téléphone (code à 6 chiffres / QR code) ----------
+    data class PairState(val code: String = "", val url: String = "", val msg: String = "", val done: Boolean = false, val busy: Boolean = false)
+    private val _pair = MutableStateFlow(PairState())
+    val pair: StateFlow<PairState> = _pair.asStateFlow()
+    private var pairJob: kotlinx.coroutines.Job? = null
+
+    private fun http(ctx: Context, method: String, path: String, body: String?): Pair<Int, String> {
+        val c = URL("${server(ctx)}$path").openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        if (body != null) {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val code = c.responseCode
+        val s = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        return code to s
+    }
+
+    fun startPair(ctx: Context) {
+        val c = ctx.applicationContext
+        app = app ?: c
+        pairJob?.cancel()
+        _pair.value = PairState(busy = true)
+        pairJob = scope.launch {
+            val first = runCatching { http(c, "POST", "/api/pair", JSONObject().put("action", "start").toString()) }.getOrNull()
+            if (first == null || first.first !in 200..299) { _pair.value = PairState(msg = "Pas de connexion internet sur l'écran"); return@launch }
+            val j = JSONObject(first.second)
+            val secret = j.getString("secret")
+            _pair.value = PairState(code = j.getString("code"), url = j.getString("url"))
+            val until = System.currentTimeMillis() + 15 * 60_000
+            while (isActive && System.currentTimeMillis() < until) {
+                delay(3000)
+                val r = runCatching { http(c, "GET", "/api/pair?secret=$secret", null) }.getOrNull() ?: continue
+                if (r.first == 410) break
+                val o = runCatching { JSONObject(r.second) }.getOrNull() ?: continue
+                if (o.has("key")) {
+                    save(c, server(c), o.getString("key"))
+                    _pair.value = PairState(done = true)
+                    return@launch
+                }
+            }
+            _pair.value = PairState(msg = "Code expiré : touche à nouveau « Relier mon téléphone ».")
+        }
+    }
+
+    fun cancelPair() { pairJob?.cancel(); _pair.value = PairState() }
+
+    /** Forget the phone (to link another account). */
+    fun unlink(ctx: Context) { p(ctx).edit().remove("key").apply(); _remote.value = null; _status.value = "" }
 
     fun refreshNow() { scope.launch { runCatching { pull() } } }
 

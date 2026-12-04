@@ -111,6 +111,8 @@ object Day {
 object Panel {
     val expanded = MutableStateFlow(true)
     val hidden = MutableStateFlow(false)
+    /** "Client à bord": the driver's money, goal and prices disappear from the screen. */
+    val aboard = MutableStateFlow(false)
 }
 
 /** Reports between drivers. Kept on the device until the HMZ server shares them. */

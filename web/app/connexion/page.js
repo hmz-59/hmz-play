@@ -24,6 +24,8 @@ export default function Connexion() {
     const j = await r.json();
     if (!r.ok) return setErr(j.error || 'Erreur');
     if (j.confirm) { setErr(''); setSent(true); return; }
+    const next = new URLSearchParams(location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//') && (mode === 'login' || !j.confirm)) { location.href = next; return; }
     location.href = mode === 'login' ? (j.home || '/app') : type === 'hotel' ? '/hotel' : '/app?tab=profil';
   }
 

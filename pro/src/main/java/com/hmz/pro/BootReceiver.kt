@@ -1,0 +1,35 @@
+package com.hmz.pro
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import com.hmz.pro.data.Day
+import com.hmz.pro.data.Nav
+import com.hmz.pro.data.Panel
+import com.hmz.pro.data.Sync
+
+/**
+ * Car switched on: the screen boots (or wakes up) and the driver lands straight on his GPS with the
+ * HMZ panel on top, already linked to his phone. Head units send different "boot" signals, so we
+ * listen to all the common ones.
+ */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val p = ctx.getSharedPreferences("pro", Context.MODE_PRIVATE)
+        if (!p.getBoolean("autostart", true)) return
+        val now = System.currentTimeMillis()
+        if (now - p.getLong("last_auto", 0) < 60_000) return       // several signals for the same start
+        p.edit().putLong("last_auto", now).apply()
+        Day.load(ctx)
+        Sync.start(ctx)
+        if (!Settings.canDrawOverlays(ctx)) {
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
+        Day.goOnline()
+        Panel.expanded.value = true
+        PanelService.start(ctx)
+        Nav.openGps(ctx)
+    }
+}

@@ -824,9 +824,13 @@ function Profile({ data, act }) {
       </div>
 
       <div className="card col">
-        <div className="label">Liaison avec l'écran voiture</div>
-        <div className="muted small">Dans l'appli HMZ Pro de la voiture : Réglages → Liaison, adresse <b>{typeof window !== 'undefined' ? location.host : ''}</b> et ce code :</div>
-        <div className="num" style={{ fontSize: 32, letterSpacing: 4 }}>{data.profile.carKey}</div>
+        <div className="label">Relier ma voiture</div>
+        <div className="muted small">Sur l'écran de la voiture, touche « Relier mon téléphone » : un code à 6 chiffres et un QR code s'affichent. Scanne le QR code avec ton téléphone, ou entre le code ici. Une seule fois : la voiture reste reliée.</div>
+        <a className="btn main full" href="/relier">Entrer le code de la voiture</a>
+        <details><summary className="muted small">Liaison manuelle (ancienne méthode)</summary>
+          <div className="muted small">Adresse <b>{typeof window !== 'undefined' ? location.host : ''}</b> et code :</div>
+          <div className="num" style={{ fontSize: 26, letterSpacing: 4 }}>{data.profile.carKey}</div>
+        </details>
         <button type="button" className="btn ghost small" onClick={() => act({ action: 'carkey' })}>Changer le code (déconnecte l'ancienne voiture)</button>
         <a className="btn small" href="/voiture">Ouvrir l'écran voiture dans ce navigateur</a>
       </div>

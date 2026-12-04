@@ -127,6 +127,10 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
     val ctx = LocalContext.current
     val expanded by Panel.expanded.collectAsState()
     val day by Day.state.collectAsState()
+    val aboardManual by Panel.aboard.collectAsState()
+    val remoteNow by Sync.remote.collectAsState()
+    // client à bord : activé à la main, ou tout seul entre « Je suis arrivé » et « Course terminée »
+    val priv = aboardManual || remoteNow?.next?.status == "arrived"
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
 
@@ -140,7 +144,7 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
                 Text("HMZ", color = C.onAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(6.dp))
-            Text(euros(day.totalCents), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (!priv) Text(euros(day.totalCents), color = C.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(if (left) "›" else "‹", color = C.muted, fontSize = 22.sp)
         }
         return
@@ -161,14 +165,14 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
             }
             Spacer(Modifier.width(10.dp))
             Text(
-                (if (day.paused) "En pause · " else "En ligne · ") + LocalDateTime.now().format(HM),
+                (if (priv) "Client à bord · " else if (day.paused) "En pause · " else "En ligne · ") + LocalDateTime.now().format(HM),
                 color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
             )
             Pill(if (left) "‹" else "›", onClick = { Panel.expanded.value = false })
         }
 
-        // Ma journée
-        CardBox {
+        // Ma journée (cachée quand un client est à bord)
+        if (!priv) CardBox {
             val odo by com.hmz.pro.data.Odometer.today.collectAsState()
             Row { Label("Ma journée"); Spacer(Modifier.weight(1f)); Text("${day.rides.size} courses · ${duration(day.online(now))}${if (odo.km >= 0.1) " · ${"%.0f".format(odo.km)} km" else ""}", color = C.muted, fontSize = 13.sp) }
             Row(verticalAlignment = Alignment.Bottom) {
@@ -191,7 +195,7 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
                 Spacer(Modifier.height(6.dp))
                 listOf(listOf(10, 15, 20, 25), listOf(30, 40, 50, 70)).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                        row.forEach { v -> Pill("$v €", modifier = Modifier.weight(1f)) { Day.addRide(v); adding = false } }
+                        row.forEach { v -> Pill("$v €", modifier = Modifier.weight(1f)) { Day.addRide(v); adding = false; Panel.aboard.value = false } }
                     }
                 }
                 Pill("Fermer", modifier = Modifier.fillMaxWidth()) { adding = false }
@@ -199,11 +203,17 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
         }
 
         // Alertes de demande (trains, avions, événements)
-        AlertCard(ctx)
+        if (!priv) AlertCard(ctx)
 
         // Réservation directe (arrive du téléphone / de la page de réservation)
         MessageCard()
-        BookingCard(ctx)
+        BookingCard(ctx, priv)
+
+        Pill(if (priv) "Fin de course · afficher mes chiffres" else "Client à bord · masquer mes chiffres",
+            bg = if (priv) C.accent else C.chip, fg = if (priv) C.onAccent else C.text, modifier = Modifier.fillMaxWidth()) {
+            Panel.aboard.value = !priv
+            if (priv) adding = false
+        }
 
         if (reporting) {
             CardBox {
@@ -304,7 +314,7 @@ private fun MessageCard() {
 }
 
 @Composable
-private fun BookingCard(ctx: Context) {
+private fun BookingCard(ctx: Context, priv: Boolean = false) {
     val remote by Sync.remote.collectAsState()
     val status by Sync.status.collectAsState()
     val r = remote
@@ -324,10 +334,10 @@ private fun BookingCard(ctx: Context) {
     if (p != null) {
         CardBox(border = C.accent) {
             Label(if (p.offer) "Offre de ${p.partner}" else if (r.pending.size > 1) "${r.pending.size} demandes à accepter" else "Nouvelle demande", C.accent)
-            Text("${p.date.drop(5).split('-').reversed().joinToString("/")} · ${p.time} · ${p.name}" + (if (p.room.isNotBlank()) " (ch. ${p.room})" else "") + (p.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("${p.date.drop(5).split('-').reversed().joinToString("/")} · ${p.time} · ${p.name}" + (if (p.room.isNotBlank()) " (ch. ${p.room})" else "") + (if (priv) "" else p.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("${p.from} → ${p.to}", color = C.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (p.min != null && p.km != null) Text("${p.min} min · ${"%.1f".format(p.km).replace('.', ',')} km", color = C.muted, fontSize = 13.sp)
-            r.hourly(p, p.price)?.let { (h, v) ->
+            if (!priv) r.hourly(p, p.price)?.let { (h, v) ->
                 val col = when (v) { "Rentable" -> C.accent; "Moyen" -> C.orange; else -> Color(0xFFFF6B5E) }
                 Text("$v · ≈ $h €/h net", color = col, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
@@ -351,7 +361,7 @@ private fun BookingCard(ctx: Context) {
         if (n == null) Text("Aucune pour l'instant.", color = C.text, fontSize = 15.sp)
         else {
             if (n.status == "enroute" || n.status == "arrived") Text(if (n.status == "enroute") "En route vers le client" else "Sur place", color = C.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text("${n.date.drop(5).split('-').reversed().joinToString("/")} · ${n.time} · ${n.name}" + (n.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("${n.date.drop(5).split('-').reversed().joinToString("/")} · ${n.time} · ${n.name}" + (if (priv) "" else n.price?.let { " · $it €" } ?: ""), color = C.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Text("${n.from} → ${n.to}", color = C.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val extra = listOfNotNull(n.flight.takeIf { it.isNotBlank() }?.let { "Vol/train $it" }, n.bon.takeIf { it.isNotBlank() }?.let { "Bon $it" }, if (n.passengers > 1) "${n.passengers} pers." else null)
             if (extra.isNotEmpty()) Text(extra.joinToString(" · "), color = C.muted, fontSize = 13.sp)
@@ -360,7 +370,7 @@ private fun BookingCard(ctx: Context) {
                 when (n.status) {
                     "accepted" -> Pill("Je pars", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.enroute(n.id) }
                     "enroute" -> Pill("Je suis arrivé", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.arrived(n.id) }
-                    else -> Pill("Course terminée", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.done(n.id) }
+                    else -> Pill("Course terminée", bg = C.accent, fg = C.onAccent, modifier = Modifier.weight(1f)) { Sync.done(n.id); Panel.aboard.value = false }
                 }
             }
         }

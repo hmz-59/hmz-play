@@ -1,6 +1,7 @@
 package com.hmz.pro.ui
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,6 +55,65 @@ import com.hmz.pro.data.ProPrefs
 import com.hmz.pro.data.Sync
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+
+@Composable
+fun UpdateCard() {
+    val ctx = LocalContext.current
+    val st by com.hmz.pro.data.Updater.state.collectAsState()
+    LaunchedEffect(Unit) { com.hmz.pro.data.Updater.check() }
+    when (val s = st) {
+        is com.hmz.pro.data.Updater.St.Available -> CardBox(border = C.accent) {
+            Text("Nouvelle version disponible", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Pill("Installer la mise à jour", bg = C.accent, fg = C.onAccent, modifier = Modifier.fillMaxWidth()) { com.hmz.pro.data.Updater.install(ctx) }
+        }
+        is com.hmz.pro.data.Updater.St.Downloading -> CardBox { Text("Téléchargement… ${s.percent} %", color = C.text, fontSize = 15.sp) }
+        is com.hmz.pro.data.Updater.St.Failed -> CardBox { Text(s.reason, color = C.orange, fontSize = 14.sp) }
+        else -> return
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+/** One-time link with the driver's phone: a 6-digit code and a QR code, then the car stays linked. */
+@Composable
+fun PairCard(onLinked: () -> Unit) {
+    val ctx = LocalContext.current
+    val st by Sync.pair.collectAsState()
+    val status by Sync.status.collectAsState()
+    var linked by remember { mutableStateOf(Sync.configured(ctx)) }
+    LaunchedEffect(st.done) { if (st.done) { linked = true; onLinked(); Sync.refreshNow() } }
+    if (linked && st.code.isEmpty()) {
+        CardBox {
+            Text("● Relié à ton téléphone", color = C.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (status.isNotBlank()) Text(status, color = C.muted, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Pill("Relier un autre téléphone", modifier = Modifier.fillMaxWidth()) { Sync.startPair(ctx); linked = false }
+        }
+        return
+    }
+    CardBox(border = C.accent) {
+        if (st.code.isEmpty()) {
+            Text("Relier mon téléphone", color = C.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Une seule fois. Ensuite la voiture reste reliée, même après l'avoir éteinte.", color = C.muted, fontSize = 14.sp)
+            if (st.msg.isNotBlank()) Text(st.msg, color = C.orange, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            Pill(if (st.busy) "Un instant…" else "Afficher le code", bg = C.accent, fg = C.onAccent, modifier = Modifier.fillMaxWidth()) { if (!st.busy) Sync.startPair(ctx) }
+        } else {
+            Text("Scanne avec ton téléphone", color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            val bmp = remember(st.url) { qr(st.url, 400) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Image(bmp.asImageBitmap(), contentDescription = "QR code de liaison", modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp)))
+                Column {
+                    Text("ou entre ce code dans l'appli, Profil → Relier ma voiture", color = C.muted, fontSize = 13.sp)
+                    Text(st.code.chunked(3).joinToString(" "), color = C.text, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                    Text("Valable 15 min", color = C.muted, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Pill("Annuler", modifier = Modifier.fillMaxWidth()) { Sync.cancelPair(); linked = Sync.configured(ctx) }
+        }
+    }
+}
 
 fun qr(text: String, size: Int = 512): Bitmap {
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))
@@ -189,6 +249,9 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
                 }
                 Spacer(Modifier.height(12.dp))
             }
+            UpdateCard()
+            PairCard(onLinked = { key = Sync.key(ctx); server = Sync.server(ctx) })
+            Spacer(Modifier.height(12.dp))
             Pill("Démarrer la journée", bg = C.accent, fg = C.onAccent, modifier = Modifier.fillMaxWidth().height(64.dp)) { save(); start() }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -197,6 +260,9 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            var auto by remember { mutableStateOf(ctx.getSharedPreferences("pro", android.content.Context.MODE_PRIVATE).getBoolean("autostart", true)) }
+            Toggle("Au démarrage de la voiture : ouvrir mon GPS avec le panneau", auto) { auto = it; ctx.getSharedPreferences("pro", android.content.Context.MODE_PRIVATE).edit().putBoolean("autostart", it).apply() }
+            Text("Version ${com.hmz.pro.data.Updater.current}", color = C.muted, fontSize = 12.sp)
             Label("Ton GPS")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Gps.entries.forEach { g ->
@@ -205,7 +271,7 @@ fun SetupScreen(canOverlay: Boolean, askOverlay: () -> Unit, start: () -> Unit, 
                     Pill(g.label + if (ok) "" else " (absent)", bg = if (on) C.accent else C.chip, fg = if (on) C.onAccent else C.text, modifier = Modifier.weight(1f)) { gps = g.id }
                 }
             }
-            Label("Liaison avec ton téléphone")
+            Label("Liaison manuelle (si besoin)")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Adresse du site HMZ (ex. hmz-pro.vercel.app)", server, Modifier.weight(2f), KeyboardType.Uri) { server = it }
                 Field("Code de liaison", key, Modifier.weight(1f), KeyboardType.Ascii) { key = it.uppercase().filter(Char::isLetterOrDigit).take(12) }

@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         com.hmz.pro.data.Ui.load(this)
         LiveInfo.start(this)
         com.hmz.pro.data.Sync.start(this)
+        com.hmz.pro.data.Updater.check()
         requestPermissions(listOfNotNull(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null).toTypedArray(), 1)
         setContent {
             SetupScreen(
