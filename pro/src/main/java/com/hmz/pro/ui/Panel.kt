@@ -58,6 +58,7 @@ import com.hmz.pro.data.Panel
 import com.hmz.pro.data.ProPrefs
 import com.hmz.pro.data.Reports
 import com.hmz.pro.data.Sync
+import com.hmz.pro.data.hourly
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDateTime
