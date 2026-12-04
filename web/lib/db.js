@@ -49,6 +49,7 @@ const docStatus = (d) => (d.type === 'devis'
 // ---------- snapshot sent to the phone and the car ----------
 export async function snapshot({ sb, uid, user }) {
   const m = await ensureDriver(uid, user);
+  await serviceClient().rpc('advance_offers');
   const since = startOfParisDay();
   const [p, co, vehicles, rates, fixed, device, bookings, docs, quick] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid).single().then(must),
@@ -61,6 +62,14 @@ export async function snapshot({ sb, uid, user }) {
     sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id).eq('driver_id', uid).order('created_at', { ascending: false }).limit(500).then(must),
     sb.from('quick_rides').select('*').eq('driver_id', uid).gte('at', since).order('at').then(must),
   ]);
+  // offres d'hôtels en attente de réponse de ce chauffeur, et ses hôtels partenaires
+  const svcx = serviceClient();
+  const offers = must(await svcx.from('booking_offers').select('booking_id, expires_at').eq('driver_id', uid).eq('status', 'offered'));
+  const offerBookings = offers.length ? must(await svcx.from('bookings').select('*').in('id', offers.map((o) => o.booking_id))) : [];
+  const links = must(await svcx.from('partner_drivers').select('partner_id, status, position').eq('driver_id', uid));
+  const partners = links.length ? must(await svcx.from('partners').select('id, name, kind, monthly_billing').in('id', links.map((l) => l.partner_id))) : [];
+  const partnerName = Object.fromEntries(partners.map((x) => [x.id, x.name]));
+  for (const ob of offerBookings) { ob._offer = offers.find((o) => o.booking_id === ob.id); bookings.unshift(ob); }
   const live = bookings.filter((b) => ['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) || (b.done_at && Date.now() - Date.parse(b.done_at) < 864e5)).map((b) => b.id);
   const msgs = live.length ? must(await serviceClient().from('booking_messages').select('*').in('booking_id', live).order('created_at')) : [];
   const msgBy = {};
@@ -83,6 +92,8 @@ export async function snapshot({ sb, uid, user }) {
     createdAt: b.created_at, answeredAt: b.accepted_at, doneAt: b.done_at,
     km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
     detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
+    partner: b.partner_id ? { id: b.partner_id, name: partnerName[b.partner_id] || 'Hôtel' } : null, room: b.room || '',
+    offer: b._offer ? { expiresAt: b._offer.expires_at } : null,
     messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
   }));
 
@@ -123,6 +134,7 @@ export async function snapshot({ sb, uid, user }) {
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
   };
   return {
+    partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status })),
     profile, persistent: true, today: today(),
     complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
     day: { total: rides.reduce((s, r) => s + r.amount, 0), count: rides.length, rides },
@@ -165,7 +177,7 @@ export async function act(ctx, a) {
   const { sb, uid } = ctx;
   const m = await ensureDriver(uid, ctx.user);
   const booking = async () => {
-    const b = must(await sb.from('bookings').select('*').eq('id', a.id).eq('driver_id', uid).maybeSingle());
+    const b = must(await serviceClient().from('bookings').select('*').eq('id', a.id).eq('driver_id', uid).maybeSingle());
     if (!b) throw new Error('Réservation introuvable');
     return b;
   };
@@ -191,6 +203,26 @@ export async function act(ctx, a) {
       const price = a.price !== undefined && a.price !== '' ? Math.max(0, num(a.price)) : (b.price_final ?? b.price_estimate);
       await setStatus(b.id, { status: 'done', price_final: price, payment_method: PAY.includes(a.payment) ? a.payment : b.payment_method });
       break; // la note client est créée par la base (dès 25 €, ou toujours si le chauffeur l'a choisi)
+    }
+    case 'offer': {
+      const svc = serviceClient();
+      const o = must(await svc.from('booking_offers').select('*').eq('booking_id', a.id).eq('driver_id', uid).eq('status', 'offered').maybeSingle());
+      if (!o) throw new Error('Offre expirée ou déjà prise');
+      must(await svc.from('booking_offers').update({ status: a.accept ? 'accepted' : 'declined' }).eq('booking_id', a.id).eq('driver_id', uid));
+      if (!a.accept) await svc.rpc('advance_offers');
+      break;
+    }
+    case 'partner': {
+      const svc = serviceClient();
+      if (a.accept) must(await svc.from('partner_drivers').update({ status: 'accepted' }).eq('partner_id', a.partnerId).eq('driver_id', uid));
+      else must(await svc.from('partner_drivers').delete().eq('partner_id', a.partnerId).eq('driver_id', uid));
+      break;
+    }
+    case 'billPartner': {
+      const month = /^\d{4}-\d{2}$/.test(a.month || '') ? `${a.month}-01` : `${today().slice(0, 7)}-01`;
+      if (ctx.car) throw new Error('À faire depuis le téléphone');
+      must(await sb.rpc('bill_partner_month', { p: a.partnerId, month }));
+      break;
     }
     case 'message': {
       const b = await booking();

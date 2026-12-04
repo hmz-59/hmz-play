@@ -3,22 +3,27 @@ import { useEffect, useState } from 'react';
 
 export default function Connexion() {
   const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '' });
+  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel' });
+  const [type, setType] = useState('driver');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  useEffect(() => { if (new URLSearchParams(location.search).get('mode') === 'signup') setMode('signup'); }, []);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get('mode') === 'signup') setMode('signup');
+    if (q.get('type') === 'hotel') setType('hotel');
+  }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('');
-    const r = await fetch(`/api/auth/${mode === 'login' ? 'login' : 'signup'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) }).catch(() => null);
+    const r = await fetch(`/api/auth/${mode === 'login' ? 'login' : 'signup'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, type }) }).catch(() => null);
     setBusy(false);
     if (!r) return setErr('Pas de connexion');
     const j = await r.json();
     if (!r.ok) return setErr(j.error || 'Erreur');
     if (j.confirm) { setErr(''); setSent(true); return; }
-    location.href = mode === 'login' ? '/app' : '/app?tab=profil';
+    location.href = mode === 'login' ? (j.home || '/app') : type === 'hotel' ? '/hotel' : '/app?tab=profil';
   }
 
   return (
@@ -31,6 +36,8 @@ export default function Connexion() {
       </div>
       {mode === 'signup' && (
         <>
+          <div className="seg"><button type="button" className={type === 'driver' ? 'on' : ''} onClick={() => setType('driver')}>Je suis chauffeur</button><button type="button" className={type === 'hotel' ? 'on' : ''} onClick={() => setType('hotel')}>Hôtel / entreprise</button></div>
+          {type === 'hotel' && <label className="field">Nom de l'hôtel ou de l'entreprise<input required value={f.partnerName} onChange={set('partnerName')} /></label>}
           <div className="row">
             <label className="field grow">Prénom<input required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" /></label>
             <label className="field grow">Nom<input required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></label>
@@ -43,7 +50,8 @@ export default function Connexion() {
       {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       {sent && <div className="warn">Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.</div>}
       <button className="btn main big full" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button>
-      {mode === 'signup' && <div className="muted small">Ensuite, tu complètes ton profil : entreprise, carte VTC, véhicule et tarifs. Ils servent aux bons de commande et aux factures.</div>}
+      {mode === 'signup' && type === 'hotel' && <div className="muted small">Gratuit. Vous invitez vos chauffeurs, vous réservez pour vos clients, vous recevez une facture par mois.</div>}
+      {mode === 'signup' && type === 'driver' && <div className="muted small">Ensuite, tu complètes ton profil : entreprise, carte VTC, véhicule et tarifs. Ils servent aux bons de commande et aux factures.</div>}
     </form>
   );
 }

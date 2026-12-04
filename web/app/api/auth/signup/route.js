@@ -15,8 +15,8 @@ export async function POST(req) {
   const { data, error } = await sb.auth.signUp({
     email, password: String(b.password),
     options: {
-      emailRedirectTo: `${new URL(req.url).origin}/auth/callback`,
-      data: { role: 'driver', first_name: clean(b.firstName, 40), last_name: clean(b.lastName, 40), phone: clean(b.phone, 30) },
+      emailRedirectTo: `${new URL(req.url).origin}/auth/callback${b.type === 'hotel' ? '?next=/hotel' : ''}`,
+      data: { role: b.type === 'hotel' ? 'partner' : 'driver', first_name: clean(b.firstName, 40), last_name: clean(b.lastName, 40), phone: clean(b.phone, 30), partner_name: clean(b.partnerName, 100), partner_kind: b.partnerKind === 'entreprise' ? 'entreprise' : 'hotel' },
     },
   });
   if (error) return NextResponse.json({ error: error.message.includes('registered') ? 'Un compte existe déjà avec cet e-mail' : error.message }, { status: 400 });

@@ -21,4 +21,4 @@ export async function middleware(req) {
   return res;
 }
 
-export const config = { matcher: ['/app/:path*', '/api/driver', '/bon', '/doc', '/carte', '/voiture/:path*'] };
+export const config = { matcher: ['/app/:path*', '/hotel/:path*', '/api/driver', '/api/partner', '/bon', '/doc', '/carte', '/voiture/:path*'] };

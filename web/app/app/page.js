@@ -219,10 +219,20 @@ function Bookings({ data, act, openDoc }) {
       {list.length === 0 && <div className="muted">Rien ici pour l'instant.</div>}
       {list.map((b) => (
         <div key={b.id} className={`card${b.status === 'pending' ? ' hi' : ''}`}>
-          <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{STATUS[b.status]}</span><span className="muted small">{{ nfc: 'Carte NFC', qr: 'QR code', client: 'Appli client' }[b.source] || 'Lien'}</span></div>
+          <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{b.offer ? 'Offre à prendre' : STATUS[b.status]}</span><span className="muted small">{b.partner ? b.partner.name : ({ nfc: 'Carte NFC', qr: 'QR code', client: 'Appli client' }[b.source] || 'Lien')}</span></div>
           <BookingLine b={b} />
           <div className="muted small">{b.phone}{b.bon ? ` · Bon ${b.bon.num}` : ''}</div>
-          {b.status === 'pending' && (
+          {b.offer && (
+            <>
+              <div className="warn" style={{ marginTop: 8 }}>Offre de {b.partner?.name} · client {b.name}{b.room ? `, ch. ${b.room}` : ''} · réponds avant {new Date(b.offer.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, sinon elle passe au chauffeur suivant.</div>
+              <Profit b={b} price={b.estimate} approach={approach[b.id]} rates={data.profile.rates} />
+              <div className="row" style={{ marginTop: 10 }}>
+                <button className="btn main grow" onClick={() => act({ action: 'offer', id: b.id, accept: true })}>Je prends{b.estimate ? ` · ${b.estimate} €` : ''}</button>
+                <button className="btn danger grow" onClick={() => act({ action: 'offer', id: b.id, accept: false })}>Je passe</button>
+              </div>
+            </>
+          )}
+          {b.status === 'pending' && !b.offer && (
             <>
               <Profit b={b} price={prices[b.id] ?? b.estimate} approach={approach[b.id]} rates={data.profile.rates} />
               <label className="field" style={{ marginTop: 10 }}>Prix de la course (€){b.estimate ? ` · estimé ${b.estimate} €` : ''}<input inputMode="numeric" placeholder={b.estimate ? String(b.estimate) : 'ex. 32'} value={prices[b.id] ?? ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} /></label>
@@ -313,6 +323,12 @@ function Docs({ data, act, draft, setDraft, openDoc }) {
         <button className="btn main grow" onClick={() => openDoc('facture')}>Nouvelle facture</button>
         <button className="btn grow" onClick={() => openDoc('devis')}>Nouveau devis</button>
       </div>
+      {(data.partners || []).filter((x) => x.status === 'accepted' && x.monthly_billing).map((x) => (
+        <div key={x.id} className="card row" style={{ gap: 10 }}>
+          <div className="grow"><div style={{ fontWeight: 600 }}>{x.name}</div><div className="muted small">Facturé au mois : toutes les courses terminées pas encore facturées.</div></div>
+          <button className="btn small" onClick={() => act({ action: 'billPartner', partnerId: x.id })}>Facture du mois</button>
+        </div>
+      ))}
       <div className="row"><span className="muted small grow">Reste à encaisser : {euros(due)}</span><button className="btn ghost small" onClick={exportCsv} disabled={!data.docs.length}>Export comptable</button></div>
       <div className="seg"><button className={filter === 'facture' ? 'on' : ''} onClick={() => setFilter('facture')}>Notes et factures</button><button className={filter === 'devis' ? 'on' : ''} onClick={() => setFilter('devis')}>Devis</button></div>
       {list.length === 0 && <div className="muted">Aucun document. Astuce : depuis une réservation, « Facturer » ou « Faire un devis » remplit tout tout seul.</div>}
@@ -495,6 +511,18 @@ function Profile({ data, act }) {
       </div>
 
       <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer mon profil'}</button>
+
+      <div className="card col">
+        <div className="label">Mes hôtels et entreprises partenaires</div>
+        {(data.partners || []).length === 0 && <div className="muted small">Un hôtel peut t'inviter avec ton lien de réservation. Tu recevras alors ses courses.</div>}
+        {(data.partners || []).map((x) => (
+          <div key={x.id} className="row" style={{ gap: 8 }}>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{x.name}</div><div className="muted small">{x.status === 'accepted' ? 'Partenaire' : 'Invitation reçue'}</div></div>
+            {x.status !== 'accepted' && <button type="button" className="btn main small" onClick={() => act({ action: 'partner', partnerId: x.id, accept: true })}>Accepter</button>}
+            <button type="button" className="btn danger small" onClick={() => act({ action: 'partner', partnerId: x.id, accept: false })}>{x.status === 'accepted' ? 'Quitter' : 'Refuser'}</button>
+          </div>
+        ))}
+      </div>
 
       <div className="card col">
         <div className="label">Liaison avec l'écran voiture</div>
