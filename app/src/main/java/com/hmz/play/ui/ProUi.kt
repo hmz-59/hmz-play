@@ -70,7 +70,7 @@ fun SetupSheet() {
     val apps = remember(tick) { com.hmz.play.data.Split.navApps(ctx) }
     val gps = remember(tick) { com.hmz.play.data.Split.navChoice(ctx) }
     val bar = remember(tick) { com.hmz.play.data.Split.serviceEnabled() }
-    val linked = Sync.configured(ctx) && r != null
+    val linked = Sync.configured(ctx)
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)).clickable(remember { MutableInteractionSource() }, null) { },
         contentAlignment = Alignment.Center,
@@ -205,57 +205,84 @@ fun ProPopup() {
     }
 }
 
-// ---------------------------------------------------------------- carte de l'accueil
+// ---------------------------------------------------------------- accueil (comme la maquette)
 
+/** « Ma journée » : gros montant, courses, temps de conduite et km du jour (montant caché quand un client est à bord). */
+@Composable
+fun DayCard(modifier: Modifier) {
+    val r by Sync.remote.collectAsStateWithLifecycle()
+    val d by com.hmz.play.data.Drive.state.collectAsStateWithLifecycle()
+    val priv = aboard()
+    val rem = r
+    Column(modifier.card().padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (priv) "CLIENT À BORD" else "MA JOURNÉE", color = if (priv) Mint else C.Sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            val h = d.movingSec / 3600; val m = (d.movingSec % 3600) / 60
+            Text(listOfNotNull(rem?.let { "${it.dayCount} course${if (it.dayCount > 1) "s" else ""}" }, "$h h ${"%02d".format(m)}", "${"%.0f".format(d.km)} km").joinToString(" · "), color = C.Sub, fontSize = 14.sp)
+        }
+        Text(if (priv) "Chiffres masqués" else rem?.let { "${it.dayTotal.toInt()} €" } ?: "—", color = C.Text, fontSize = if (priv) 24.sp else 40.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/** Réservation à accepter, ou prochaine course avec le bon bouton (Je pars → Je suis arrivé → Course terminée). */
 @Composable
 fun ProCard(modifier: Modifier, onSettings: () -> Unit) {
     val ctx = LocalContext.current
     val r by Sync.remote.collectAsStateWithLifecycle()
     val priv = aboard()
     val rem = r
-    Column(modifier.card().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val p = rem?.pending?.firstOrNull()
+    Column(
+        modifier.card().then(if (p != null) Modifier.border(2.dp, Mint, RoundedCornerShape(24.dp)) else Modifier).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         if (!Sync.configured(ctx) || rem == null) {
             Row(Modifier.fillMaxWidth().tap(0.98f, onSettings), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Réservations directes", color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Relie ton téléphone une seule fois (Réglages)", color = C.Sub, fontSize = 15.sp)
+                    Text("Relie ton téléphone une seule fois", color = C.Sub, fontSize = 15.sp)
                 }
                 PillButton("Relier", C.Blue, onSettings)
             }
             return@Column
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (priv) "CLIENT À BORD" else "MA JOURNÉE", color = if (priv) Mint else C.Sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (!priv) Text("${rem.dayCount} course${if (rem.dayCount > 1) "s" else ""} · ${rem.dayTotal.toInt()} €", color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        val p = rem.pending.firstOrNull()
         val n = rem.next
         when {
             p != null -> {
-                Text("${dm(p)} · ${p.time} · ${p.name}" + (if (!priv) p.price?.let { " · $it €" } ?: "" else ""), color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (p.offer) "OFFRE · ${p.partner.uppercase()}" else "NOUVELLE RÉSERVATION" + (if (p.partner.isNotBlank()) " · ${p.partner.uppercase()}" else ""), color = Mint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("${p.time} · ${p.name}" + (if (p.room.isNotBlank()) " (ch. ${p.room})" else "") + (if (!priv) p.price?.let { " · $it €" } ?: "" else ""), color = C.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${p.from} → ${p.to}", color = C.Sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!priv) rem.hourly(p, p.price)?.let { (h, v) -> Text("$v · ≈ $h €/h net" + (p.min?.let { " · $it min" } ?: ""), color = when (v) { "Rentable" -> C.Green; "Moyen" -> C.Orange; else -> C.Red }, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     Btn(if (p.offer) "Je prends" else "Accepter", Mint, MintInk, Modifier.weight(1f)) { if (p.offer) Sync.offer(p.id, true) else Sync.accept(p.id) }
                     Btn(if (p.offer) "Je passe" else "Refuser", Color(0xFF2C2C2E), modifier = Modifier.weight(1f)) { if (p.offer) Sync.offer(p.id, false) else Sync.refuse(p.id) }
                 }
             }
             n != null -> {
-                Text("${n.time} · ${n.name}" + (if (!priv) n.price?.let { " · $it €" } ?: "" else ""), color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("PROCHAINE COURSE · ${dm(n)}", color = C.Sub, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("${n.time} · ${n.name}" + (if (!priv) n.price?.let { " · $it €" } ?: "" else ""), color = C.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${n.from} → ${n.to}", color = C.Sub, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 when (n.status) {
                     "accepted" -> Btn("Je pars", Mint, MintInk, Modifier.fillMaxWidth()) { Sync.enroute(n.id); com.hmz.play.data.Split.navigateTo(ctx, n.from) }
-                    "enroute" -> Btn("Je suis arrivé", Mint, MintInk, Modifier.fillMaxWidth()) { Sync.arrived(n.id) }
+                    "enroute" -> Btn("Je suis arrivé", Mint, MintInk, Modifier.fillMaxWidth()) { Sync.arrived(n.id); com.hmz.play.data.Split.navigateTo(ctx, n.to) }
                     else -> Btn("Course terminée", Mint, MintInk, Modifier.fillMaxWidth()) { Sync.done(n.id); Popup.aboardManual.value = false }
                 }
             }
-            else -> Text("Aucune réservation à venir", color = C.Sub, fontSize = 15.sp)
+            else -> {
+                Text("RÉSERVATIONS", color = C.Sub, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Aucune réservation à venir", color = C.Text, fontSize = 17.sp)
+            }
         }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (priv) Mint.copy(alpha = 0.18f) else Color(0xFF2C2C2E))
-                .tap(0.97f) { Popup.aboardManual.value = !priv }.padding(vertical = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(if (priv) "Fin de course · afficher mes chiffres" else "Client à bord · masquer mes chiffres", color = if (priv) Mint else C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     }
+}
+
+@Composable
+fun AboardButton(modifier: Modifier) {
+    val priv = aboard()
+    Box(
+        modifier.clip(RoundedCornerShape(18.dp)).background(if (priv) Mint else C.Panel).tap(0.97f) { Popup.aboardManual.value = !priv }.padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(if (priv) "Fin de course · afficher mes chiffres" else "Client à bord · masquer mes chiffres", color = if (priv) MintInk else C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 }
 
 // ---------------------------------------------------------------- réglages : liaison et sons

@@ -87,11 +87,12 @@ fun Dashboard(locationGranted: Boolean, onNavigate: (Screen) -> Unit) {
             Modifier.weight(1f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            DriveWidget(Modifier.fillMaxWidth())
+            // Comme la maquette : ma journée, la réservation, l'alerte de demande, client à bord
+            DayCard(Modifier.fillMaxWidth())
             ProCard(Modifier.fillMaxWidth()) { onNavigate(Screen.SETTINGS) }
             LiveHeadline(Modifier.fillMaxWidth()) { onNavigate(Screen.LIVE) }
-            NowPlayingCard(Modifier.weight(1f).fillMaxWidth()) { onNavigate(Screen.MUSIC) }
-            InfoCard(Modifier.weight(0.78f).fillMaxWidth(), onNavigate)
+            Spacer(Modifier.weight(1f))
+            AboardButton(Modifier.fillMaxWidth())
         }
     }
 }

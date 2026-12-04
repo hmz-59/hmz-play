@@ -84,7 +84,9 @@ object Popup : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
     }
 
     private fun update() {
-        val need = (notice.value != null || LiveAlerts.current.value != null) && !Shell.hmzVisible
+        val svc = SplitService.instance
+        val hmzFront = svc?.hmzOnTop() ?: Shell.hmzVisible
+        val need = (notice.value != null || LiveAlerts.current.value != null) && !hmzFront
         if (need) open() else close()
     }
 

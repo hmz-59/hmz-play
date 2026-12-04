@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothDisabled
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.Icon
@@ -96,6 +97,11 @@ fun Sidebar(screen: Screen, onNavigate: (Screen) -> Unit) {
             DockButton(Icons.Filled.Navigation, C.Blue, size = tile) { Split.openNavigation(ctx) }
             DockButton(Icons.Filled.MusicNote, C.Pink, active = track.playing, size = tile) { onNavigate(Screen.MUSIC) }
             DockButton(Icons.AutoMirrored.Filled.Chat, C.Green, badge = notifs.size, size = tile) { onNavigate(Screen.NOTIFS) }
+            // Réservations (comme la maquette) : ouvre la réservation à accepter
+            val rem by com.hmz.play.pro.Sync.remote.collectAsStateWithLifecycle()
+            if (rem != null) DockButton(Icons.Filled.Event, androidx.compose.ui.graphics.Color(0xFF2EE6A8), badge = rem?.pending?.size ?: 0, size = tile) {
+                rem?.pending?.firstOrNull()?.let { com.hmz.play.pro.Popup.show(com.hmz.play.pro.Popup.Notice.NewBooking(it.id)) } ?: onNavigate(Screen.HOME)
+            }
             // Recent apps, like the CarPlay side bar
             val recents = remember(screen, maxRecents) {
                 Shell.recents(ctx).filterNot { Split.isNavigation(it) }.take(maxRecents).mapNotNull { pkg ->

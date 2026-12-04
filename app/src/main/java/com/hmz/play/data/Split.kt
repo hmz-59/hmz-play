@@ -72,9 +72,17 @@ class SplitService : AccessibilityService() {
     }
 
     /** Called by HMZ Play when its own visibility changes. */
+    /** L'appli réellement au premier plan (vue par le service d'accessibilité). */
+    val front: String? get() = lastPkg
+
+    /** HMZ Play est-il ce que le chauffeur voit ? (« Son garanti » : HMZ est posé sur l'appli Bluetooth.) */
+    fun hmzOnTop(p: String? = lastPkg): Boolean =
+        p == null || p == packageName || p in homes || (Shell.hmzVisible && p == AudioSource.findPackage(this))
+
     fun refresh(pkg: String? = lastPkg) {
         val p = pkg ?: return
-        if (Shell.hmzVisible || p == packageName || p in homes) dock?.hide() else dock?.show(p)
+        // On se fie à l'appli vraiment devant (Waze…), pas à l'indicateur HMZ qui peut rester « visible » en mode Son garanti.
+        if (hmzOnTop(p)) dock?.hide() else dock?.show(p)
         com.hmz.play.pro.Popup.poke()
     }
 
