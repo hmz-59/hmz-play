@@ -7,7 +7,10 @@ export const dynamic = 'force-dynamic';
 
 // Tous les soirs : rappel aux clients des courses confirmées du lendemain.
 export async function GET(req) {
-  if (process.env.CRON_SECRET && req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) return NextResponse.json({}, { status: 401 });
+  // seulement la tâche planifiée de Vercel (CRON_SECRET si défini, sinon son en-tête)
+  const okSecret = process.env.CRON_SECRET && req.headers.get('authorization') === `Bearer ${process.env.CRON_SECRET}`;
+  const okVercel = !process.env.CRON_SECRET && /vercel-cron/i.test(req.headers.get('user-agent') || '');
+  if (!okSecret && !okVercel) return NextResponse.json({}, { status: 401 });
   if (!configured) return NextResponse.json({ sent: 0 });
   const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1);
   const tomorrow = d.toISOString().slice(0, 10); d.setUTCDate(d.getUTCDate() + 1);
