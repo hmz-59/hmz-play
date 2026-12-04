@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 export default function Connexion() {
   const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel' });
+  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '' });
   const [type, setType] = useState('driver');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -12,6 +12,7 @@ export default function Connexion() {
     const q = new URLSearchParams(location.search);
     if (q.get('mode') === 'signup') setMode('signup');
     if (q.get('type') === 'hotel') setType('hotel');
+    if (q.get('h')) { setMode('signup'); setType('driver'); setF((x) => ({ ...x, hotelCode: q.get('h').toUpperCase() })); }
   }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -51,6 +52,7 @@ export default function Connexion() {
       {sent && <div className="warn">Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.</div>}
       <button className="btn main big full" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button>
       {mode === 'signup' && type === 'hotel' && <div className="muted small">Gratuit. Vous invitez vos chauffeurs, vous réservez pour vos clients, vous recevez une facture par mois.</div>}
+      {mode === 'signup' && type === 'driver' && f.hotelCode && <div className="card small">Invité par un hôtel partenaire (code {f.hotelCode}) : tu seras directement dans sa liste de chauffeurs.</div>}
       {mode === 'signup' && type === 'driver' && <div className="muted small">Ensuite, tu complètes ton profil : entreprise, carte VTC, véhicule et tarifs. Ils servent aux bons de commande et aux factures.</div>}
     </form>
   );

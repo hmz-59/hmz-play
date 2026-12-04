@@ -132,6 +132,31 @@ function Rides({ data, act }) {
   );
 }
 
+function InviteCard({ data }) {
+  const [copied, setCopied] = useState(false);
+  if (!data.inviteCode) return null;
+  const link = `${typeof location !== 'undefined' ? location.origin : ''}/connexion?h=${data.inviteCode}`;
+  const text = `Bonjour, nous passons désormais nos réservations de chauffeurs par cette appli. Inscrivez-vous avec ce lien pour recevoir nos courses directement sur votre téléphone et l'écran de votre voiture : ${link}`;
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* annulé */ } }
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { /* rien */ }
+  };
+  return (
+    <div className="card col">
+      <div className="label">Invitez vos chauffeurs habituels</div>
+      <div className="muted small">Envoyez-leur ce lien : en s'inscrivant, ils arrivent directement dans votre liste, sans validation. {data.invited ? `${data.invited} chauffeur${data.invited > 1 ? 's' : ''} inscrit${data.invited > 1 ? 's' : ''} grâce à vous.` : ''}</div>
+      <div className="num" style={{ fontSize: 22, letterSpacing: 2 }}>{data.inviteCode}</div>
+      <div className="small" style={{ wordBreak: 'break-all' }}>{link}</div>
+      <div className="row">
+        <button type="button" className="btn main grow" onClick={share}>{copied ? 'Message copié ✓' : 'Envoyer l’invitation'}</button>
+        <a className="btn grow" href={`sms:?&body=${encodeURIComponent(text)}`}>Par SMS</a>
+        <a className="btn grow" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+      </div>
+      <div className="muted small">Un chauffeur déjà inscrit peut aussi entrer ce code dans son appli (Profil → Rejoindre un hôtel).</div>
+    </div>
+  );
+}
+
 function Drivers({ data, act }) {
   const [code, setCode] = useState('');
   return (
@@ -150,6 +175,7 @@ function Drivers({ data, act }) {
           <button className="btn danger small" onClick={() => act({ action: 'remove', driverId: d.id })} aria-label="Retirer">×</button>
         </div>
       ))}
+      <InviteCard data={data} />
       <form className="card col" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'invite', code })) setCode(''); }}>
         <div className="label">Ajouter un chauffeur</div>
         <label className="field">Son lien de réservation (ou son identifiant)<input value={code} onChange={(e) => setCode(e.target.value)} placeholder="hmz-pro-beta.vercel.app/r/prenom" /></label>

@@ -82,8 +82,11 @@ class PanelService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMod
             .setContentIntent(open)
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        val gps = com.hmz.pro.data.Odometer.allowed(this)
+        if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, if (gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else if (Build.VERSION.SDK_INT >= 29 && gps) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         else startForeground(1, n)
+        com.hmz.pro.data.Odometer.start(this)
     }
 
     private fun show() {
@@ -119,6 +122,7 @@ class PanelService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMod
     private fun side(left: Boolean) = (if (left) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
 
     override fun onDestroy() {
+        com.hmz.pro.data.Odometer.stop()
         main.cancel()
         reg.currentState = Lifecycle.State.DESTROYED
         view?.let { v -> runCatching { getSystemService(WindowManager::class.java).removeView(v) } }

@@ -74,9 +74,23 @@ object Sync {
         scope.launch {
             while (isActive) {
                 runCatching { pull() }
+                runCatching { sendKm() }
                 delay(20_000)
             }
         }
+    }
+
+    private var lastKm = ""
+    private var lastKmAt = 0L
+    /** Kilometres of the day, sent every 5 minutes while driving (only when they changed). */
+    private fun sendKm() {
+        val ctx = app ?: return
+        if (!configured(ctx)) return
+        val t = Odometer.today.value
+        val sig = "${t.day}:${"%.1f".format(java.util.Locale.US, t.km)}:${t.minutes}"
+        if (sig == lastKm || t.km <= 0 || System.currentTimeMillis() - lastKmAt < 300_000) return
+        call(ctx, "POST", JSONObject().put("action", "odometer").put("day", t.day).put("km", t.km).put("min", t.minutes).toString())
+        lastKm = sig; lastKmAt = System.currentTimeMillis()
     }
 
     fun refreshNow() { scope.launch { runCatching { pull() } } }

@@ -169,7 +169,8 @@ private fun PanelBody(left: Boolean, wide: Boolean) {
 
         // Ma journée
         CardBox {
-            Row { Label("Ma journée"); Spacer(Modifier.weight(1f)); Text("${day.rides.size} courses · ${duration(day.online(now))}", color = C.muted, fontSize = 13.sp) }
+            val odo by com.hmz.pro.data.Odometer.today.collectAsState()
+            Row { Label("Ma journée"); Spacer(Modifier.weight(1f)); Text("${day.rides.size} courses · ${duration(day.online(now))}${if (odo.km >= 0.1) " · ${"%.0f".format(odo.km)} km" else ""}", color = C.muted, fontSize = 13.sp) }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(euros(day.totalCents), color = C.text, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))

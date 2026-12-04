@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { serviceClient } from './supa';
 import { mailAccepted, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
+import { vehicleSnapshot, vehicleAct } from './vehicle';
 
 // ---------- helpers ----------
 const TZ = 'Europe/Paris';
@@ -40,7 +41,18 @@ export async function ensureDriver(uid, user) {
   const { data: devs } = await svc.from('devices').select('id').eq('driver_id', uid).limit(1);
   if (!devs?.length) await svc.from('devices').insert({ driver_id: uid });
   await svc.from('subscriptions').upsert({ company_id: co.id });
+  if (meta.hotel_code) await joinHotel(uid, meta.hotel_code).catch(() => {});
   return m;
+}
+
+// Chauffeur invité par un hôtel (lien d'invitation ou code) : relié directement, sans validation.
+export async function joinHotel(uid, code) {
+  const svc = serviceClient();
+  const p = must(await svc.from('partners').select('id, name').eq('invite_code', clean(code, 12).toUpperCase()).maybeSingle());
+  if (!p) throw new Error('Code hôtel invalide');
+  const n = must(await svc.from('partner_drivers').select('driver_id').eq('partner_id', p.id)).length;
+  must(await svc.from('partner_drivers').upsert({ partner_id: p.id, driver_id: uid, position: n + 1, status: 'accepted', via_invite: true }, { onConflict: 'partner_id,driver_id' }));
+  return p;
 }
 
 const SOURCE_OUT = { qr: 'qr', nfc: 'nfc', link: 'lien', client_app: 'client', partner: 'hotel', driver: 'chauffeur' };
@@ -175,8 +187,9 @@ export async function snapshot({ sb, uid, user }) {
     const spent = exp.filter((e) => e.spent_on.startsWith(mo)).reduce((a, e) => a + Number(e.amount), 0);
     return { month: mo, invoiced, directNoDoc, quick, total: invoiced + directNoDoc + quick, spent };
   });
+  const car = await vehicleSnapshot(uid).catch(() => null);
   return {
-    team, revenue,
+    team, revenue, car,
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status })),
     profile, persistent: true, today: today(),
@@ -230,7 +243,9 @@ export async function act(ctx, a) {
     if (a.lat && a.lon) must(await sb.from('live_positions').upsert({ booking_id: id, lat: num(a.lat), lon: num(a.lon), at: new Date().toISOString() }));
   };
 
+  if (await vehicleAct(uid, a)) return;
   switch (a.action) {
+    case 'joinHotel': await joinHotel(uid, a.code); break;
     case 'accept': {
       const b = await booking();
       if (b.status !== 'pending') throw new Error('Déjà traitée');

@@ -529,6 +529,128 @@ function Team({ data, act }) {
   );
 }
 
+// ---------------- Suivi du véhicule ----------------
+const hm = (min) => (min ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : '—');
+const PRESETS = [['Vidange', 15000, 12], ['Pneus', 40000, ''], ['Plaquettes de frein', 30000, ''], ['Courroie / distribution', 100000, 72], ['Révision', 15000, 12]];
+
+function Recap({ p, prev }) {
+  if (!p) return null;
+  const diff = (k) => { if (!prev || !prev[k]) return null; const d = Math.round(((p[k] - prev[k]) / prev[k]) * 100); return <span style={{ color: d >= 0 ? 'var(--accent)' : 'var(--red)', fontSize: 12 }}> {d >= 0 ? '+' : ''}{d} %</span>; };
+  const Cell = ({ l, v, k }) => <div className="card" style={{ padding: 10 }}><div className="muted small">{l}</div><div className="num" style={{ fontSize: 20 }}>{v}{k && diff(k)}</div></div>;
+  return (
+    <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(2, 1fr)' }}>
+      <Cell l="Kilomètres" v={`${p.km} km`} k="km" />
+      <Cell l="Chiffre" v={euros(p.revenue)} k="revenue" />
+      <Cell l="Courses" v={p.rides} k="rides" />
+      <Cell l="Rapporte par km" v={p.perKm != null ? `${String(p.perKm).replace('.', ',')} €` : '—'} />
+      <Cell l="Km à vide" v={p.kmEmpty != null ? `${p.kmEmpty} km (${p.emptyPct} %)` : '—'} />
+      <Cell l="Temps de conduite" v={hm(p.driveMin)} />
+      <Cell l="Carburant / recharge" v={euros(p.fuel)} />
+      <Cell l="Coût par km" v={p.costPerKm != null ? `${String(p.costPerKm).replace('.', ',')} €` : '—'} />
+      <Cell l="Moyenne par jour roulé" v={p.kmPerDay != null ? `${p.kmPerDay} km` : '—'} />
+      <Cell l="Reste après dépenses" v={euros(p.net)} />
+    </div>
+  );
+}
+
+function VehicleCard({ data, act }) {
+  const c = data.car;
+  const [per, setPer] = useState('week');
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState(() => ({ odometer: c?.odometer ?? '', fuelL100: c?.fuelL100 ?? '', insuranceUntil: c?.insuranceUntil || '', ctUntil: c?.ctUntil || '' }));
+  const [m, setM] = useState(null);
+  const [dayEdit, setDayEdit] = useState(null);
+  if (!c) return null;
+  const P = { week: [c.week, c.lastWeek, 'Cette semaine'], lastWeek: [c.lastWeek, null, 'Semaine dernière'], month: [c.month, c.lastMonth, 'Ce mois-ci'], lastMonth: [c.lastMonth, null, 'Mois dernier'], year: [c.year, null, 'Depuis janvier'] }[per];
+  const max = Math.max(1, ...c.days.map((d) => d.km));
+  const COL = { late: 'var(--red)', soon: 'var(--orange)', ok: 'var(--accent)' };
+  return (
+    <div className="card col">
+      <div className="row"><div className="label grow">Mon véhicule</div>{c.alerts > 0 && <span className="small" style={{ color: 'var(--orange)', fontWeight: 700 }}>{c.alerts} à prévoir</span>}</div>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <div className="grow"><div className="muted small">Compteur</div><div className="num" style={{ fontSize: 26 }}>{c.odometer != null ? `${c.odometer.toLocaleString('fr-FR')} km` : '—'}</div></div>
+        <div className="grow"><div className="muted small">Aujourd'hui</div><div className="num" style={{ fontSize: 26 }}>{c.today.km} km</div><div className="muted small">{hm(c.today.driveMin)} de conduite</div></div>
+      </div>
+      {c.odometer == null && <div className="warn">Entre le kilométrage affiché au compteur : ensuite l'appli de la voiture ajoute les km chaque jour toute seule.</div>}
+
+      <div className="muted small">14 derniers jours</div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 90 }}>
+        {c.days.map((d) => (
+          <button key={d.day} type="button" title={`${fmtDate(d.day)} : ${d.km} km`} onClick={() => setDayEdit({ day: d.day, km: d.manual ? d.km : '' , auto: d.auto })}
+            style={{ flex: 1, height: `${Math.max(3, (d.km / max) * 100)}%`, background: d.day === data.today ? 'var(--accent)' : d.manual ? 'var(--orange)' : '#3a444f', border: 0, borderRadius: 4, padding: 0, cursor: 'pointer' }} />
+        ))}
+      </div>
+      {dayEdit && (
+        <div className="row" style={{ gap: 6 }}>
+          <span className="small grow">{fmtDate(dayEdit.day)} · compté par la voiture : {dayEdit.auto} km</span>
+          <input inputMode="decimal" placeholder="Corriger" value={dayEdit.km} onChange={(e) => setDayEdit({ ...dayEdit, km: e.target.value })} style={{ width: 90, height: 40, borderRadius: 10, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 8px' }} />
+          <button type="button" className="btn small main" onClick={async () => { if (await act({ action: 'dayKm', day: dayEdit.day, km: dayEdit.km })) setDayEdit(null); }}>OK</button>
+        </div>
+      )}
+
+      <div className="seg" style={{ flexWrap: 'wrap' }}>{[['week', 'Semaine'], ['lastWeek', 'Sem. dernière'], ['month', 'Mois'], ['lastMonth', 'Mois dernier'], ['year', 'Année']].map(([k, l]) => <button key={k} type="button" className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{l}</button>)}</div>
+      <div className="muted small">{P[2]} · du {fmtDate(P[0].from)} au {fmtDate(P[0].to)}{P[1] ? ' · comparé à la période d’avant' : ''}</div>
+      <Recap p={P[0]} prev={P[1]} />
+      <div className="muted small">Le récap de la semaine arrive chaque lundi matin et celui du mois le 1er, en notification.</div>
+
+      <div className="label" style={{ marginTop: 8 }}>Entretien et papiers</div>
+      {[...c.papers, ...c.maintenance].length === 0 && <div className="muted small">Ajoute la vidange, les pneus… L'appli te prévient avant l'échéance (1 000 km ou 30 jours avant).</div>}
+      {c.papers.map((x) => <div key={x.label} className="row small"><span className="grow">{x.label}</span><span style={{ color: COL[x.state], fontWeight: 600 }}>{x.daysLeft <= 0 ? 'expiré' : `dans ${x.daysLeft} j`} · {fmtDate(x.until)}</span></div>)}
+      {c.maintenance.map((x) => (
+        <div key={x.id} className="row small" style={{ gap: 6 }}>
+          <span className="grow">{x.label}<span className="muted"> · {[x.everyKm && `tous les ${x.everyKm.toLocaleString('fr-FR')} km`, x.everyMonths && `tous les ${x.everyMonths} mois`].filter(Boolean).join(' ou ')}</span></span>
+          <span style={{ color: COL[x.state], fontWeight: 600 }}>{x.kmLeft != null ? (x.kmLeft <= 0 ? `dépassé de ${-x.kmLeft} km` : `dans ${x.kmLeft.toLocaleString('fr-FR')} km`) : x.daysLeft != null ? `dans ${x.daysLeft} j` : 'à renseigner'}</span>
+          <button type="button" className="btn small" onClick={() => act({ action: 'maintDone', maintId: x.id })}>Fait</button>
+          <button type="button" className="btn small" onClick={() => setM({ ...x })}>✎</button>
+        </div>
+      ))}
+      {m ? (
+        <div className="card col" style={{ background: '#0d1115' }}>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>{PRESETS.map(([l, k, mo]) => <button key={l} type="button" className="btn small" onClick={() => setM({ ...m, label: l, everyKm: k, everyMonths: mo })}>{l}</button>)}</div>
+          <label className="field">Nom<input value={m.label || ''} onChange={(e) => setM({ ...m, label: e.target.value })} /></label>
+          <div className="row">
+            <label className="field grow">Tous les … km<input inputMode="numeric" value={m.everyKm ?? ''} onChange={(e) => setM({ ...m, everyKm: e.target.value })} /></label>
+            <label className="field grow">ou tous les … mois<input inputMode="numeric" value={m.everyMonths ?? ''} onChange={(e) => setM({ ...m, everyMonths: e.target.value })} /></label>
+          </div>
+          <div className="row">
+            <label className="field grow">Dernière fois à (km)<input inputMode="numeric" value={m.lastKm ?? ''} onChange={(e) => setM({ ...m, lastKm: e.target.value })} /></label>
+            <label className="field grow">le<input type="date" value={m.lastOn || ''} onChange={(e) => setM({ ...m, lastOn: e.target.value })} /></label>
+          </div>
+          <div className="row">
+            <button type="button" className="btn main grow" onClick={async () => { if (await act({ action: 'maint', item: m })) setM(null); }}>Enregistrer</button>
+            {m.id && <button type="button" className="btn danger" onClick={async () => { if (await act({ action: 'maintDelete', maintId: m.id })) setM(null); }}>Supprimer</button>}
+            <button type="button" className="btn" onClick={() => setM(null)}>Annuler</button>
+          </div>
+        </div>
+      ) : <button type="button" className="btn full" onClick={() => setM({ label: '', lastKm: c.odometer ?? '', lastOn: data.today })}>+ Ajouter un entretien</button>}
+
+      {edit ? (
+        <div className="col">
+          <label className="field">Kilométrage au compteur aujourd'hui<input inputMode="numeric" value={f.odometer} onChange={(e) => setF({ ...f, odometer: e.target.value })} /></label>
+          <label className="field">Consommation moyenne (L ou kWh / 100 km)<input inputMode="decimal" value={f.fuelL100} onChange={(e) => setF({ ...f, fuelL100: e.target.value })} /></label>
+          <div className="row">
+            <label className="field grow">Assurance jusqu'au<input type="date" value={f.insuranceUntil} onChange={(e) => setF({ ...f, insuranceUntil: e.target.value })} /></label>
+            <label className="field grow">Contrôle technique avant le<input type="date" value={f.ctUntil} onChange={(e) => setF({ ...f, ctUntil: e.target.value })} /></label>
+          </div>
+          <button type="button" className="btn main full" onClick={async () => { if (await act({ action: 'car', car: f })) setEdit(false); }}>Enregistrer</button>
+        </div>
+      ) : <button type="button" className="btn full" onClick={() => setEdit(true)}>Compteur, consommation, assurance, contrôle technique</button>}
+    </div>
+  );
+}
+
+function JoinHotel({ act }) {
+  const [code, setCode] = useState('');
+  const [ok, setOk] = useState(false);
+  return (
+    <form className="card col" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'joinHotel', code })) { setOk(true); setCode(''); } }}>
+      <div className="label">Rejoindre un hôtel</div>
+      <div className="muted small">Un hôtel ou une entreprise t'a donné son code : entre-le pour recevoir ses courses.</div>
+      <div className="row"><input value={code} onChange={(e) => { setOk(false); setCode(e.target.value.toUpperCase()); }} placeholder="Code à 6 caractères" maxLength={12} style={{ flex: 1, height: 46, borderRadius: 14, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 12px', fontSize: 16, letterSpacing: 2 }} /><button className="btn main">{ok ? 'Relié ✓' : 'Valider'}</button></div>
+    </form>
+  );
+}
+
 // ---------------- Alertes et rappels ----------------
 const OFFS = [[120, '2 h'], [90, '1 h 30'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [10, '10 min'], [5, '5 min']];
 const ROFFS = [[1440, 'La veille'], [120, '2 h'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [5, '5 min']];
@@ -681,7 +803,11 @@ function Profile({ data, act }) {
 
       <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer mon profil'}</button>
 
+      <VehicleCard data={data} act={act} />
+
       <AlertsCard data={data} act={act} />
+
+      <JoinHotel act={act} />
 
       <Team data={data} act={act} />
 

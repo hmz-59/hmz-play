@@ -46,7 +46,7 @@ export async function partnerSnapshot(uid, user) {
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
     partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing },
-    isAdmin: pm.is_admin, today: today(), teamCount: team.length,
+    isAdmin: pm.is_admin, today: today(), teamCount: team.length, inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),
     bookings: bookings.map((b) => {
       const o = offers.filter((x) => x.booking_id === b.id);

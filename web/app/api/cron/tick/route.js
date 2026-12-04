@@ -4,6 +4,7 @@ import { notifyUser, notifyBooking, once } from '@/lib/push';
 import { pushOffers } from '@/lib/notify';
 import { shows, matches, trains, flights, flightDelay } from '@/lib/live';
 import { geocode } from '@/lib/route';
+import { carData, carSummary, recapText, parisDay } from '@/lib/vehicle';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -75,6 +76,32 @@ export async function POST(req) {
             }
           }
         }
+      }
+    }
+  }
+  // 5) suivi du véhicule : récap le lundi et le 1er du mois à partir de 8 h, entretiens et papiers à prévoir
+  const hour = Number(new Date(now).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }));
+  if (hour >= 8 && hour < 21) {
+    const day = parisDay(new Date(now));
+    const monday = new Date(`${day}T12:00:00Z`).getUTCDay() === 1;
+    const first = day.endsWith('-01');
+    stats.recaps = 0;
+    for (const m of members || []) {
+      if (m.alerts?.push === false) continue;
+      const k = (x) => once(m.user_id, x);
+      const needRecap = (monday && hour < 12) || (first && hour < 12);
+      const wd = (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+      const daily = `car-check:${new Date(Date.parse(`${day}T12:00:00Z`) - wd * 864e5).toISOString().slice(0, 10)}`; // une fois par semaine
+      if (!needRecap && !(hour >= 9 && hour < 10)) continue;
+      let c; try { c = carSummary(await carData(m.user_id, day)); } catch { continue; }
+      if (monday && hour < 12 && c.lastWeek.km + c.lastWeek.rides > 0 && await k(`recap-w:${day}`))
+        stats.recaps += await notifyUser(m.user_id, { title: 'Ta semaine en chiffres', body: recapText(c.lastWeek, 'Semaine dernière'), url: '/app?tab=profil', tag: 'recap-week' });
+      if (first && hour < 12 && c.lastMonth.km + c.lastMonth.rides > 0 && await k(`recap-m:${day}`))
+        stats.recaps += await notifyUser(m.user_id, { title: 'Ton mois en chiffres', body: recapText(c.lastMonth, 'Mois dernier'), url: '/app?tab=profil', tag: 'recap-month' });
+      if (hour >= 9 && hour < 10 && c.alerts && await k(daily)) {
+        const due = [...c.papers, ...c.maintenance].filter((x) => x.state !== 'ok')
+          .map((x) => `${x.label} ${x.kmLeft != null ? (x.kmLeft <= 0 ? '(dépassé)' : `dans ${x.kmLeft} km`) : x.daysLeft <= 0 ? '(expiré)' : `dans ${x.daysLeft} j`}`);
+        if (due.length) stats.recaps += await notifyUser(m.user_id, { title: 'Véhicule : à prévoir', body: due.slice(0, 3).join(' · '), url: '/app?tab=profil', tag: 'car-due' });
       }
     }
   }
