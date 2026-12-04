@@ -1,119 +1,290 @@
 import crypto from 'crypto';
-import { getJSON, setJSON, persistent } from './store';
+import { serviceClient } from './supa';
 
 // ---------- helpers ----------
-export const today = () => new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }); // YYYY-MM-DD
-export const nowIso = () => new Date().toISOString();
-export const rid = (n = 8) => crypto.randomBytes(n).toString('hex').slice(0, n);
-export function clean(s, max = 120) { return String(s ?? '').replace(/[<>]/g, '').trim().slice(0, max); }
+const TZ = 'Europe/Paris';
+export const clean = (s, max = 120) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, max);
 export const num = (v, def = 0) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : def; };
-
-function slugify(s) {
-  return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'chauffeur';
+export const today = () => new Date().toLocaleDateString('fr-CA', { timeZone: TZ });
+const parisDate = (ts) => new Date(ts).toLocaleDateString('fr-CA', { timeZone: TZ });
+const parisTime = (ts) => new Date(ts).toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+function tzOffset(d) {
+  return new Date(d.toLocaleString('en-US', { timeZone: TZ })) - new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }));
 }
-
-// ---------- passwords & sessions ----------
-const SECRET = process.env.AUTH_SECRET || process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || 'hmz-dev-secret';
-
-export function hashPassword(pw, salt = crypto.randomBytes(16).toString('hex')) {
-  return { salt, hash: crypto.scryptSync(pw, salt, 32).toString('hex') };
+export function parisToISO(date, time) {
+  const guess = new Date(`${date}T${time}:00Z`);
+  return new Date(guess.getTime() - tzOffset(guess)).toISOString();
 }
-export function checkPassword(pw, user) {
-  const { hash } = hashPassword(pw, user.salt);
-  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(user.hash, 'hex'));
-}
-export function signSession(id, days = 60) {
-  const exp = Date.now() + days * 864e5;
-  const body = `${id}.${exp}`;
-  const sig = crypto.createHmac('sha256', SECRET).update(body).digest('hex').slice(0, 32);
-  return `${body}.${sig}`;
-}
-export function readSession(token) {
-  const [id, exp, sig] = String(token || '').split('.');
-  if (!id || !exp || !sig || Number(exp) < Date.now()) return null;
-  const good = crypto.createHmac('sha256', SECRET).update(`${id}.${exp}`).digest('hex').slice(0, 32);
-  return good === sig ? id : null;
-}
+const startOfParisDay = () => parisToISO(today(), '00:00');
+const slugify = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'chauffeur';
+const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
-// ---------- drivers ----------
-export const emptyProfile = () => ({
-  firstName: '', lastName: '', phone: '', email: '',
-  company: { name: '', status: 'micro', siret: '', address: '', vat: 'franchise', vatNumber: '' },
-  vtcCard: '', evtc: '', insurance: '',
-  vehicles: [], // { id, brand, model, plate, color, seats, energy }
-  rates: { pickup: 8, perKm: 1.8, minimum: 15, fixed: [] }, // fixed: { label, price }
-  goal: 250, googleReview: '', wifiName: '', wifiCode: '', city: '',
-});
-
-export const getDriver = (id) => getJSON(`drv:${id}`, null);
-export const saveDriver = (d) => setJSON(`drv:${d.id}`, d);
-export const driverBySlug = async (slug) => { const id = await getJSON(`slug:${clean(slug, 40).toLowerCase()}`, null); return id ? getDriver(id) : null; };
-export const driverByCarKey = async (key) => { const id = await getJSON(`carkey:${clean(key, 40).toUpperCase()}`, null); return id ? getDriver(id) : null; };
-
-// In production, accounts need the database (Upstash Redis on Vercel): never keep them in memory.
-function needDb() {
-  if (process.env.NODE_ENV === 'production' && !persistent && !process.env.HMZ_ALLOW_MEMORY) {
-    throw new Error('Base de données absente : ajoute Upstash Redis au projet Vercel, puis redéploie.');
+// ---------- the driver's own space (created at first login) ----------
+export async function ensureDriver(uid, user) {
+  const svc = serviceClient();
+  let m = must(await svc.from('company_members').select('*').eq('user_id', uid).eq('active', true).limit(1)).at(0);
+  if (m) return m;
+  const p = must(await svc.from('profiles').select('*').eq('id', uid).single());
+  const meta = user?.user_metadata || {};
+  if (p.role !== 'driver' || (!p.phone && meta.phone)) {
+    await svc.from('profiles').update({ role: 'driver', phone: p.phone || clean(meta.phone, 30) || null }).eq('id', uid);
   }
-}
-
-export async function createDriver({ email, password, firstName, lastName, phone }) {
-  needDb();
-  const mail = clean(email, 120).toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error('Adresse e-mail invalide');
-  if (String(password || '').length < 8) throw new Error('Mot de passe : 8 caractères minimum');
-  if (await getJSON(`user:${mail}`, null)) throw new Error('Un compte existe déjà avec cet e-mail');
-  const id = rid(12);
-  let base = slugify(clean(firstName, 40) || mail.split('@')[0]);
+  const base = slugify(p.first_name || (p.email || '').split('@')[0]);
   let slug = base; let i = 2;
-  while (await getJSON(`slug:${slug}`, null)) slug = `${base}-${i++}`;
-  const carKey = newCarKey();
-  const d = { id, slug, carKey, createdAt: nowIso(), ...emptyProfile(), firstName: clean(firstName, 40), lastName: clean(lastName, 40), phone: clean(phone, 30), email: mail };
-  await setJSON(`user:${mail}`, { id, ...hashPassword(String(password)) });
-  await setJSON(`slug:${slug}`, id);
-  await setJSON(`carkey:${carKey}`, id);
-  await saveDriver(d);
-  return d;
+  while ((must(await svc.from('company_members').select('slug').eq('slug', slug))).length) slug = `${base}-${i++}`;
+  const co = must(await svc.from('companies').insert({ name: `${p.first_name} ${p.last_name}`.trim() || 'Mon entreprise' }).select().single());
+  m = must(await svc.from('company_members').insert({ company_id: co.id, user_id: uid, role: 'owner', slug }).select().single());
+  await svc.from('rates').upsert({ driver_id: uid });
+  const { data: devs } = await svc.from('devices').select('id').eq('driver_id', uid).limit(1);
+  if (!devs?.length) await svc.from('devices').insert({ driver_id: uid });
+  await svc.from('subscriptions').upsert({ company_id: co.id });
+  return m;
 }
 
-export function newCarKey() { return crypto.randomBytes(4).toString('hex').toUpperCase(); }
+const SOURCE_OUT = { qr: 'qr', nfc: 'nfc', link: 'lien', client_app: 'client', partner: 'hotel', driver: 'chauffeur' };
+const docStatus = (d) => (d.type === 'devis'
+  ? ({ accepted: 'accepté', refused: 'refusé' }[d.status] || 'envoyé')
+  : d.status === 'paid' ? 'payée' : 'à encaisser');
 
-export async function login(email, password) {
-  needDb();
-  const u = await getJSON(`user:${clean(email, 120).toLowerCase()}`, null);
-  if (!u || !checkPassword(String(password || ''), u)) throw new Error('E-mail ou mot de passe incorrect');
-  return getDriver(u.id);
-}
+// ---------- snapshot sent to the phone and the car ----------
+export async function snapshot({ sb, uid, user }) {
+  const m = await ensureDriver(uid, user);
+  const since = startOfParisDay();
+  const [p, co, vehicles, rates, fixed, device, bookings, docs, quick] = await Promise.all([
+    sb.from('profiles').select('*').eq('id', uid).single().then(must),
+    sb.from('companies').select('*').eq('id', m.company_id).single().then(must),
+    sb.from('vehicles').select('*').eq('company_id', m.company_id).or(`driver_id.eq.${uid},driver_id.is.null`).then(must),
+    sb.from('rates').select('*').eq('driver_id', uid).maybeSingle().then(must),
+    sb.from('fixed_fares').select('*').eq('driver_id', uid).then(must),
+    sb.from('devices').select('*').eq('driver_id', uid).limit(1).then(must),
+    sb.from('bookings').select('*').eq('driver_id', uid).order('pickup_at', { ascending: false }).limit(300).then(must),
+    sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id).eq('driver_id', uid).order('created_at', { ascending: false }).limit(500).then(must),
+    sb.from('quick_rides').select('*').eq('driver_id', uid).gte('at', since).order('at').then(must),
+  ]);
+  let dev = device[0];
+  if (!dev) dev = must(await serviceClient().from('devices').insert({ driver_id: uid }).select().single());
 
-// public card of a driver (what a client sees)
-export function publicDriver(d) {
-  const v = d.vehicles?.[0];
+  const byBooking = {};
+  const numById = Object.fromEntries(docs.map((d) => [d.id, d.number]));
+  for (const d of docs) if (d.booking_id) (byBooking[d.booking_id] ||= {})[d.type] = d.number;
+
+  const list = bookings.map((b) => ({
+    id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
+    from: b.from_address, to: b.to_address, name: b.guest_name || 'Client', phone: b.guest_phone || '', email: b.guest_email || '',
+    passengers: b.passengers, flight: b.flight_number || '', note: b.note || '', weekly: b.weekly || Boolean(b.recurrence_id),
+    lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'cancelled' || b.status === 'no_show' ? 'refused' : b.status,
+    price: b.price_final ?? b.price_estimate ?? null, payment: b.payment_method,
+    bon: byBooking[b.id]?.bon ? { num: byBooking[b.id].bon } : null,
+    noteNum: byBooking[b.id]?.note || byBooking[b.id]?.facture || null,
+    createdAt: b.created_at, answeredAt: b.accepted_at, doneAt: b.done_at,
+  }));
+
+  const docsOut = docs.filter((d) => d.type !== 'bon').map((d) => ({
+    id: d.id, num: d.number, type: d.type, date: parisDate(d.issued_at),
+    client: { name: d.buyer?.name || '', address: d.buyer?.address || '', email: d.buyer?.email || '', siret: d.buyer?.siret || '' },
+    lines: (d.document_lines || []).sort((a, b) => a.position - b.position || a.id - b.id).map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price) })),
+    vatRate: Number(d.vat_rate), totalHT: Number(d.total_ht), tva: Number(d.total_tva), totalTTC: Number(d.total_ttc),
+    serviceDate: d.service_date, dueDays: d.due_days, pro: Boolean(d.buyer?.siret || d.partner_id), note: d.note || '',
+    status: docStatus(d), paidAt: d.paid_at ? parisDate(d.paid_at) : null, fromDevis: d.from_devis_id ? numById[d.from_devis_id] || null : null, validDays: 30,
+  }));
+
+  const doneToday = list.filter((b) => b.status === 'done' && b.doneAt && b.doneAt >= since && b.price);
+  const rides = [...quick.map((r) => ({ at: r.at, amount: Number(r.amount), from: r.source })), ...doneToday.map((b) => ({ at: b.doneAt, amount: Number(b.price), from: 'resa' }))];
+
+  const clients = {};
+  for (const b of list) {
+    if (b.status === 'refused') continue;
+    const k = b.phone || b.name;
+    const c = (clients[k] ||= { name: b.name, phone: b.phone, email: b.email, count: 0, last: b.date, routes: {}, spent: 0 });
+    c.count += 1; if (b.date > c.last) c.last = b.date;
+    if (b.status === 'done' && b.price) c.spent += Number(b.price);
+    const r = `${b.from} → ${b.to}`; c.routes[r] = (c.routes[r] || 0) + 1;
+  }
+
+  const month = today().slice(0, 7);
+  const profile = {
+    id: uid, slug: m.slug, carKey: dev.link_code, role: m.role,
+    firstName: p.first_name, lastName: p.last_name, phone: p.phone || '', email: p.email || '',
+    company: { name: co.name, status: co.legal_status, siret: co.siret || '', address: co.address || '', vat: co.vat_regime, vatNumber: co.vat_number || '' },
+    vtcCard: m.pro_card || '', evtc: co.evtc_number || '', insurance: co.insurance || '',
+    vehicles: vehicles.map((v) => ({ id: v.id, brand: v.brand || '', model: v.model || '', plate: v.plate || '', color: v.color || '', seats: v.seats, energy: v.energy || '' })),
+    rates: {
+      pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 1.5), minimum: Number(rates?.minimum ?? 12),
+      costPerKm: Number(rates?.cost_per_km ?? 0.15), targetHourly: Number(rates?.target_hourly ?? 30), countReturn: Boolean(rates?.count_return),
+      notesAlways: Boolean(rates?.notes_always), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
+    },
+    goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
+  };
   return {
-    slug: d.slug, name: d.firstName || 'Chauffeur', city: d.city || '',
-    car: v ? `${v.brand} ${v.model}`.trim() : '', color: v?.color || '', seats: v?.seats || '',
-    googleReview: d.googleReview || '',
-    rates: d.rates,
+    profile, persistent: true, today: today(),
+    complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
+    day: { total: rides.reduce((s, r) => s + r.amount, 0), count: rides.length, rides },
+    bookings: list,
+    docs: docsOut,
+    stats: { monthInvoiced: docsOut.filter((x) => x.type !== 'devis' && x.date.startsWith(month)).reduce((s, x) => s + (x.type === 'avoir' ? -x.totalTTC : x.totalTTC), 0) },
+    clients: Object.values(clients).map((c) => ({ ...c, route: Object.entries(c.routes).sort((a, b) => b[1] - a[1])[0]?.[0] || '' })).sort((a, b) => b.count - a.count),
   };
 }
 
-// ---------- per-driver data ----------
-const k = (id, what) => `d:${id}:${what}`;
-export const getBookings = (id) => getJSON(k(id, 'bookings'), []);
-export const saveBookings = (id, list) => setJSON(k(id, 'bookings'), list.slice(-1000));
-export const getDay = (id, date = today()) => getJSON(k(id, `day:${date}`), { rides: [] });
-export const saveDay = (id, day, date = today()) => setJSON(k(id, `day:${date}`), day);
-export const getDocs = (id) => getJSON(k(id, 'docs'), []);
-export const saveDocs = (id, list) => setJSON(k(id, 'docs'), list);
+// ---------- actions ----------
+const PAY = ['cash', 'card', 'transfer', 'other'];
 
-// numbered sequences per year: BC (bons de commande), D (devis), F (factures) — never reused
-export async function nextNumber(id, prefix) {
-  const year = today().slice(0, 4);
-  const key = k(id, `seq:${prefix}:${year}`);
-  const n = (await getJSON(key, 0)) + 1;
-  await setJSON(key, n);
-  return `${prefix}-${year}-${String(n).padStart(4, '0')}`;
+async function newDocument(sb, uid, m, type, input) {
+  const co = must(await sb.from('companies').select('vat_regime').eq('id', m.company_id).single());
+  const vatRate = co.vat_regime === 'assujetti' ? 10 : 0;
+  const lines = (Array.isArray(input.lines) ? input.lines : []).slice(0, 30)
+    .map((l) => ({ label: clean(l.label, 200), qty: Math.max(0, num(l.qty, 1)), unit: Math.max(0, num(l.unit, 0)) }))
+    .filter((l) => l.label && l.qty > 0);
+  if (!lines.length) throw new Error('Ajoute au moins une ligne');
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const ht = r2(lines.reduce((s, l) => s + l.qty * l.unit, 0));
+  const tva = r2(ht * vatRate / 100);
+  const buyer = { name: clean(input.client?.name, 100), address: clean(input.client?.address, 200), email: clean(input.client?.email, 120), siret: clean(input.client?.siret, 20) };
+  if (!buyer.name) throw new Error('Nom du client obligatoire');
+  const number = must(await sb.rpc('next_doc_number', { c: m.company_id, t: type }));
+  const seller = must(await sb.rpc('seller_snapshot', { c: m.company_id, d: uid }));
+  const doc = must(await sb.from('documents').insert({
+    company_id: m.company_id, driver_id: uid, type, number, status: 'issued', seller, buyer,
+    service_date: clean(input.serviceDate, 10) || today(), booking_id: input.bookingId || null,
+    vat_rate: vatRate, total_ht: ht, total_tva: tva, total_ttc: r2(ht + tva),
+    due_days: Math.min(60, Math.max(0, Number(input.dueDays ?? 0))), note: clean(input.note, 300) || null,
+    from_devis_id: input.fromDevisId || null,
+  }).select('id').single());
+  must(await sb.from('document_lines').insert(lines.map((l, i) => ({ document_id: doc.id, position: i, label: l.label, qty: l.qty, unit_price: l.unit }))));
+  return doc.id;
 }
 
-// a booking id is global, so the client page can find it without knowing the driver
-export const indexBooking = (bookingId, driverId) => setJSON(`bk:${bookingId}`, driverId);
-export const driverOfBooking = (bookingId) => getJSON(`bk:${clean(bookingId, 40)}`, null);
+export async function act(ctx, a) {
+  const { sb, uid } = ctx;
+  const m = await ensureDriver(uid, ctx.user);
+  const booking = async () => {
+    const b = must(await sb.from('bookings').select('*').eq('id', a.id).eq('driver_id', uid).maybeSingle());
+    if (!b) throw new Error('Réservation introuvable');
+    return b;
+  };
+  const setStatus = async (id, patch) => must(await sb.from('bookings').update(patch).eq('id', id).eq('driver_id', uid));
+  const pos = async (id) => {
+    if (a.lat && a.lon) must(await sb.from('live_positions').upsert({ booking_id: id, lat: num(a.lat), lon: num(a.lon), at: new Date().toISOString() }));
+  };
+
+  switch (a.action) {
+    case 'accept': {
+      const b = await booking();
+      if (b.status !== 'pending') throw new Error('Déjà traitée');
+      const patch = { status: 'accepted' };
+      if (a.price !== undefined && a.price !== '') patch.price_estimate = Math.max(0, num(a.price));
+      await setStatus(b.id, patch); break; // le bon de commande est créé par la base
+    }
+    case 'refuse': { const b = await booking(); await setStatus(b.id, { status: 'refused' }); break; }
+    case 'enroute': { const b = await booking(); await setStatus(b.id, { status: 'enroute' }); await pos(b.id); break; }
+    case 'position': { const b = await booking(); if (b.status === 'enroute') await pos(b.id); break; }
+    case 'arrived': { const b = await booking(); await setStatus(b.id, { status: 'arrived' }); break; }
+    case 'done': {
+      const b = await booking();
+      const price = a.price !== undefined && a.price !== '' ? Math.max(0, num(a.price)) : (b.price_final ?? b.price_estimate);
+      await setStatus(b.id, { status: 'done', price_final: price, payment_method: PAY.includes(a.payment) ? a.payment : b.payment_method });
+      break; // la note client est créée par la base (dès 25 €, ou toujours si le chauffeur l'a choisi)
+    }
+    case 'ride': {
+      const amount = Math.round(num(a.amount));
+      if (!(amount > 0 && amount < 5000)) throw new Error('Montant invalide');
+      must(await sb.from('quick_rides').insert({ driver_id: uid, amount, source: a.from === 'car' ? 'car' : 'phone' })); break;
+    }
+    case 'undo': {
+      const last = must(await sb.from('quick_rides').select('id').eq('driver_id', uid).gte('at', startOfParisDay()).order('at', { ascending: false }).limit(1))[0];
+      if (last) must(await sb.from('quick_rides').delete().eq('id', last.id));
+      break;
+    }
+    case 'profile': {
+      const p = a.profile || {};
+      const svc = serviceClient(); // écritures limitées à ce chauffeur et à son entreprise
+      must(await svc.from('profiles').update({ first_name: clean(p.firstName, 40), last_name: clean(p.lastName, 40), phone: clean(p.phone, 30) || null }).eq('id', uid));
+      must(await svc.from('company_members').update({
+        pro_card: clean(p.vtcCard, 40) || null, google_review_url: clean(p.googleReview, 300) || null, wifi_name: clean(p.wifiName, 60) || null,
+        wifi_code: clean(p.wifiCode, 60) || null, daily_goal: Math.max(10, Math.min(5000, Math.round(num(p.goal, 250)))), city: clean(p.city, 60) || null,
+      }).eq('company_id', m.company_id).eq('user_id', uid));
+      if (m.role === 'owner' && p.company) {
+        const c = p.company;
+        must(await svc.from('companies').update({
+          name: clean(c.name, 100) || `${clean(p.firstName)} ${clean(p.lastName)}`.trim(), legal_status: c.status === 'societe' ? 'societe' : 'micro',
+          siret: clean(c.siret, 20).replace(/\s/g, '') || null, address: clean(c.address, 200) || null,
+          vat_regime: c.vat === 'assujetti' ? 'assujetti' : 'franchise', vat_number: clean(c.vatNumber, 20) || null,
+          evtc_number: clean(p.evtc, 40) || null, insurance: clean(p.insurance, 160) || null,
+        }).eq('id', m.company_id));
+      }
+      if (Array.isArray(p.vehicles)) {
+        must(await svc.from('vehicles').delete().eq('company_id', m.company_id).eq('driver_id', uid));
+        const vs = p.vehicles.slice(0, 5).map((v) => ({
+          company_id: m.company_id, driver_id: uid, brand: clean(v.brand, 30), model: clean(v.model, 40), plate: clean(v.plate, 12).toUpperCase(),
+          color: clean(v.color, 20), seats: Math.min(8, Math.max(1, Number(v.seats) || 4)), energy: clean(v.energy, 20),
+        })).filter((v) => v.brand || v.plate);
+        if (vs.length) must(await svc.from('vehicles').insert(vs));
+      }
+      if (p.rates) {
+        const r = p.rates;
+        must(await svc.from('rates').upsert({
+          driver_id: uid, pickup: Math.max(0, num(r.pickup)), per_km: Math.max(0, num(r.perKm, 1.5)), minimum: Math.max(0, num(r.minimum, 12)),
+          cost_per_km: Math.max(0, num(r.costPerKm, 0.15)), target_hourly: Math.max(0, num(r.targetHourly, 30)),
+          count_return: Boolean(r.countReturn), notes_always: Boolean(r.notesAlways),
+        }));
+        must(await svc.from('fixed_fares').delete().eq('driver_id', uid));
+        const ff = (r.fixed || []).slice(0, 12).map((f) => ({ driver_id: uid, label: clean(f.label, 60), price: Math.max(0, num(f.price)) })).filter((f) => f.label);
+        if (ff.length) must(await svc.from('fixed_fares').insert(ff));
+      }
+      break;
+    }
+    case 'carkey': {
+      const key = crypto.randomBytes(4).toString('hex').toUpperCase();
+      must(await serviceClient().from('devices').update({ link_code: key }).eq('driver_id', uid)); break;
+    }
+    case 'doc': {
+      await newDocument(sb, uid, m, a.type === 'devis' ? 'devis' : 'facture', a); break;
+    }
+    case 'convert': {
+      const q = must(await sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id).eq('number', clean(a.num, 30)).eq('type', 'devis').maybeSingle());
+      if (!q) throw new Error('Devis introuvable');
+      must(await sb.from('documents').update({ status: 'accepted' }).eq('id', q.id));
+      await newDocument(sb, uid, m, 'facture', {
+        client: q.buyer, lines: q.document_lines.map((l) => ({ label: l.label, qty: l.qty, unit: l.unit_price })),
+        serviceDate: q.service_date, dueDays: q.due_days, note: q.note, bookingId: q.booking_id, fromDevisId: q.id,
+      });
+      break;
+    }
+    case 'docStatus': {
+      const x = must(await sb.from('documents').select('*').eq('company_id', m.company_id).eq('number', clean(a.num, 30)).maybeSingle());
+      if (!x) throw new Error('Document introuvable');
+      if (x.type === 'devis') {
+        const map = { accepté: 'accepted', refusé: 'refused', envoyé: 'issued' };
+        if (map[a.status]) must(await sb.from('documents').update({ status: map[a.status] }).eq('id', x.id));
+      } else {
+        const paid = x.status !== 'paid';
+        must(await sb.from('documents').update({ status: paid ? 'paid' : 'issued', paid_at: paid ? new Date().toISOString() : null }).eq('id', x.id));
+      }
+      break;
+    }
+    default: throw new Error('Action inconnue');
+  }
+}
+
+// ---------- public side (booking page, client follow-up) ----------
+export async function driverBySlug(slug) {
+  const svc = serviceClient();
+  const m = must(await svc.from('company_members').select('*').eq('slug', clean(slug, 40).toLowerCase()).eq('active', true).maybeSingle());
+  if (!m) return null;
+  const [p, vehicles, rates, fixed] = await Promise.all([
+    svc.from('profiles').select('first_name').eq('id', m.user_id).single().then(must),
+    svc.from('vehicles').select('*').eq('driver_id', m.user_id).limit(1).then(must),
+    svc.from('rates').select('*').eq('driver_id', m.user_id).maybeSingle().then(must),
+    svc.from('fixed_fares').select('label, price').eq('driver_id', m.user_id).then(must),
+  ]);
+  const v = vehicles[0];
+  return {
+    member: m,
+    public: {
+      slug: m.slug, name: p.first_name || 'Chauffeur', city: m.city || '',
+      car: v ? `${v.brand || ''} ${v.model || ''}`.trim() : '', color: v?.color || '', seats: v?.seats || 4,
+      googleReview: m.google_review_url || '',
+      rates: { pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 0), minimum: Number(rates?.minimum ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })) },
+    },
+  };
+}

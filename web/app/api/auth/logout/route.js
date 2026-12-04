@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { COOKIE } from '@/lib/auth';
+import { userClient } from '@/lib/supa';
 
 export async function POST() {
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(COOKIE, '', { path: '/', maxAge: 0 });
-  return res;
+  await userClient().auth.signOut();
+  return NextResponse.json({ ok: true });
 }

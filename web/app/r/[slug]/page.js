@@ -1,16 +1,17 @@
 import { notFound } from 'next/navigation';
-import { driverBySlug, publicDriver } from '@/lib/db';
+import { driverBySlug } from '@/lib/db';
+import { configured } from '@/lib/supa';
 import Booking from './Booking';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }) {
-  const d = await driverBySlug(params.slug);
-  return { title: d ? `Réserver ${d.firstName} · chauffeur privé` : 'Chauffeur introuvable' };
+  const d = configured ? await driverBySlug(params.slug) : null;
+  return { title: d ? `Réserver ${d.public.name} · chauffeur privé` : 'Chauffeur introuvable' };
 }
 
 export default async function Page({ params }) {
-  const d = await driverBySlug(params.slug);
+  const d = configured ? await driverBySlug(params.slug) : null;
   if (!d) notFound();
-  return <Booking d={publicDriver(d)} />;
+  return <Booking d={d.public} />;
 }

@@ -65,7 +65,7 @@ export default function DriverApp() {
         <div className="num" style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>HMZ</div>
         <div className="grow">
           <div style={{ fontSize: 17, fontWeight: 700 }}>{hello()} {p.firstName}</div>
-          <div className="small" style={{ color: data.persistent ? 'var(--accent)' : 'var(--orange)', fontWeight: 600 }}>{data.persistent ? '● Synchronisé avec la voiture' : '● Mode test : données non enregistrées'}</div>
+          <div className="small" style={{ color: data.persistent ? 'var(--accent)' : 'var(--orange)', fontWeight: 600 }}>● Synchronisé avec la voiture</div>
         </div>
       </header>
       {err && <div style={{ margin: '0 16px', color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
@@ -182,16 +182,23 @@ function Bookings({ data, act, openDoc }) {
               <div className="row">
                 {b.status === 'accepted' && <button className="btn main grow" onClick={() => go(b)}>Je pars le chercher</button>}
                 {b.status === 'enroute' && <button className="btn main grow" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>}
-                {b.status === 'arrived' && <button className="btn main grow" onClick={() => act({ action: 'done', id: b.id })}>Course terminée</button>}
-                <a className="btn grow" href={`tel:${b.phone}`}>Appeler</a>
+                {b.status !== 'arrived' && <a className="btn grow" href={`tel:${b.phone}`}>Appeler</a>}
               </div>
+              {b.status === 'arrived' && (
+                <>
+                  <div className="label">Course terminée : payée en</div>
+                  <div className="row">
+                    {[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow small" onClick={() => act({ action: 'done', id: b.id, payment: k })}>{l}</button>)}
+                  </div>
+                </>
+              )}
               <a className="btn ghost small" href={`/bon?id=${b.id}`}>Bon de commande {b.bon?.num}</a>
               {b.status === 'enroute' && <div className="muted small">Ta position est partagée avec le client tant que cette page reste ouverte.</div>}
             </div>
           )}
           {b.status === 'done' && (
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn grow" onClick={() => openDoc('facture', b)}>Facturer</button>
+              {b.noteNum ? <a className="btn grow" href={`/doc?n=${encodeURIComponent(b.noteNum)}`}>Note {b.noteNum}</a> : <button className="btn grow" onClick={() => openDoc('facture', b)}>Faire la note</button>}
               {b.bon && <a className="btn ghost grow" href={`/bon?id=${b.id}`}>Bon de commande</a>}
             </div>
           )}
@@ -232,8 +239,8 @@ function Clients({ data }) {
 function Docs({ data, act, draft, setDraft, openDoc }) {
   const [filter, setFilter] = useState('facture');
   const vat = data.profile.company?.vat === 'assujetti' ? 10 : 0;
-  const list = data.docs.filter((x) => x.type === filter);
-  const due = data.docs.filter((x) => x.type === 'facture' && x.status !== 'payée').reduce((s, x) => s + x.totalTTC, 0);
+  const list = data.docs.filter((x) => (filter === 'devis' ? x.type === 'devis' : x.type !== 'devis'));
+  const due = data.docs.filter((x) => x.type !== 'devis' && x.type !== 'avoir' && x.status !== 'payée').reduce((s, x) => s + x.totalTTC, 0);
   const exportCsv = () => {
     const rows = [['Numéro', 'Type', 'Date', 'Client', 'SIRET client', 'Total HT', 'TVA', 'Total TTC', 'Statut'], ...data.docs.map((x) => [x.num, x.type, x.date, x.client.name, x.client.siret, x.totalHT, x.tva, x.totalTTC, x.status].map((v) => String(v ?? '').replace('.', ',')))];
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
@@ -250,7 +257,7 @@ function Docs({ data, act, draft, setDraft, openDoc }) {
         <button className="btn grow" onClick={() => openDoc('devis')}>Nouveau devis</button>
       </div>
       <div className="row"><span className="muted small grow">Reste à encaisser : {euros(due)}</span><button className="btn ghost small" onClick={exportCsv} disabled={!data.docs.length}>Export comptable</button></div>
-      <div className="seg"><button className={filter === 'facture' ? 'on' : ''} onClick={() => setFilter('facture')}>Factures</button><button className={filter === 'devis' ? 'on' : ''} onClick={() => setFilter('devis')}>Devis</button></div>
+      <div className="seg"><button className={filter === 'facture' ? 'on' : ''} onClick={() => setFilter('facture')}>Notes et factures</button><button className={filter === 'devis' ? 'on' : ''} onClick={() => setFilter('devis')}>Devis</button></div>
       {list.length === 0 && <div className="muted">Aucun document. Astuce : depuis une réservation, « Facturer » ou « Faire un devis » remplit tout tout seul.</div>}
       {list.map((x) => (
         <div key={x.num} className="card">
@@ -260,7 +267,7 @@ function Docs({ data, act, draft, setDraft, openDoc }) {
           <div className="status" style={{ color: x.status === 'payée' || x.status === 'accepté' ? 'var(--accent)' : x.status === 'refusé' ? 'var(--red)' : 'var(--orange)', marginTop: 4 }}>{x.status}{x.fromDevis ? ` · depuis ${x.fromDevis}` : ''}</div>
           <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
             <a className="btn grow small" href={`/doc?n=${encodeURIComponent(x.num)}`}>Voir / PDF</a>
-            {x.type === 'facture' && <button className={`btn grow small${x.status === 'payée' ? ' main' : ''}`} onClick={() => act({ action: 'docStatus', num: x.num })}>{x.status === 'payée' ? 'Payée ✓' : 'Marquer payée'}</button>}
+            {x.type !== 'devis' && <button className={`btn grow small${x.status === 'payée' ? ' main' : ''}`} onClick={() => act({ action: 'docStatus', num: x.num })}>{x.status === 'payée' ? 'Payée ✓' : 'Marquer payée'}</button>}
             {x.type === 'devis' && x.status === 'envoyé' && <button className="btn main grow small" onClick={() => act({ action: 'convert', num: x.num })}>Accepté → facture</button>}
             {x.type === 'devis' && x.status === 'envoyé' && <button className="btn danger small" onClick={() => act({ action: 'docStatus', num: x.num, status: 'refusé' })}>Refusé</button>}
           </div>
@@ -403,6 +410,17 @@ function Profile({ data, act }) {
           </div>
         ))}
         <button type="button" className="btn ghost small" onClick={() => up((x) => { x.rates.fixed.push({ label: '', price: '' }); return x; })}>+ Ajouter un forfait</button>
+        {(Number(p.rates.perKm) < 1.5 || Number(p.rates.minimum) < 12) && <div className="warn">Tarif conseillé HMZ : 1,50 €/km et 12 € minimum. C'est toi qui décides.</div>}
+      </div>
+
+      <div className="card col">
+        <div className="label">Rentabilité des courses</div>
+        <div className="row">
+          <label className="field grow">Coût au km (€)<input inputMode="decimal" value={p.rates.costPerKm} onChange={(e) => setR('costPerKm', e.target.value)} /></label>
+          <label className="field grow">Objectif (€/h net)<input inputMode="decimal" value={p.rates.targetHourly} onChange={(e) => setR('targetHourly', e.target.value)} /></label>
+        </div>
+        <label className="check"><input type="checkbox" checked={p.rates.countReturn} onChange={(e) => setR('countReturn', e.target.checked)} />Compter le retour à vide</label>
+        <label className="check"><input type="checkbox" checked={p.rates.notesAlways} onChange={(e) => setR('notesAlways', e.target.checked)} />Faire une note même sous 25 €</label>
       </div>
 
       <div className="card col">

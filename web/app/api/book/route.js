@@ -1,29 +1,34 @@
 import { NextResponse } from 'next/server';
-import { driverBySlug, getBookings, saveBookings, indexBooking, rid, clean, nowIso } from '@/lib/db';
+import { driverBySlug, clean, parisToISO } from '@/lib/db';
+import { serviceClient, userClient, configured } from '@/lib/supa';
+import { notConfigured } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
+const SRC = { qr: 'qr', nfc: 'nfc', client: 'client_app', lien: 'link' };
 
-// A client books from the QR code / NFC card / "Mes chauffeurs". No payment: paid on board.
+// Un client réserve (QR, carte NFC, lien, « Mes chauffeurs »). Pas de paiement : il règle à bord.
 export async function POST(req) {
+  if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
-  const d = await driverBySlug(b.slug);
-  if (!d) return NextResponse.json({ error: 'Chauffeur introuvable' }, { status: 404 });
-  const booking = {
-    id: rid(10),
-    from: clean(b.from), to: clean(b.to), date: clean(b.date, 10), time: clean(b.time, 5),
-    name: clean(b.name, 60), phone: clean(b.phone, 30), email: clean(b.email, 120),
-    passengers: Math.min(8, Math.max(1, Number(b.passengers) || 1)),
-    flight: clean(b.flight, 20), note: clean(b.note, 300),
-    weekly: Boolean(b.weekly), lang: b.lang === 'en' ? 'en' : 'fr',
-    source: ['qr', 'nfc', 'client', 'lien'].includes(b.source) ? b.source : 'lien',
-    status: 'pending', createdAt: nowIso(),
+  const en = b.lang === 'en';
+  const d = await driverBySlug(b.slug || '');
+  if (!d) return NextResponse.json({ error: en ? 'Driver not found' : 'Chauffeur introuvable' }, { status: 404 });
+  const date = clean(b.date, 10), time = clean(b.time, 5);
+  const row = {
+    company_id: d.member.company_id, driver_id: d.member.user_id, source: SRC[b.source] || 'link', status: 'pending',
+    from_address: clean(b.from, 200), to_address: clean(b.to, 200),
+    guest_name: clean(b.name, 80), guest_phone: clean(b.phone, 30), guest_email: clean(b.email, 120) || null,
+    passengers: Math.min(8, Math.max(1, Number(b.passengers) || 1)), flight_number: clean(b.flight, 20) || null,
+    note: clean(b.note, 300) || null, weekly: Boolean(b.weekly), lang: en ? 'en' : 'fr', booked_by: null,
   };
-  if (!booking.from || !booking.to || !/^\d{4}-\d{2}-\d{2}$/.test(booking.date) || !/^\d{2}:\d{2}$/.test(booking.time) || !booking.name || !booking.phone) {
-    return NextResponse.json({ error: b.lang === 'en' ? 'Please fill in all fields' : 'Merci de remplir tous les champs' }, { status: 400 });
+  if (!row.from_address || !row.to_address || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) || !row.guest_name || !row.guest_phone) {
+    return NextResponse.json({ error: en ? 'Please fill in all fields' : 'Merci de remplir tous les champs' }, { status: 400 });
   }
-  const list = await getBookings(d.id);
-  list.push(booking);
-  await saveBookings(d.id, list);
-  await indexBooking(booking.id, d.id);
-  return NextResponse.json({ id: booking.id });
+  row.pickup_at = parisToISO(date, time);
+  if (new Date(row.pickup_at) < new Date(Date.now() - 10 * 60e3)) return NextResponse.json({ error: en ? 'This time has passed' : 'Cet horaire est déjà passé' }, { status: 400 });
+  // client connecté (appli client) : la résa est rattachée à son compte
+  try { const { data: { user } } = await userClient().auth.getUser(); if (user && user.id !== row.driver_id) row.client_id = user.id; } catch {}
+  const { data, error } = await serviceClient().from('bookings').insert(row).select('id').single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ id: data.id });
 }

@@ -19,12 +19,13 @@ export default function Doc() {
   if (!s) return null;
   if (s.error) return <div style={{ padding: 24 }}>{s.error}</div>;
   const { x, d } = s;
-  const isF = x.type === 'facture';
+  const isF = x.type !== 'devis';
+  const TITLE = { facture: 'Facture', note: 'Note', avoir: 'Avoir', devis: 'Devis' }[x.type];
   const ei = d.company.status === 'micro';
   const seller = d.company.name ? `${d.company.name}${ei ? ` — ${d.firstName} ${d.lastName} EI` : ''}` : `${d.firstName} ${d.lastName}${ei ? ' EI' : ''}`;
   const share = async () => {
     const url = location.href;
-    if (navigator.share) navigator.share({ title: `${isF ? 'Facture' : 'Devis'} ${x.num}`, url }).catch(() => {});
+    if (navigator.share) navigator.share({ title: `${TITLE} ${x.num}`, url }).catch(() => {});
   };
   const th = { textAlign: 'left', padding: '8px 6px', borderBottom: '2px solid #07090b', fontSize: 13 };
   const td = { padding: '8px 6px', borderBottom: '1px solid #dde3ea', verticalAlign: 'top' };
@@ -46,7 +47,7 @@ export default function Doc() {
             {d.evtc && <div>Registre VTC {d.evtc}</div>}
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div className="num" style={{ fontSize: 28 }}>{isF ? 'Facture' : 'Devis'}</div>
+            <div className="num" style={{ fontSize: 28 }}>{TITLE}</div>
             <div style={{ fontWeight: 700 }}>N° {x.num}</div>
             <div>Date : {frDate(x.date)}</div>
             {isF && <div>Échéance : {x.dueDays ? frDate(addDays(x.date, x.dueDays)) : 'à réception'}</div>}

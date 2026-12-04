@@ -1,15 +1,24 @@
 import { NextResponse } from 'next/server';
-import { createDriver } from '@/lib/db';
-import { withSession } from '@/lib/auth';
+import { userClient, configured } from '@/lib/supa';
+import { clean } from '@/lib/db';
+import { notConfigured } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
-  try {
-    const d = await createDriver(b);
-    return withSession(NextResponse.json({ ok: true }), d.id);
-  } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 400 });
-  }
+  const email = clean(b.email, 120).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: 'Adresse e-mail invalide' }, { status: 400 });
+  if (String(b.password || '').length < 8) return NextResponse.json({ error: 'Mot de passe : 8 caractères minimum' }, { status: 400 });
+  const sb = userClient();
+  const { data, error } = await sb.auth.signUp({
+    email, password: String(b.password),
+    options: {
+      emailRedirectTo: `${new URL(req.url).origin}/auth/callback`,
+      data: { role: 'driver', first_name: clean(b.firstName, 40), last_name: clean(b.lastName, 40), phone: clean(b.phone, 30) },
+    },
+  });
+  if (error) return NextResponse.json({ error: error.message.includes('registered') ? 'Un compte existe déjà avec cet e-mail' : error.message }, { status: 400 });
+  return NextResponse.json({ ok: true, confirm: !data.session });
 }

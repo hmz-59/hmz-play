@@ -20,3 +20,10 @@
 - Sans Redis en production, l'inscription est bloquée (les comptes ne doivent jamais vivre en mémoire).
 - `DRIVER_PIN` et les autres `DRIVER_*` ne servent plus.
 - La voiture se relie avec le **code de liaison** affiché dans l'appli chauffeur (onglet Profil).
+
+
+## Supabase (décembre 2026) — remplace Redis
+1. Vercel → Storage → Create Database → Supabase (Europe), relié au projet : les clés sont ajoutées toutes seules.
+2. Supabase → SQL Editor : exécuter dans l'ordre `supabase/migrations/0001_schema.sql`, `0002_profit.sql`, `0003_app.sql`.
+3. Supabase → Authentication → URL Configuration : Site URL = l'adresse Vercel, et ajouter `<adresse>/auth/callback` aux Redirect URLs.
+4. Redeploy sur Vercel.

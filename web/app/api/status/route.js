@@ -1,16 +1,24 @@
 import { NextResponse } from 'next/server';
-import { driverOfBooking, getDriver, getBookings, publicDriver } from '@/lib/db';
+import { serviceClient, configured } from '@/lib/supa';
+import { driverBySlug, clean } from '@/lib/db';
+import { notConfigured } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-// The client's page: has the driver answered, is he on his way, where is he.
+// Suivi côté client : réponse du chauffeur, en route (position), arrivé, terminé.
 export async function GET(req) {
-  const id = new URL(req.url).searchParams.get('id');
-  const driverId = await driverOfBooking(id);
-  if (!driverId) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
-  const [d, list] = await Promise.all([getDriver(driverId), getBookings(driverId)]);
-  const b = list.find((x) => x.id === id);
-  if (!b || !d) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
-  const live = b.status === 'enroute' && b.pos && Date.now() - Date.parse(b.pos.at) < 10 * 60e3 ? b.pos : null;
-  return NextResponse.json({ status: b.status, price: b.price ?? null, driver: publicDriver(d), pos: live, bon: b.bon?.num || null });
+  if (!configured) return notConfigured();
+  const id = clean(new URL(req.url).searchParams.get('id'), 40);
+  if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
+  const svc = serviceClient();
+  const { data: b } = await svc.from('bookings').select('id, status, price_estimate, price_final, driver_id').eq('id', id).maybeSingle();
+  if (!b) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
+  const [{ data: m }, { data: pos }, { data: bon }] = await Promise.all([
+    svc.from('company_members').select('slug').eq('user_id', b.driver_id).limit(1).maybeSingle(),
+    b.status === 'enroute' ? svc.from('live_positions').select('lat, lon, at').eq('booking_id', id).maybeSingle() : Promise.resolve({ data: null }),
+    svc.from('documents').select('number').eq('booking_id', id).eq('type', 'bon').maybeSingle(),
+  ]);
+  const d = m ? await driverBySlug(m.slug) : null;
+  const fresh = pos && Date.now() - Date.parse(pos.at) < 10 * 60e3 ? { lat: pos.lat, lon: pos.lon } : null;
+  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null });
 }
