@@ -76,8 +76,20 @@ object Updater {
         }
     }
 
+    const val PRO_URL = "https://github.com/hmz-59/hmz-play/releases/download/pro-latest/HMZ-Pro.apk"
+
+    /** Installs (or updates) HMZ Pro, the VTC version, in one tap from HMZ Play's settings. */
+    fun installPro(ctx: Context) {
+        val back = _state.value
+        install(ctx, UpdateState.Available("pro", PRO_URL), back)
+    }
+
     fun install(ctx: Context) {
         val s = _state.value as? UpdateState.Available ?: return
+        install(ctx, s, s)
+    }
+
+    private fun install(ctx: Context, s: UpdateState.Available, after: UpdateState) {
         val app = ctx.applicationContext
         if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
             runCatching {
@@ -94,7 +106,7 @@ object Updater {
                 runCatching {
                     val dir = File(app.cacheDir, "updates").apply { mkdirs() }
                     dir.listFiles()?.forEach { it.delete() }
-                    val out = File(dir, "HMZ-Play-${s.version}.apk")
+                    val out = File(dir, if (s.version == "pro") "HMZ-Pro.apk" else "HMZ-Play-${s.version}.apk")
                     var url = URL(s.url)
                     var conn: HttpURLConnection
                     var hops = 0
@@ -132,7 +144,7 @@ object Updater {
                 _state.value = UpdateState.Failed("Téléchargement interrompu, réessaie.")
                 return@launch
             }
-            _state.value = s
+            _state.value = after
             val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", file)
             runCatching {
                 ctx.startActivity(

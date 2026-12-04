@@ -132,6 +132,24 @@ fun SettingsScreen(onRequestPermissions: () -> Unit) {
         }
 
         Spacer(Modifier.height(14.dp))
+        Column(Modifier.fillMaxWidth().card().padding(20.dp)) {
+            val proInstalled = remember { runCatching { ctx.packageManager.getPackageInfo("com.hmz.pro", 0) }.isSuccess }
+            Text("HMZ Pro · version chauffeur VTC", color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (proInstalled) "Installée. Touche le bouton pour passer à la dernière version."
+                else "Réservations, bons de commande, alertes et suivi du véhicule, reliés à ton téléphone.",
+                color = C.Sub, fontSize = 15.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(if (proInstalled) "Mettre à jour HMZ Pro" else "Installer HMZ Pro", C.Blue) { Updater.installPro(ctx) }
+                if (proInstalled) PillButton("Ouvrir", C.Panel2) {
+                    ctx.packageManager.getLaunchIntentForPackage("com.hmz.pro")?.let { ctx.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
         // Waze
         val wazeStatus by WazeInstaller.status.collectAsStateWithLifecycle()
         var wazeOk by remember { mutableStateOf(WazeInstaller.wazeInstalled(ctx)) }
