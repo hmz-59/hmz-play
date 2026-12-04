@@ -113,20 +113,33 @@ object Split {
     var autoOpenedThisBoot = false
 
     /** GPS choisi par le chauffeur (demandé à la première ouverture). */
-    fun navChoice(ctx: Context): String? =
-        prefs(ctx).getString("nav_pkg", null)?.takeIf { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+    const val HMZ_NAV = "hmz"
+
+    fun navChoice(ctx: Context): String? {
+        val p = prefs(ctx)
+        // GPS intégré HMZ par défaut (comme CarPlay : tout reste dans le même écran) ; Waze reste au choix.
+        if (!p.getBoolean("nav_default_hmz", false)) p.edit().putBoolean("nav_default_hmz", true).putString("nav_pkg", HMZ_NAV).apply()
+        return p.getString("nav_pkg", null)?.takeIf { it == HMZ_NAV || ctx.packageManager.getLaunchIntentForPackage(it) != null }
+    }
+    fun internalNav(ctx: Context) = navChoice(ctx) == HMZ_NAV
     fun setNavChoice(ctx: Context, pkg: String) = prefs(ctx).edit().putString("nav_pkg", pkg).apply()
 
     /** GPS installés sur la tablette : les connus d'abord, puis tout ce qui ouvre une adresse. */
     fun navApps(ctx: Context): List<Pair<String, String>> {
         val pm = ctx.packageManager
         val geo = runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:50.63,3.06?q=Lille")), 0).map { it.activityInfo.packageName } }.getOrDefault(emptyList())
-        return (NAVIGATION + geo).distinct().filter { it != ctx.packageName && pm.getLaunchIntentForPackage(it) != null }
+        return listOf("GPS HMZ (intégré)" to HMZ_NAV) + (NAVIGATION + geo).distinct().filter { it != ctx.packageName && pm.getLaunchIntentForPackage(it) != null }
             .map { p -> (runCatching { pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)) to p }
     }
 
     fun navPackage(ctx: Context): String? =
         navChoice(ctx) ?: NAVIGATION.firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+
+    /** Ramène l'écran HMZ Play devant (depuis la barre par-dessus une autre appli, par ex.). */
+    fun backToHmz(ctx: Context) {
+        if (ctx is Activity && Shell.hmzVisible) return
+        runCatching { ctx.startActivity(Intent(ctx, com.hmz.play.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+    }
 
     fun serviceEnabled(): Boolean = SplitService.instance != null
 
@@ -143,6 +156,7 @@ object Split {
     fun navigateTo(ctx: Context, destination: String) {
         val q = Uri.encode(destination.trim())
         addRecent(ctx, destination.trim())
+        if (internalNav(ctx)) { Guide.navigate(ctx, destination); backToHmz(ctx); return }
         val p = navPackage(ctx)
         if (p != null && p != WAZE) {
             openNavigation(ctx, intents = listOfNotNull(
@@ -167,6 +181,7 @@ object Split {
     fun navigateToCoords(ctx: Context, lat: Double, lon: Double, label: String) {
         if (lat.isNaN() || lon.isNaN()) { navigateTo(ctx, label); return }
         val ll = "%.6f,%.6f".format(java.util.Locale.US, lat, lon)
+        if (internalNav(ctx)) { Guide.navigateTo(ctx, lat, lon, label); backToHmz(ctx); return }
         val p = navPackage(ctx)
         if (p != null && p != WAZE) {
             openNavigation(ctx, intents = listOfNotNull(
@@ -214,6 +229,12 @@ object Split {
      * Falls back to full screen when the tablet can't do split screen.
      */
     fun openNavigation(ctx: Context, pkg: String? = null, intent: Intent? = null, intents: List<Intent>? = null) {
+        // GPS HMZ : on reste dans HMZ Play (comme CarPlay), la recherche d'adresse s'ouvre sur la carte.
+        if (pkg == null && intent == null && intents == null && internalNav(ctx)) {
+            backToHmz(ctx)
+            com.hmz.play.ui.Ui.searchOpen = !Guide.active()
+            return
+        }
         // Première fois : on demande au chauffeur son GPS (Waze, Google Maps…), une seule fois.
         if (pkg == null && intent == null && intents == null && navChoice(ctx) == null && navApps(ctx).size > 1 && ctx is Activity) {
             com.hmz.play.ui.Setup.askGps = true

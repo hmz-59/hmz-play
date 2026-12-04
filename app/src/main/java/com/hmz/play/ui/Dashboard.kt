@@ -36,6 +36,14 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Straight
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.RoundaboutRight
+import androidx.compose.material.icons.filled.UTurnLeft
+import androidx.compose.material.icons.filled.TurnSlightRight
+import androidx.compose.material.icons.filled.TurnSlightLeft
+import androidx.compose.material.icons.filled.TurnRight
+import androidx.compose.material.icons.filled.TurnLeft
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -125,6 +133,9 @@ private fun darkMapFilter(): ColorMatrixColorFilter {
 @Composable
 private fun MapCard(locationGranted: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
+    val guide by com.hmz.play.data.Guide.state.collectAsStateWithLifecycle()
+    val busy by com.hmz.play.data.Guide.busy.collectAsStateWithLifecycle()
+    val err by com.hmz.play.data.Guide.error.collectAsStateWithLifecycle()
     Box(modifier.clip(CardShape).background(Color(0xFF15171C))) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -139,6 +150,16 @@ private fun MapCard(locationGranted: Boolean, modifier: Modifier) {
                     overlayManager.tilesOverlay.setLoadingLineColor(android.graphics.Color.rgb(21, 23, 28))
                     controller.setZoom(16.5)
                     controller.setCenter(GeoPoint(50.6292, 3.0573))
+                    // tracé de l'itinéraire du GPS HMZ (sous la position)
+                    val line = org.osmdroid.views.overlay.Polyline(this).apply {
+                        outlinePaint.color = android.graphics.Color.rgb(10, 132, 255)
+                        outlinePaint.strokeWidth = 14f
+                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                        isEnabled = false
+                    }
+                    overlays.add(line)
+                    tag = line
                     if (locationGranted) {
                         val provider = GpsMyLocationProvider(c).apply {
                             addLocationSource(LocationManager.NETWORK_PROVIDER)
@@ -151,14 +172,56 @@ private fun MapCard(locationGranted: Boolean, modifier: Modifier) {
                     onResume()
                 }
             },
+            update = { map ->
+                val line = map.tag as? org.osmdroid.views.overlay.Polyline
+                val g = guide
+                if (line != null) {
+                    val key = g?.points?.size to g?.points?.lastOrNull()
+                    if (g == null) { if (line.isEnabled) { line.isEnabled = false; line.setPoints(emptyList()); map.controller.setZoom(16.5); map.invalidate() } }
+                    else if (line.relatedObject != key) {
+                        line.setPoints(g.points.map { GeoPoint(it.first, it.second) })
+                        line.isEnabled = true
+                        line.relatedObject = key
+                        map.controller.setZoom(17.5)
+                        map.invalidate()
+                    }
+                }
+            },
             onRelease = { it.onPause(); it.onDetach() },
         )
-        // Whole card opens the navigation app (Waze / Maps), like tapping the CarPlay map.
+        // Appui sur la carte : la recherche d'adresse (GPS HMZ) ou l'appli GPS choisie
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(remember { MutableInteractionSource() }, null) { Split.openNavigation(ctx) },
+                .clickable(remember { MutableInteractionSource() }, null) {
+                    if (com.hmz.play.data.Split.internalNav(ctx)) { if (guide == null) Ui.searchOpen = true } else Split.openNavigation(ctx)
+                },
         )
+        val g = guide
+        if (g != null) {
+            GuideBanner(g, Modifier.align(Alignment.TopStart).padding(14.dp).fillMaxWidth())
+            Row(Modifier.align(Alignment.BottomStart).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(C.Panel.copy(alpha = 0.94f)).padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val arr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(java.util.Date(g.eta))
+                    Text(arr, color = C.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text("${com.hmz.play.data.Guide.minutes(g.left / (g.total / g.duration.coerceAtLeast(1.0)))} · ${com.hmz.play.data.Guide.shortDist(g.left)}", color = C.Sub, fontSize = 15.sp)
+                }
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(C.Red).tap { com.hmz.play.data.Guide.stop() }.padding(horizontal = 18.dp, vertical = 12.dp),
+                ) { Text("Arrêter", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
+            return@Box
+        }
+        if (busy || err != null) {
+            Box(
+                Modifier.align(Alignment.TopCenter).padding(14.dp).clip(RoundedCornerShape(16.dp)).background(C.Panel.copy(alpha = 0.95f))
+                    .tap { com.hmz.play.data.Guide.clearError() }.padding(horizontal = 18.dp, vertical = 12.dp),
+            ) { Text(if (busy) "Calcul de l'itinéraire…" else err.orEmpty(), color = if (busy) C.Text else C.Orange, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        }
         Row(
             Modifier.align(Alignment.BottomStart).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -178,6 +241,32 @@ private fun MapCard(locationGranted: Boolean, modifier: Modifier) {
             }
             VoiceButton(46.dp)
             FavoriteChips()
+        }
+    }
+}
+
+/** Bandeau bleu du guidage, comme CarPlay : flèche, distance, instruction. */
+@Composable
+private fun GuideBanner(g: com.hmz.play.data.Guide.State, modifier: Modifier) {
+    val st = g.next
+    Row(
+        modifier.clip(RoundedCornerShape(20.dp)).background(if (g.rerouting) C.Orange else C.Blue).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        val icon = when (st?.kind) {
+            "left" -> Icons.Filled.TurnLeft; "right" -> Icons.Filled.TurnRight
+            "slight_left" -> Icons.Filled.TurnSlightLeft; "slight_right" -> Icons.Filled.TurnSlightRight
+            "uturn" -> Icons.Filled.UTurnLeft; "roundabout" -> Icons.Filled.RoundaboutRight
+            "arrive" -> Icons.Filled.Place; else -> Icons.Filled.Straight
+        }
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(44.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                when { g.rerouting -> "Nouvel itinéraire…"; g.arrived -> "Vous êtes arrivé"; else -> com.hmz.play.data.Guide.shortDist(g.toNext) },
+                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            )
+            Text(if (g.arrived) g.label else st?.text ?: g.label, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
