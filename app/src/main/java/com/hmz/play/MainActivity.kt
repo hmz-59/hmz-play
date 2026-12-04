@@ -159,6 +159,7 @@ open class MainActivity : ComponentActivity() {
             "alert" -> com.hmz.play.data.LiveAlerts.demo()
             // vérification automatique : relie l'écran à un faux serveur de test
             "pair" -> com.hmz.play.pro.Sync.startPair(this)
+            "guide" -> com.hmz.play.data.Guide.navigate(this, i.getStringExtra("hmz_dest").orEmpty())
             "server" -> com.hmz.play.pro.Sync.save(this, i.getStringExtra("hmz_server").orEmpty(), i.getStringExtra("hmz_key").orEmpty())
             "doors" -> com.hmz.play.data.Doors.demo()
             "nav" -> com.hmz.play.data.Split.navigateTo(this, "Gare Lille Europe")

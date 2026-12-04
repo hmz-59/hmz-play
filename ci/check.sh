@@ -79,6 +79,13 @@ adb shell am start -n $PKG/.MainActivity --es hmz_screen SETTINGS; sleep 5; shot
 adb shell am start -n $PKG/.MainActivity --es hmz_screen SETTINGS --es hmz_demo pair
 sleep 6; shot 16_liaison_qr
 adb shell input swipe 1000 620 1000 300 500; sleep 2; shot 17_sons
+# ---- GPS HMZ intégré : itinéraire vers la gare Lille-Flandres ----
+adb emu geo fix 3.0573 50.6292 >/dev/null 2>&1
+adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 4
+adb emu geo fix 3.0575 50.6295 >/dev/null 2>&1
+adb shell am start -n $PKG/.MainActivity --es hmz_demo guide --es hmz_dest "Gare Lille Flandres"
+sleep 15; shot 18_gps_hmz
+adb emu geo fix 3.0600 50.6310 >/dev/null 2>&1; sleep 6; shot 19_gps_hmz_suivi
 {
   echo "=== crashes ==="
   adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ANR in" -A25 | head -200
