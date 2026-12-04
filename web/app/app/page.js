@@ -85,7 +85,7 @@ export default function DriverApp() {
         {tab === 'profil' && <Profile data={data} act={act} />}
       </main>
       <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
-        {[['home', 'Accueil'], ['resa', 'Résas'], ['clients', 'Clients'], ['docs', 'Factures'], ['profil', 'Profil']].map(([id, label]) => (
+        {[['home', 'Accueil'], ['resa', 'Résas'], ['clients', 'Clients'], ['docs', 'Compta'], ['profil', 'Profil']].map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
             {label}{id === 'resa' && (pending.length + unread) > 0 && <span className="dot">{pending.length + unread}</span>}
           </button>
@@ -241,6 +241,15 @@ function Bookings({ data, act, openDoc }) {
                 <button className="btn danger grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
               </div>
               <button className="btn ghost full small" style={{ marginTop: 8 }} onClick={() => openDoc('devis', { ...b, price: prices[b.id] || b.price })}>Faire un devis</button>
+              {(() => {
+                const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
+                return mates.length > 0 && (
+                  <select className="btn ghost small full" style={{ marginTop: 8 }} value="" onChange={(e) => e.target.value && act({ action: 'transfer', id: b.id, toDriverId: e.target.value })}>
+                    <option value="">Pas dispo ? Confier à un collègue…</option>
+                    {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                );
+              })()}
             </>
           )}
           {['accepted', 'enroute', 'arrived'].includes(b.status) && (
@@ -306,7 +315,7 @@ function Clients({ data }) {
 function Docs({ data, act, draft, setDraft, openDoc }) {
   const [filter, setFilter] = useState('facture');
   const vat = data.profile.company?.vat === 'assujetti' ? 10 : 0;
-  const list = data.docs.filter((x) => (filter === 'devis' ? x.type === 'devis' : x.type !== 'devis'));
+  const list = ['facture', 'devis'].includes(filter) ? data.docs.filter((x) => (filter === 'devis' ? x.type === 'devis' : x.type !== 'devis')) : [];
   const due = data.docs.filter((x) => x.type !== 'devis' && x.type !== 'avoir' && x.status !== 'payée').reduce((s, x) => s + x.totalTTC, 0);
   const exportCsv = () => {
     const rows = [['Numéro', 'Type', 'Date', 'Client', 'SIRET client', 'Total HT', 'TVA', 'Total TTC', 'Statut'], ...data.docs.map((x) => [x.num, x.type, x.date, x.client.name, x.client.siret, x.totalHT, x.tva, x.totalTTC, x.status].map((v) => String(v ?? '').replace('.', ',')))];
@@ -330,8 +339,12 @@ function Docs({ data, act, draft, setDraft, openDoc }) {
         </div>
       ))}
       <div className="row"><span className="muted small grow">Reste à encaisser : {euros(due)}</span><button className="btn ghost small" onClick={exportCsv} disabled={!data.docs.length}>Export comptable</button></div>
-      <div className="seg"><button className={filter === 'facture' ? 'on' : ''} onClick={() => setFilter('facture')}>Notes et factures</button><button className={filter === 'devis' ? 'on' : ''} onClick={() => setFilter('devis')}>Devis</button></div>
-      {list.length === 0 && <div className="muted">Aucun document. Astuce : depuis une réservation, « Facturer » ou « Faire un devis » remplit tout tout seul.</div>}
+      <div className="seg">
+        {[['facture', 'Factures'], ['devis', 'Devis'], ['depenses', 'Dépenses'], ['chiffre', 'Chiffre']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
+      </div>
+      {filter === 'depenses' && <Expenses data={data} act={act} />}
+      {filter === 'chiffre' && <Revenue data={data} />}
+      {['facture', 'devis'].includes(filter) && list.length === 0 && <div className="muted">Aucun document. Astuce : depuis une réservation, « Facturer » ou « Faire un devis » remplit tout tout seul.</div>}
       {list.map((x) => (
         <div key={x.num} className="card">
           <div className="row"><span className="muted small grow" style={{ fontWeight: 700 }}>{x.num} · {fmtDate(x.date)}</span><span className="num" style={{ fontSize: 18 }}>{euros(x.totalTTC)}</span></div>
@@ -396,6 +409,99 @@ function DocEditor({ draft, setDraft, vat, act }) {
       <button className="btn main big full" disabled={busy}>{busy ? '…' : draft.type === 'devis' ? 'Créer le devis' : 'Créer la facture'}</button>
       <div className="muted small">Numérotation automatique et continue. Les mentions légales viennent de ton profil.</div>
     </form>
+  );
+}
+
+// ---------------- Dépenses et chiffre ----------------
+const CATS = [['carburant', 'Carburant'], ['recharge', 'Recharge'], ['peage', 'Péage'], ['parking', 'Parking'], ['entretien', 'Entretien'], ['lavage', 'Lavage'], ['assurance', 'Assurance'], ['telephone', 'Téléphone'], ['autre', 'Autre']];
+const monthName = (m) => new Date(`${m}-15`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+
+function Expenses({ data, act }) {
+  const [f, setF] = useState({ category: 'carburant', amount: '', note: '', date: data.today });
+  const month = data.today.slice(0, 7);
+  const cur = data.expenses.filter((e) => e.date.startsWith(month));
+  const byCat = CATS.map(([k, l]) => [l, cur.filter((e) => e.category === k).reduce((a, e) => a + e.amount, 0)]).filter((x) => x[1] > 0);
+  return (
+    <>
+      <form className="card col" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'expense', ...f })) setF({ ...f, amount: '', note: '' }); }}>
+        <div className="label">Ajouter une dépense</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{CATS.map(([k, l]) => <button type="button" key={k} className={`btn small${f.category === k ? ' main' : ''}`} onClick={() => setF({ ...f, category: k })}>{l}</button>)}</div>
+        <div className="row">
+          <label className="field grow">Montant (€)<input required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
+          <label className="field grow">Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+        </div>
+        <label className="field">Note (facultatif)<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+        <button className="btn main full">Ajouter</button>
+      </form>
+      <div className="card">
+        <div className="label">Ce mois-ci : {euros(cur.reduce((a, e) => a + e.amount, 0))}</div>
+        {byCat.map(([l, v]) => <div key={l} className="row small"><span className="grow">{l}</span><b>{euros(v)}</b></div>)}
+      </div>
+      {data.expenses.slice(0, 40).map((e) => (
+        <div key={e.id} className="card row" style={{ gap: 10 }}>
+          <div className="grow"><div style={{ fontWeight: 600 }}>{CATS.find((c) => c[0] === e.category)?.[1]} · {euros(e.amount)}</div><div className="muted small">{fmtDate(e.date)}{e.note ? ` · ${e.note}` : ''}</div></div>
+          <button className="btn danger small" onClick={() => act({ action: 'expenseDelete', expenseId: e.id })} aria-label="Supprimer">×</button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Revenue({ data }) {
+  const [cur, ...past] = data.revenue;
+  const Row = ({ r }) => (
+    <div className="card">
+      <div className="row"><span className="grow" style={{ fontWeight: 700, textTransform: 'capitalize' }}>{monthName(r.month)}</span><span className="num" style={{ fontSize: 22 }}>{euros(r.total)}</span></div>
+      <div className="muted small">Notes et factures encaissées {euros(r.invoiced)}{r.directNoDoc ? ` · courses directes sans note ${euros(r.directNoDoc)}` : ''} · courses notées à la main {euros(r.quick)}</div>
+      <div className="muted small">Dépenses {euros(r.spent)} · reste {euros(r.total - r.spent)}</div>
+    </div>
+  );
+  return (
+    <>
+      <div className="warn">Chiffre d'affaires encaissé, à reporter sur ta déclaration URSSAF du mois (ou du trimestre). Les dépenses ne se déduisent pas en micro-entreprise : elles sont là pour ton suivi.</div>
+      <Row r={cur} />
+      <div className="label" style={{ marginTop: 4 }}>Mois précédents</div>
+      {past.map((r) => <Row key={r.month} r={r} />)}
+    </>
+  );
+}
+
+function Team({ data, act }) {
+  const t = data.team;
+  const [col, setCol] = useState('');
+  const [code, setCode] = useState('');
+  return (
+    <div className="card col">
+      <div className="label">Équipe</div>
+      <div style={{ fontWeight: 600 }}>Collègues de confiance</div>
+      <div className="muted small">Pour vous passer des courses et vous écrire. Ajoute un collègue avec son lien de réservation, il accepte.</div>
+      {t.colleagues.map((c) => (
+        <div key={c.id} className="row" style={{ gap: 8 }}>
+          <div className="grow"><div>{c.name}</div><div className="muted small">{c.status === 'accepted' ? 'Collègue' : c.incoming ? 'Te demande en collègue' : 'Demande envoyée'}</div></div>
+          {c.status !== 'accepted' && c.incoming && <button type="button" className="btn main small" onClick={() => act({ action: 'colleague', userId: c.id, accept: true })}>Accepter</button>}
+          <button type="button" className="btn danger small" onClick={() => act({ action: 'colleague', userId: c.id, accept: false })}>×</button>
+        </div>
+      ))}
+      <div className="row">
+        <input value={col} onChange={(e) => setCol(e.target.value)} placeholder="Lien de réservation du collègue" style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', fontSize: 15 }} />
+        <button type="button" className="btn small" onClick={async () => { if (await act({ action: 'colleague', code: col })) setCol(''); }}>Ajouter</button>
+      </div>
+      <div style={{ fontWeight: 600, marginTop: 8 }}>Flotte · {t.companyName}</div>
+      {t.role === 'owner' ? (
+        <>
+          <div className="muted small">Tu es le patron. Tes chauffeurs rejoignent la flotte avec ce code (dans leur Profil) :</div>
+          {t.joinCode ? <div className="num" style={{ fontSize: 28, letterSpacing: 3 }}>{t.joinCode}</div> : null}
+          <button type="button" className="btn ghost small" onClick={() => act({ action: 'fleetCode' })}>{t.joinCode ? 'Changer le code' : 'Créer un code de flotte'}</button>
+          {t.fleet.map((d) => <div key={d.id} className="row small"><span className="grow">{d.name}</span><span>{euros(d.today)} aujourd'hui{d.active ? ` · ${d.active} course${d.active > 1 ? 's' : ''} en cours` : ''}</span></div>)}
+        </>
+      ) : <div className="muted small">Tu fais partie de cette flotte.</div>}
+      {(t.role !== 'owner' || t.fleetSize <= 1) && (
+        <div className="row">
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Code de flotte d'un patron" style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', fontSize: 15 }} />
+          <button type="button" className="btn small" onClick={() => act({ action: 'joinFleet', code })}>Rejoindre</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -511,6 +617,8 @@ function Profile({ data, act }) {
       </div>
 
       <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer mon profil'}</button>
+
+      <Team data={data} act={act} />
 
       <div className="card col">
         <div className="label">Mes hôtels et entreprises partenaires</div>

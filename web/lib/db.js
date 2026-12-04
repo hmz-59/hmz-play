@@ -59,7 +59,7 @@ export async function snapshot({ sb, uid, user }) {
     sb.from('fixed_fares').select('*').eq('driver_id', uid).then(must),
     sb.from('devices').select('*').eq('driver_id', uid).limit(1).then(must),
     sb.from('bookings').select('*').eq('driver_id', uid).order('pickup_at', { ascending: false }).limit(300).then(must),
-    sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id).eq('driver_id', uid).order('created_at', { ascending: false }).limit(500).then(must),
+    (m.role === 'owner' ? sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id) : sb.from('documents').select('*, document_lines(*)').eq('company_id', m.company_id).eq('driver_id', uid)).order('created_at', { ascending: false }).limit(500).then(must),
     sb.from('quick_rides').select('*').eq('driver_id', uid).gte('at', since).order('at').then(must),
   ]);
   // offres d'hôtels en attente de réponse de ce chauffeur, et ses hôtels partenaires
@@ -133,7 +133,47 @@ export async function snapshot({ sb, uid, user }) {
     },
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
   };
+  // ---- équipe : flotte et collègues ----
+  const fleetRows = must(await svcx.from('company_members').select('user_id, role, slug, active').eq('company_id', m.company_id).eq('active', true));
+  const colRows = must(await svcx.from('colleagues').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`));
+  const peopleIds = [...new Set([...fleetRows.map((r) => r.user_id), ...colRows.flatMap((c) => [c.requester_id, c.addressee_id])])].filter((x) => x !== uid);
+  const people = peopleIds.length ? must(await svcx.from('profiles').select('id, first_name, last_name').in('id', peopleIds)) : [];
+  const nameOf = (id) => { const x = people.find((y) => y.id === id); return x ? `${x.first_name} ${x.last_name}`.trim() : 'Chauffeur'; };
+  let fleetStats = [];
+  if (m.role === 'owner' && fleetRows.length > 1) {
+    const others = fleetRows.filter((r) => r.user_id !== uid).map((r) => r.user_id);
+    const [qr, bk] = await Promise.all([
+      svcx.from('quick_rides').select('driver_id, amount').in('driver_id', others).gte('at', since).then(must),
+      svcx.from('bookings').select('driver_id, status, price_final, price_estimate, done_at').in('driver_id', others).in('status', ['accepted', 'enroute', 'arrived', 'done']).gte('pickup_at', since).then(must),
+    ]);
+    fleetStats = others.map((id) => ({
+      id, name: nameOf(id),
+      today: qr.filter((r) => r.driver_id === id).reduce((a, r) => a + Number(r.amount), 0) + bk.filter((b) => b.driver_id === id && b.status === 'done').reduce((a, b) => a + Number(b.price_final ?? b.price_estimate ?? 0), 0),
+      active: bk.filter((b) => b.driver_id === id && b.status !== 'done').length,
+    }));
+  }
+  const team = {
+    role: m.role, companyName: co.name, joinCode: m.role === 'owner' ? co.join_code : null, fleet: fleetStats,
+    fleetSize: fleetRows.length,
+    colleagues: colRows.map((c) => { const other = c.requester_id === uid ? c.addressee_id : c.requester_id; return { id: other, name: nameOf(other), status: c.status, incoming: c.addressee_id === uid }; }),
+  };
+  // ---- dépenses et chiffre du mois ----
+  const sixAgo = `${new Date(new Date().setMonth(new Date().getMonth() - 5)).toLocaleDateString('fr-CA', { timeZone: TZ }).slice(0, 7)}-01`;
+  const [exp, qrm] = await Promise.all([
+    sb.from('expenses').select('*').eq('driver_id', uid).gte('spent_on', sixAgo).order('spent_on', { ascending: false }).then(must),
+    sb.from('quick_rides').select('amount, at').eq('driver_id', uid).gte('at', sixAgo).then(must),
+  ]);
+  const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return d.toLocaleDateString('fr-CA', { timeZone: TZ }).slice(0, 7); });
+  const revenue = months.map((mo) => {
+    const invoiced = docsOut.filter((x) => x.type !== 'devis' && x.status === 'payée' && (x.paidAt || x.date).startsWith(mo)).reduce((a, x) => a + (x.type === 'avoir' ? -x.totalTTC : x.totalTTC), 0);
+    const directNoDoc = list.filter((b) => b.status === 'done' && !b.noteNum && b.doneAt && parisDate(b.doneAt).startsWith(mo)).reduce((a, b) => a + Number(b.price || 0), 0);
+    const quick = qrm.filter((r) => parisDate(r.at).startsWith(mo)).reduce((a, r) => a + Number(r.amount), 0);
+    const spent = exp.filter((e) => e.spent_on.startsWith(mo)).reduce((a, e) => a + Number(e.amount), 0);
+    return { month: mo, invoiced, directNoDoc, quick, total: invoiced + directNoDoc + quick, spent };
+  });
   return {
+    team, revenue,
+    expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status })),
     profile, persistent: true, today: today(),
     complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
@@ -203,6 +243,61 @@ export async function act(ctx, a) {
       const price = a.price !== undefined && a.price !== '' ? Math.max(0, num(a.price)) : (b.price_final ?? b.price_estimate);
       await setStatus(b.id, { status: 'done', price_final: price, payment_method: PAY.includes(a.payment) ? a.payment : b.payment_method });
       break; // la note client est créée par la base (dès 25 €, ou toujours si le chauffeur l'a choisi)
+    }
+    case 'expense': {
+      const amount = Math.round(num(a.amount) * 100) / 100;
+      if (!(amount > 0 && amount < 100000)) throw new Error('Montant invalide');
+      const cats = ['carburant', 'recharge', 'peage', 'parking', 'entretien', 'lavage', 'assurance', 'telephone', 'autre'];
+      must(await sb.from('expenses').insert({ company_id: m.company_id, driver_id: uid, amount, category: cats.includes(a.category) ? a.category : 'autre',
+        spent_on: /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : today(), note: clean(a.note, 160) || null }));
+      break;
+    }
+    case 'expenseDelete': must(await sb.from('expenses').delete().eq('id', a.expenseId).eq('driver_id', uid)); break;
+    case 'fleetCode': {
+      if (m.role !== 'owner') throw new Error('Réservé au patron');
+      must(await serviceClient().from('companies').update({ join_code: crypto.randomBytes(3).toString('hex').toUpperCase() }).eq('id', m.company_id)); break;
+    }
+    case 'joinFleet': {
+      const svc = serviceClient();
+      const co = must(await svc.from('companies').select('id, name').eq('join_code', clean(a.code, 12).toUpperCase()).maybeSingle());
+      if (!co) throw new Error('Code de flotte invalide');
+      if (co.id === m.company_id) throw new Error('Tu fais déjà partie de cette flotte');
+      const mine = must(await svc.from('company_members').select('user_id').eq('company_id', m.company_id).eq('active', true));
+      if (m.role === 'owner' && mine.length > 1) throw new Error('Tu as déjà des chauffeurs dans ta flotte');
+      must(await svc.from('company_members').update({ active: false, slug: null }).eq('company_id', m.company_id).eq('user_id', uid));
+      must(await svc.from('company_members').upsert({ company_id: co.id, user_id: uid, role: 'driver', slug: m.slug, pro_card: m.pro_card, google_review_url: m.google_review_url, wifi_name: m.wifi_name, wifi_code: m.wifi_code, daily_goal: m.daily_goal, city: m.city, active: true }));
+      must(await svc.from('vehicles').update({ company_id: co.id }).eq('driver_id', uid));
+      break;
+    }
+    case 'colleague': {
+      const svc = serviceClient();
+      if (a.accept !== undefined) {
+        if (a.accept) must(await svc.from('colleagues').update({ status: 'accepted' }).eq('requester_id', a.userId).eq('addressee_id', uid));
+        else must(await svc.from('colleagues').delete().or(`and(requester_id.eq.${a.userId},addressee_id.eq.${uid}),and(requester_id.eq.${uid},addressee_id.eq.${a.userId})`));
+        break;
+      }
+      const slug = clean(String(a.code || '').split('/r/').pop().split('?')[0], 40).toLowerCase();
+      const d = await driverBySlug(slug);
+      if (!d || d.member.user_id === uid) throw new Error('Collègue introuvable : colle son lien de réservation');
+      must(await svc.from('colleagues').upsert({ requester_id: uid, addressee_id: d.member.user_id, status: 'pending' }, { onConflict: 'requester_id,addressee_id', ignoreDuplicates: true }));
+      break;
+    }
+    case 'transfer': {
+      const svc = serviceClient();
+      const b = must(await svc.from('bookings').select('*').eq('id', a.id).maybeSingle());
+      const mineOrFleet = b && (b.driver_id === uid || (m.role === 'owner' && b.company_id === m.company_id));
+      if (!mineOrFleet) throw new Error('Réservation introuvable');
+      if (b.status !== 'pending') throw new Error('On ne peut confier qu’une demande pas encore acceptée');
+      const to = a.toDriverId;
+      const sameFleet = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('company_id', m.company_id).eq('active', true)).length > 0;
+      const col = must(await svc.from('colleagues').select('status').or(`and(requester_id.eq.${uid},addressee_id.eq.${to}),and(requester_id.eq.${to},addressee_id.eq.${uid})`).eq('status', 'accepted')).length > 0;
+      if (!sameFleet && !col) throw new Error('Ce chauffeur n’est ni dans ta flotte ni dans tes collègues');
+      const tm = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('active', true).limit(1))[0];
+      const tp = must(await svc.from('profiles').select('first_name').eq('id', to).single());
+      must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id }).eq('id', b.id));
+      await svc.from('booking_events').insert({ booking_id: b.id, type: 'transferred', by_user: uid, data: { from: uid, to } });
+      await svc.from('booking_messages').insert({ booking_id: b.id, sender: 'system', body: `Votre demande est confiée à ${tp.first_name}, chauffeur de confiance.` });
+      break;
     }
     case 'offer': {
       const svc = serviceClient();
