@@ -49,6 +49,8 @@ open class MainActivity : ComponentActivity() {
         }
         locationGranted = granted(Manifest.permission.ACCESS_FINE_LOCATION)
         com.hmz.play.data.Prefs.load(this)
+        com.hmz.play.pro.Sync.start(this)
+        com.hmz.play.pro.Popup.start(this)
         handleExtras(intent)
 
         // Reload the app grid only when an app is installed or removed (not on every resume: faster).

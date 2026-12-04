@@ -47,6 +47,17 @@ object LiveAlerts {
     fun sound(ctx: Context) = p(ctx).getBoolean("alert_sound", true)
     fun setSound(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("alert_sound", v).apply()
 
+    /** Types d'alerte choisis par le chauffeur (réglés depuis son téléphone) : "trains", "flights", "ev_start", "ev_end". */
+    fun typeOn(ctx: Context, t: String) = p(ctx).getBoolean("type_$t", true)
+    fun setType(ctx: Context, t: String, v: Boolean) = p(ctx).edit().putBoolean("type_$t", v).apply()
+
+    /** Rappels de course ("Course dans 15 min"), affichés comme les alertes. */
+    fun remind(a: LiveAlert) {
+        synchronized(lock) { if (_current.value == null) _current.value = a else queue.addLast(a) }
+        app?.let { if (sound(it)) Sounds.play(it, Sounds.Kind.REMINDER) }
+        com.hmz.play.pro.Popup.poke()
+    }
+
     private var app: Context? = null
 
     fun start(ctx: Context, scope: CoroutineScope) {
@@ -76,7 +87,8 @@ object LiveAlerts {
 
     private fun push(a: LiveAlert) {
         synchronized(lock) { if (_current.value == null) _current.value = a else queue.addLast(a) }
-        app?.let { if (sound(it)) beep() }
+        app?.let { if (sound(it)) Sounds.play(it, Sounds.Kind.ALERT) }
+        com.hmz.play.pro.Popup.poke()
     }
 
     private fun beep() = runCatching {
@@ -148,6 +160,12 @@ object LiveAlerts {
             // the smallest offset we've reached
             val off = offs.lastOrNull { left <= it } ?: continue
             if (g.ids.all { "$it|$off" in fired }) continue
+            val typeOk = when (g.kind) {
+                LiveItem.Kind.TRAIN -> typeOn(ctx, "trains")
+                LiveItem.Kind.FLIGHT -> typeOn(ctx, "flights")
+                else -> typeOn(ctx, if (g.ids.first().contains("|X|")) "ev_end" else "ev_start")
+            }
+            if (!typeOk) continue
             // mark this and every larger offset as done (no burst of old reminders)
             offs.filter { it >= off }.forEach { o -> g.ids.forEach { fired += "$it|$o" } }
             changed = true

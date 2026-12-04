@@ -75,6 +75,7 @@ class SplitService : AccessibilityService() {
     fun refresh(pkg: String? = lastPkg) {
         val p = pkg ?: return
         if (Shell.hmzVisible || p == packageName || p in homes) dock?.hide() else dock?.show(p)
+        com.hmz.play.pro.Popup.poke()
     }
 
     fun showDockFor(pkg: String) {
@@ -162,6 +163,8 @@ object Split {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("ui", Context.MODE_PRIVATE)
     fun autoOpen(ctx: Context) = prefs(ctx).getBoolean("auto_nav", true)
     fun setAutoOpen(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("auto_nav", on).apply()
+    /** Ancien mode écran partagé : désactivé (jugé illisible), le GPS s'ouvre toujours en plein écran. */
+    fun splitScreen(ctx: Context) = false
 
     /**
      * Opens the navigation app (Waze first) on the left half and HMZ Play on the right half.
@@ -177,6 +180,13 @@ object Split {
         val launch = candidates.firstOrNull { it.resolveActivity(pm) != null }
             ?: run { Apps.openNavigation(ctx); return }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        // Plus d'écran partagé : le GPS s'ouvre en plein écran, la barre CarPlay HMZ reste par-dessus (service d'accessibilité).
+        if (!splitScreen(ctx)) {
+            if (runCatching { ctx.startActivity(launch) }.isFailure) { Apps.openNavigation(ctx); return }
+            SplitService.instance?.let { svc -> launch.`package`?.let { svc.showDockFor(it) } ?: launch.component?.packageName?.let { svc.showDockFor(it) } }
+            return
+        }
 
         val activity = ctx as? Activity
         if (activity != null && activity.isInMultiWindowMode) {

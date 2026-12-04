@@ -60,6 +60,10 @@ fun SettingsScreen(onRequestPermissions: () -> Unit) {
     ) {
         Text("Réglages", color = C.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
+        PairSettings()
+        Spacer(Modifier.height(14.dp))
+        SoundSettings()
+        Spacer(Modifier.height(14.dp))
         SoundModeCard()
         Spacer(Modifier.height(14.dp))
         GpsCard()
@@ -415,9 +419,9 @@ fun SettingsScreen(onRequestPermissions: () -> Unit) {
         Column(Modifier.fillMaxWidth().card().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Barre CarPlay + Waze en écran partagé", color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Barre CarPlay par-dessus les applis", color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        if (splitOn) "Activé : la barre HMZ reste à gauche dans toutes les applis, Waze s'ouvre à côté de HMZ Play."
+                        if (splitOn) "Activé : Waze et les autres applis s'ouvrent en plein écran, la barre HMZ reste à gauche."
                         else "Active « HMZ Play – barre CarPlay » dans Accessibilité (une seule fois).",
                         color = if (splitOn) C.Green else C.Sub, fontSize = 15.sp,
                     )

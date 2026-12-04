@@ -165,6 +165,7 @@ fun CarRoot(locationGranted: Boolean, refreshKey: Int, onRequestPermissions: () 
         EndOfDaySheet()
         PickupSignEditor()
         PickupSign()
+        ProPopup()
         LiveAlertOverlay()
         CallOverlay()
     }
