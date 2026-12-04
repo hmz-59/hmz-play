@@ -73,7 +73,9 @@ x=open('$OUT/ui_popup.xml').read()
 m=re.search(r'text=\"Accepter\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
 print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
 echo "accept_button=$B" >> $OUT/mock.log
-[ -n "$B" ] && adb shell input tap $B
+# la carte est dans une fenêtre par-dessus l'appli (invisible pour uiautomator) : bouton Accepter à sa place connue
+[ -z "$B" ] && B="460 468"
+adb shell input tap $B
 sleep 8; shot 13_apres_accepter
 adb shell am start -n $PKG/.MainActivity --es hmz_screen HOME; sleep 25; shot 14_home_course_acceptee
 adb shell am start -n $PKG/.MainActivity --es hmz_screen SETTINGS; sleep 5; shot 15_reglages_compte_sons
@@ -83,6 +85,7 @@ import re
 x=open('$OUT/ui_settings.xml').read()
 m=re.search(r'text=\"Relier un autre téléphone\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
 print('' if not m else '%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2))")
+echo "pair_button=$B" >> $OUT/mock.log
 [ -n "$B" ] && adb shell input tap $B
 sleep 6; shot 16_liaison_qr
 adb shell input swipe 1000 620 1000 300 500; sleep 2; shot 17_sons
