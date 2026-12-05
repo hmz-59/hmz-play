@@ -1,4 +1,6 @@
 import Simulator from '@/components/site/Simulator';
+import Icon from '@/components/site/Icons';
+const ICONS = ['link', 'tag', 'chart', 'doc', 'eye', 'car'];
 import { Seats } from '@/components/site/Live';
 import { Phone, BookingMock, DocMock, AlertsMock, CarMock } from '@/components/site/Mocks';
 import { Final, Faq } from '@/components/site/Chrome';
@@ -55,7 +57,7 @@ export default function Chauffeurs() {
       <section className="pm-sec">
         <div className="pm-in">
           <h2>Ce qu’il y a dans l’appli</h2>
-          <div className="pm-feats">{FEATS.map(([t, d]) => <div key={t} data-reveal><h3>{t}</h3><p>{d}</p></div>)}</div>
+          <div className="pm-feats">{FEATS.map(([t, d], i) => <div key={t} data-reveal><Icon name={ICONS[i]} /><h3>{t}</h3><p>{d}</p></div>)}</div>
         </div>
       </section>
 

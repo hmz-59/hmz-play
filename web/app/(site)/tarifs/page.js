@@ -13,8 +13,10 @@ const REF = [
 const FAQ = [
   ['Quand suis-je prélevé ?', `Rien pendant le mois offert. Ensuite, ${LAUNCH_PRICE} € chaque mois à la même date, par carte ou prélèvement bancaire.`],
   ['Comment j’arrête ?', 'Depuis l’appli, en un clic, à tout moment. Si vous arrêtez pendant le mois offert, vous ne payez rien.'],
+  ['Pourquoi demander ma carte pour un mois offert ?', 'Pour que votre abonnement continue sans coupure à la fin du mois. Rien n’est prélevé avant, et vous pouvez arrêter avant sans rien payer.'],
+  ['J’ai un code promo.', 'Vous le saisissez sur la page de paiement, au moment d’enregistrer votre carte ou votre IBAN.'],
   ['Le prix de lancement est garanti ?', `Oui, ${LAUNCH_PRICE} € par mois tant que vous restez abonné, même quand le prix normal s’applique aux nouveaux.`],
-  ['Les mois offerts par le parrainage sont limités ?', 'Non. Chaque chauffeur parrainé qui paie son premier mois vous offre un mois de plus.'],
+  ['Les mois offerts par le parrainage sont limités ?', 'Non. Chaque chauffeur parrainé qui paie son premier mois vous offre un mois de plus. Le parrainage doit concerner une autre personne : un compte payé avec la même carte ou le même IBAN que le vôtre ne compte pas.'],
 ];
 
 export default function Tarifs() {
@@ -31,7 +33,8 @@ export default function Tarifs() {
       <section className="pm-sec pm-tight">
         <div className="pm-in pm-plans">
           <div className="pm-plan main">
-            <small>Chauffeurs, prix de lancement</small>
+            <span className="pm-tag">Prix de lancement</span>
+            <small>Chauffeurs</small>
             <div className="pm-price"><b>{LAUNCH_PRICE} €</b><span>par mois <s>{PRICE_MONTH} €</s></span></div>
             <p>Réservé aux {LAUNCH_SEATS} premiers inscrits. Une fois les places parties, c’est {PRICE_MONTH} €.</p>
             <ul>
@@ -43,7 +46,7 @@ export default function Tarifs() {
               <li>Aucune commission sur vos courses</li>
             </ul>
             <a className="pm-btn mint full" href="/connexion?mode=signup">Prendre ma place</a>
-            <p className="pm-fine">Sans engagement. Vous arrêtez quand vous voulez.</p>
+            <p className="pm-fine">Carte ou IBAN demandé à l’inscription, 0 € aujourd’hui. Sans engagement.</p>
           </div>
           <div className="pm-plan">
             <small>Établissements</small>

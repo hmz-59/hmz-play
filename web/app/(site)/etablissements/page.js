@@ -1,4 +1,6 @@
 import { HotelMock } from '@/components/site/Mocks';
+import Icon from '@/components/site/Icons';
+const ICONS = ['gift', 'users', 'bell', 'list'];
 import { Final, Faq } from '@/components/site/Chrome';
 
 export const metadata = { title: 'Hôtels, résidences et entreprises' };
@@ -48,7 +50,7 @@ export default function Etablissements() {
       <section className="pm-sec">
         <div className="pm-in pm-split">
           <h2>Ce que ça change à l’accueil</h2>
-          <div className="pm-feats two">{WHY.map(([t, d]) => <div key={t} data-reveal><h3>{t}</h3><p>{d}</p></div>)}</div>
+          <div className="pm-feats two">{WHY.map(([t, d], i) => <div key={t} data-reveal><Icon name={ICONS[i]} /><h3>{t}</h3><p>{d}</p></div>)}</div>
         </div>
       </section>
 

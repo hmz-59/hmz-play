@@ -18,11 +18,13 @@ export function SiteEffects() {
     try { if (q) localStorage.setItem('hmz_ref', q.toUpperCase().slice(0, 12)); } catch {}
     let ref = null; try { ref = localStorage.getItem('hmz_ref'); } catch {}
     if (ref) document.querySelectorAll('a[href^="/connexion?mode=signup"]').forEach((a) => { if (!a.href.includes('type=hotel') && !a.href.includes('ref=')) a.href += `&ref=${encodeURIComponent(ref)}`; });
+    const glow = (e) => { const c = e.target.closest?.('.pm-show-vis, .pm-door, .pm-plan, .pm-sim, .pm-example, .pm-feats > div, .pm-steps li, .pm-browser'); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty('--mx', `${e.clientX - r.left}px`); c.style.setProperty('--my', `${e.clientY - r.top}px`); };
+    document.addEventListener('pointermove', glow, { passive: true });
     const els = document.querySelectorAll('[data-reveal]');
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { els.forEach((e) => e.classList.add('in')); return; }
     const io = new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { rootMargin: '0px 0px -12% 0px' });
     els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    return () => { io.disconnect(); document.removeEventListener('pointermove', glow); };
   }, []);
   return null;
 }

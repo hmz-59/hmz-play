@@ -39,10 +39,46 @@ export async function GET() {
       carSeen: car?.last_seen || null, push: pushes.some((x) => x.user_id === m.user_id),
     };
   }).sort((a, b) => (b.since || '').localeCompare(a.since || ''));
-  const paying = new Set(subs.filter((s) => s.status === 'active').map((s) => s.company_id));
-  const seats = drivers.filter((d) => paying.has(d.companyId)).length;
+  const DAY = 864e5, now = Date.now();
+  const dayKey = (t) => new Date(t).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+  const days = (n) => [...Array(n)].map((_, i) => dayKey(now - (n - 1 - i) * DAY));
+  const ownerSubs = subs.filter((s) => members.some((m) => m.company_id === s.company_id && m.role === 'owner'));
+  const withCard = (s) => Boolean(s.stripe_subscription) && ['trial', 'active'].includes(s.status);
+  const active = ownerSubs.filter((s) => s.status === 'active');
+  const trialCard = ownerSubs.filter((s) => s.status === 'trial' && s.stripe_subscription);
+  const trialNoCard = ownerSubs.filter((s) => s.status === 'trial' && !s.stripe_subscription);
+  const pastDue = ownerSubs.filter((s) => s.status === 'past_due');
+  const cancelled = ownerSubs.filter((s) => s.status === 'cancelled');
+  const mrr = active.reduce((a, s) => a + s.price_cents, 0) / 100;
+  const mrrNext = trialCard.reduce((a, s) => a + s.price_cents, 0) / 100;
+  const decided = active.length + cancelled.length + pastDue.length;
+  const settings = (await svc.from('billing_settings').select('*').eq('id', 1).maybeSingle()).data || { launch_seats: 100 };
+  const founders = subs.filter((s) => s.founder).length;
+  const referred = subs.filter((s) => s.referred_by);
+  const driverName = (cid) => drivers.find((d) => d.companyId === cid && d.role === 'owner')?.name || '—';
+  const signups = days(30).map((k) => ({ day: k, drivers: profiles.filter((p) => ['driver', 'admin'].includes(p.role) && p.created_at && dayKey(p.created_at) === k).length, partners: partners.filter((x) => x.created_at && dayKey(x.created_at) === k).length }));
+  const rides = days(30).map((k) => { const bk = bookings.filter((b) => dayKey(b.created_at) === k); return { day: k, total: bk.length, done: bk.filter((b) => b.status === 'done').length, direct: bk.filter((b) => ['qr', 'nfc', 'link', 'client_app'].includes(b.source)).length, hotel: bk.filter((b) => b.partner_id).length }; });
+  const soon = ownerSubs.filter((s) => s.status === 'trial' && s.trial_ends_at && new Date(s.trial_ends_at) - now < 7 * DAY && new Date(s.trial_ends_at) > now)
+    .map((s) => ({ companyId: s.company_id, name: driverName(s.company_id), ends: s.trial_ends_at, card: Boolean(s.stripe_subscription) })).sort((x, y) => x.ends.localeCompare(y.ends));
+  const parents = {};
+  referred.forEach((s) => { const k = s.referred_by; parents[k] = parents[k] || { companyId: k, name: driverName(k), code: subs.find((x) => x.company_id === k)?.referral_code, invited: 0, paid: 0, blocked: 0 }; parents[k].invited++; if (s.referral_rewarded && !s.referral_blocked) parents[k].paid++; if (s.referral_blocked) parents[k].blocked++; });
+  const feed = [
+    ...profiles.filter((p) => p.created_at && ['driver', 'admin', 'partner'].includes(p.role)).map((p) => ({ at: p.created_at, text: `${`${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email} s’est inscrit${p.role === 'partner' ? ' (établissement)' : ''}` })),
+    ...bookings.filter((b) => b.status === 'done').map((b) => ({ at: b.created_at, text: `Course terminée : ${Number(b.price_final ?? b.price_estimate ?? 0).toLocaleString('fr-FR')} €` })),
+  ].sort((x, y) => y.at.localeCompare(x.at)).slice(0, 25);
   return NextResponse.json({
-    totals: { drivers: drivers.length, paying: seats, mrr: seats * 30, partners: partners.length, bookings30: bookings.length, direct30: drivers.reduce((a, d) => a + d.direct30, 0) },
+    totals: {
+      drivers: ownerSubs.length, trialNoCard: trialNoCard.length, trialCard: trialCard.length, paying: active.length, pastDue: pastDue.length, cancelled: cancelled.length,
+      mrr, mrrNext, arr: mrr * 12, conversion: decided ? Math.round((active.length / decided) * 100) : null,
+      seats: settings.launch_seats, seatsLeft: Math.max(0, settings.launch_seats - founders), launchPrice: (settings.launch_price_cents || 0) / 100, price: (settings.price_cents || 0) / 100,
+      partners: partners.length, bookings30: bookings.length, done30: bookings.filter((b) => b.status === 'done').length,
+      direct30: bookings.filter((b) => ['qr', 'nfc', 'link', 'client_app'].includes(b.source)).length, hotel30: bookings.filter((b) => b.partner_id).length,
+      rideRevenue30: bookings.filter((b) => b.status === 'done').reduce((a, b) => a + Number(b.price_final ?? b.price_estimate ?? 0), 0),
+      referred: referred.length, rewarded: referred.filter((s) => s.referral_rewarded && !s.referral_blocked).length, blocked: referred.filter((s) => s.referral_blocked).length,
+      cars: devices.filter((x) => x.last_seen && now - new Date(x.last_seen) < 7 * DAY).length, push: new Set(pushes.map((x) => x.user_id)).size,
+    },
+    funnel: [['Inscrits', ownerSubs.length], ['Paiement enregistré', ownerSubs.filter(withCard).length + pastDue.length], ['Payants', active.length]],
+    signups, rides, soon, referrers: Object.values(parents).sort((x, y) => y.paid - x.paid || y.invited - x.invited), feed, updated: new Date().toISOString(),
     drivers, partners: partners.map((x) => ({ ...x, bookings30: bookings.filter((b) => b.partner_id === x.id).length })),
   });
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { serviceClient } from '@/lib/supa';
-import { stripeClient, rewardReferrer, STATUS } from '@/lib/billing';
+import { stripeClient, rewardReferrer, STATUS, fingerprintOf } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,12 +15,14 @@ async function companyFor(svc, sub) {
 async function syncSub(svc, sub) {
   const cid = await companyFor(svc, sub);
   if (!cid) return;
+  const fp = await fingerprintOf(sub).catch(() => null);
   await svc.from('subscriptions').update({
     stripe_subscription: sub.id,
     stripe_customer: sub.customer,
     status: STATUS[sub.status] || 'past_due',
     current_period_end: iso(sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end),
     ...(sub.trial_end ? { trial_ends_at: iso(sub.trial_end) } : {}),
+    ...(fp ? { pm_fingerprint: fp } : {}),
   }).eq('company_id', cid);
 }
 

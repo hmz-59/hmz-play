@@ -680,9 +680,24 @@ async function billingGo(action, setMsg) {
 
 function BillingBanner({ b, go }) {
   if (!b || !b.stripeReady || b.hasPayment) return null;
-  if (b.locked) return <div className="warn">Ton mois offert est terminé. Ajoute ta carte ou ton IBAN pour continuer à recevoir tes courses.<div><button className="btn small" style={{ marginTop: 8 }} onClick={() => go('profil')}>Continuer pour {centsFr(b.priceCents)} / mois</button></div></div>;
-  if (b.inTrial && b.daysLeft <= 7) return <div className="warn">Plus que {b.daysLeft} jour{b.daysLeft > 1 ? 's' : ''} de mois offert. Ajoute ton moyen de paiement pour garder {b.founder ? 'ton prix de lancement' : 'ton abonnement'}.<div><button className="btn small" style={{ marginTop: 8 }} onClick={() => go('profil')}>Ajouter mon paiement</button></div></div>;
+  if (b.locked) return <ActivateCard b={b} />;
   return null;
+}
+
+function ActivateCard({ b }) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fresh = !b.hasPayment && b.status === 'trial';
+  return (
+    <div className="card hi col" style={{ gap: 10 }}>
+      <div className="label" style={{ color: 'var(--accent)' }}>{fresh ? 'Active ton mois offert' : 'Paiement à mettre à jour'}</div>
+      <div style={{ fontSize: 20, fontWeight: 700 }}>{fresh ? '0 € aujourd’hui. Puis ' + centsFr(b.priceCents) + ' par mois.' : 'Ton abonnement est en pause.'}</div>
+      <div className="muted small">{fresh ? 'Enregistre ta carte ou ton IBAN pour commencer. Rien n’est prélevé pendant 30 jours, et tu peux arrêter avant sans rien payer.' : 'Le dernier prélèvement n’est pas passé. Mets à jour ta carte ou ton IBAN pour accepter de nouvelles courses.'}</div>
+      {b.founder && <div className="small" style={{ color: 'var(--accent)' }}>Tu fais partie des 100 premiers : {centsFr(b.priceCents)} par mois, garanti tant que tu restes abonné.</div>}
+      <button type="button" className="btn main big full" disabled={busy} onClick={async () => { setBusy(true); await billingGo(b.hasPayment ? 'portal' : 'checkout', setMsg); setBusy(false); }}>{busy ? '…' : fresh ? 'Activer mon mois offert' : 'Mettre à jour mon paiement'}</button>
+      {msg && <div className="warn">{msg}</div>}
+    </div>
+  );
 }
 
 function BillingCard({ b }) {
@@ -708,7 +723,8 @@ function BillingCard({ b }) {
           ? <button type="button" className="btn full" disabled={busy} onClick={() => run('portal')}>Gérer mon paiement ou arrêter</button>
           : <button type="button" className="btn main full" disabled={busy} onClick={() => run('checkout')}>{busy ? '…' : 'Ajouter ma carte ou mon IBAN'}</button>)
         : <div className="muted small">Le paiement en ligne arrive bientôt. Profite de ton mois offert.</div>}
-      {!b.hasPayment && b.stripeReady && <div className="muted small">Rien n’est prélevé avant la fin de ton mois offert. Tu peux arrêter à tout moment.</div>}
+      {!b.hasPayment && b.stripeReady && <div className="muted small">0 € aujourd’hui : rien n’est prélevé avant la fin de ton mois offert. Tu peux arrêter à tout moment.</div>}
+      <div className="muted small">Code promo ? Tu peux le saisir sur la page de paiement.</div>
       {msg && <div className="warn">{msg}</div>}
     </div>
   );

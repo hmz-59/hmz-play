@@ -50,3 +50,33 @@ button { font-family: inherit; cursor: pointer; }
 .light-page .field input, .light-page .field textarea { background: #fff; color: #07090b; border-color: #c9d1db; }
 .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 99px; background: var(--chip); }
 @media print { .noprint { display: none !important; } body { background: #fff; } }
+
+/* ---- Refonte : même style que le site (cartes à bord dégradé, titres Inter Tight) ---- */
+.num { font-family: "Inter Tight", Inter, system-ui, sans-serif; font-weight: 500; letter-spacing: -.02em; }
+.section-title { font-family: "Inter Tight", Inter, sans-serif; font-weight: 500; letter-spacing: -.02em; font-size: 24px; }
+.wrap > header { position: sticky; top: 0; z-index: 4; background: rgba(7,9,11,.82); backdrop-filter: blur(14px); }
+.card {
+  border: 1px solid transparent; border-radius: 22px; padding: 18px;
+  background:
+    linear-gradient(180deg, #11171c, #0c1014) padding-box,
+    linear-gradient(150deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 40%, rgba(255,255,255,.02) 70%, rgba(46,230,168,.18)) border-box;
+  box-shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 18px 40px -24px rgba(0,0,0,.8);
+}
+.card.hi {
+  border: 1px solid transparent;
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgba(46,230,168,.14), transparent 60%) padding-box,
+    linear-gradient(180deg, #11171c, #0c1014) padding-box,
+    linear-gradient(150deg, rgba(46,230,168,.7), rgba(255,255,255,.05) 45%, rgba(46,230,168,.4)) border-box;
+}
+.label { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.btn { border-radius: 14px; }
+.btn.main { box-shadow: 0 8px 24px -8px rgba(46,230,168,.5); }
+.tabs { background: rgba(7,9,11,.88); backdrop-filter: blur(16px); }
+.tabs button.on::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 3px; border-radius: 2px; background: var(--accent); transform: translateX(-50%); }
+.warn { border-radius: 18px; }
+.field input, .field textarea, .field select { border-radius: 14px; background: #0b0f13; border-color: #232a32; }
+.field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(46,230,168,.15); }
+.seg { border-radius: 999px; }
+.seg button { border-radius: 999px; }
+details > summary { cursor: pointer; }

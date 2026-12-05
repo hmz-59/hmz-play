@@ -20,7 +20,7 @@ export async function billingFor(companyId) {
   const { data: kids } = await svc.from('subscriptions').select('referral_rewarded').eq('referred_by', companyId);
   const trialEnd = s.trial_ends_at ? new Date(s.trial_ends_at).getTime() : 0;
   const inTrial = s.status === 'trial' && trialEnd > Date.now();
-  const paying = s.status === 'active' || Boolean(s.stripe_subscription && s.status !== 'cancelled');
+  const paying = s.status === 'active' || Boolean(s.stripe_subscription && ['trial', 'active'].includes(s.status));
   return {
     status: s.status,
     founder: s.founder,
@@ -36,8 +36,10 @@ export async function billingFor(companyId) {
     rewarded: (kids || []).filter((k) => k.referral_rewarded).length,
     freeMonths: s.free_months,
     stripeReady,
-    // bloqué seulement si le paiement est en place et que ni l'essai ni l'abonnement ne couvrent
-    locked: stripeReady && !inTrial && !paying && s.status !== 'active',
+    // carte ou IBAN exigés : tant qu'aucun moyen de paiement n'est enregistré, pas de nouvelles courses
+    // (un statut « Payé » posé à la main dans l'admin débloque toujours)
+    locked: stripeReady && !paying,
+    blocked: s.referral_blocked || null,
   };
 }
 
@@ -50,6 +52,12 @@ export async function rewardReferrer(childCompanyId) {
   if (!done?.length) return false; // déjà traité ailleurs
   const { data: p } = await svc.from('subscriptions').select('*').eq('company_id', child.referred_by).maybeSingle();
   if (!p) return false;
+  // même carte ou même IBAN que le parrain : c'est la même personne, pas de récompense
+  const { data: c } = await svc.from('subscriptions').select('pm_fingerprint').eq('company_id', childCompanyId).maybeSingle();
+  if (c?.pm_fingerprint && p.pm_fingerprint && c.pm_fingerprint === p.pm_fingerprint) {
+    await svc.from('subscriptions').update({ referral_blocked: 'même moyen de paiement que le parrain' }).eq('company_id', childCompanyId);
+    return false;
+  }
   const st = stripeClient();
   if (st && p.stripe_customer && p.stripe_subscription) {
     // crédit sur le compte Stripe du parrain : sa prochaine facture est réglée par ce crédit
@@ -61,6 +69,18 @@ export async function rewardReferrer(childCompanyId) {
     await svc.from('subscriptions').update({ free_months: p.free_months + 1, trial_ends_at: new Date(base + 30 * DAY).toISOString() }).eq('company_id', p.company_id);
   }
   return true;
+}
+
+// Empreinte de la carte ou de l'IBAN (identique si c'est le même moyen de paiement, sans le stocker).
+export async function fingerprintOf(sub) {
+  const st = stripeClient();
+  let pm = sub.default_payment_method;
+  if (pm && typeof pm === 'string') pm = await st.paymentMethods.retrieve(pm);
+  if (!pm) {
+    const cust = await st.customers.retrieve(sub.customer, { expand: ['invoice_settings.default_payment_method'] });
+    pm = cust?.invoice_settings?.default_payment_method;
+  }
+  return pm?.card?.fingerprint || pm?.sepa_debit?.fingerprint || null;
 }
 
 export const STATUS = { trialing: 'trial', active: 'active', past_due: 'past_due', unpaid: 'past_due', incomplete: 'past_due', incomplete_expired: 'cancelled', canceled: 'cancelled', paused: 'past_due' };

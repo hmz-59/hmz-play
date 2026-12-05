@@ -32,9 +32,11 @@ export async function POST(req) {
       return NextResponse.json({ url: ses.url });
     }
     if (s.stripe_subscription && s.status !== 'cancelled') return NextResponse.json({ error: 'Ton abonnement est déjà en place' }, { status: 400 });
-    // Stripe demande une fin d'essai au moins 48 h plus tard
-    const end = s.trial_ends_at ? Math.floor(new Date(s.trial_ends_at).getTime() / 1000) : 0;
-    const trialEnd = end > Date.now() / 1000 + 49 * 3600 ? end : undefined;
+    // mois offert : 30 jours à partir de l'enregistrement du paiement (plus les mois gagnés en parrainage).
+    // Pas de nouveau mois offert pour un compte qui a déjà eu un abonnement.
+    const now = Date.now() / 1000;
+    const saved = s.trial_ends_at ? Math.floor(new Date(s.trial_ends_at).getTime() / 1000) : 0;
+    const trialEnd = s.stripe_subscription ? (saved > now + 49 * 3600 ? saved : undefined) : Math.max(saved, Math.floor(now + 30 * 86400));
     const ses = await st.checkout.sessions.create({
       mode: 'subscription',
       customer,
@@ -43,6 +45,7 @@ export async function POST(req) {
       subscription_data: { ...(trialEnd ? { trial_end: trialEnd } : {}), metadata: { company_id: m.company_id } },
       metadata: { company_id: m.company_id },
       locale: 'fr',
+      allow_promotion_codes: true,
       success_url: `${origin}/app?tab=profil&abo=ok`,
       cancel_url: `${origin}/app?tab=profil`,
     });
