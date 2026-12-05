@@ -192,12 +192,20 @@ object Guide {
     }
 
     private fun geocode(q: String): Triple<Double, Double, String>? {
+        // près de la voiture (ou de Lille si la position n'est pas encore connue) : on garde le résultat le plus proche
         val me = last ?: bestLast()
-        val near = me?.let { "&lat=${it.latitude}&lon=${it.longitude}" } ?: ""
-        val j = JSONObject(get("https://data.geopf.fr/geocodage/search?limit=1&q=${URLEncoder.encode(q, "UTF-8")}$near"))
-        val f = j.getJSONArray("features").optJSONObject(0) ?: return null
-        val c = f.getJSONObject("geometry").getJSONArray("coordinates")
-        return Triple(c.getDouble(1), c.getDouble(0), f.getJSONObject("properties").optString("label", q))
+        val lat = me?.latitude ?: 50.6292; val lon = me?.longitude ?: 3.0573
+        val j = JSONObject(get("https://data.geopf.fr/geocodage/search?limit=8&lat=$lat&lon=$lon&q=${URLEncoder.encode(q, "UTF-8")}"))
+        val fs = j.getJSONArray("features")
+        val cands = (0 until fs.length()).map { i ->
+            val f = fs.getJSONObject(i)
+            val c = f.getJSONObject("geometry").getJSONArray("coordinates")
+            val pr = f.getJSONObject("properties")
+            val d = dist(lat, lon, c.getDouble(1), c.getDouble(0))
+            // score IGN (0..1) pénalisé par la distance : à score proche, le plus près gagne
+            Triple(Triple(c.getDouble(1), c.getDouble(0), pr.optString("label", q)), pr.optDouble("score", 0.5) - (d / 1000) / 400.0, d)
+        }
+        return cands.maxByOrNull { it.second }?.first
     }
 
     /** IGN (Géoplateforme, gratuit, données françaises) d'abord, OSRM en secours. */
