@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Chat from '@/components/Chat';
 import { ClientTools } from '../../r/[slug]/Booking';
+import InstallApp, { rememberBooking } from '@/components/InstallApp';
 
 const LABEL = { pending: 'Demande envoyée', accepted: 'Course confirmée', enroute: 'Votre chauffeur arrive', arrived: 'Votre chauffeur est là', done: 'Course terminée', refused: 'Indisponible', cancelled: 'Annulée' };
 
@@ -13,7 +14,17 @@ export default function Suivi({ params }) {
   useEffect(() => {
     const pull = async () => {
       const r = await fetch(`/api/status?id=${id}`, { cache: 'no-store' }).catch(() => null);
-      if (r) setS(r.ok ? await r.json() : { error: true });
+      if (r) {
+        const j = r.ok ? await r.json() : { error: true };
+        setS(j);
+        if (!j.error) {
+          const at = j.at ? new Date(j.at) : null;
+          rememberBooking({ id, status: j.status, price: j.price, payMode: j.payMode, place: j.place, from: j.from, to: j.to, route: `${j.from} → ${j.to}`,
+            when: at ? at.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '',
+            time: at ? at.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) : '',
+            driver: j.driver?.name || j.place || 'Chauffeur', slug: j.driver?.slug || '', car: j.driver?.car || '' });
+        }
+      }
       const m = await fetch(`/api/messages?booking=${id}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (m) setMsgs(m.messages);
     };
@@ -38,6 +49,8 @@ export default function Suivi({ params }) {
         <div style={{ fontWeight: 700, marginTop: 6 }}>Messages</div>
         <Chat light me="client" messages={msgs} quick={["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?']} onSend={send} />
         {d?.slug && <a className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} href={`/r/${d.slug}?src=client`}>Réserver à nouveau avec {d.name}</a>}
+        <InstallApp />
+        <a href="/client" style={{ color: '#3d4652', fontSize: 14, textAlign: 'center' }}>Toutes mes courses</a>
       </div>
     </div>
   );
@@ -67,3 +80,4 @@ function Review({ id, onDone }) {
     </div>
   );
 }
+

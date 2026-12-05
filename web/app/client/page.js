@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
+import InstallApp from '@/components/InstallApp';
 
-const LABEL = { pending: 'En attente de réponse', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Effectuée', refused: 'Indisponible' };
-const COLOR = { refused: '#c0392b', pending: '#b26a00' };
+const LABEL = { pending: 'En attente de réponse', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Effectuée', refused: 'Indisponible', cancelled: 'Annulée' };
+const COLOR = { refused: '#c0392b', cancelled: '#6b7480', pending: '#b26a00' };
+const FINAL = ['done', 'refused', 'cancelled'];
 const rebook = (b) => `/r/${b.slug}?from=${encodeURIComponent(b.from || '')}&to=${encodeURIComponent(b.to || '')}&time=${encodeURIComponent(b.time || '')}`;
 
 // The client's app: favourite drivers (book again in one tap), weekly trips, bookings and live status.
@@ -15,11 +17,11 @@ export default function ClientSpace() {
     try { m = JSON.parse(localStorage.getItem('hmz-mine') || 'null') || m; setMe(JSON.parse(localStorage.getItem('hmz-me') || '{}')); } catch {}
     setMine(m);
     Promise.all(m.bookings.map(async (b) => {
-      if (['done', 'refused'].includes(b.status)) return b;
+      if (FINAL.includes(b.status)) return b;
       const r = await fetch(`/api/status?id=${b.id}`, { cache: 'no-store' }).catch(() => null);
       if (!r || !r.ok) return b;
       const j = await r.json();
-      return { ...b, status: j.status, price: j.price };
+      return { ...b, status: j.status, price: j.price, payMode: j.payMode, place: j.place };
     })).then((bookings) => {
       const n = { ...m, bookings };
       setMine(n);
@@ -36,8 +38,9 @@ export default function ClientSpace() {
     <div className="light-page">
       <div className="wrap col" style={{ padding: 20 }}>
         <div className="num" style={{ fontSize: 30 }}>Mes chauffeurs</div>
-        <div style={{ color: '#3d4652' }}>Vos chauffeurs habituels, en un clic. Paiement à bord, sans compte.</div>
-        {mine.drivers.length === 0 && <div style={card}>Scannez le QR code dans la voiture de votre chauffeur : il apparaîtra ici.</div>}
+        <div style={{ color: '#3d4652' }}>Vos chauffeurs habituels en un geste, vos courses suivies en direct. Sans compte, sans mot de passe.</div>
+        <InstallApp />
+        {mine.drivers.length === 0 && <div style={card}>Scannez le QR code ou la carte NFC dans la voiture de votre chauffeur, ou ouvrez le lien qu’il vous a envoyé : il apparaîtra ici et vous pourrez le réserver à nouveau en un geste.</div>}
         {mine.drivers.map((d) => (
           <div key={d.slug} className="row" style={{ ...card, gap: 12 }}>
             <div className="num" style={{ width: 48, height: 48, borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>{d.name[0]}</div>
@@ -60,10 +63,11 @@ export default function ClientSpace() {
           <div key={b.id} style={card}>
             <div style={{ fontWeight: 700, color: COLOR[b.status] || '#0b7a55', fontSize: 13 }}>{LABEL[b.status] || b.status}</div>
             <div style={{ fontWeight: 600 }}>{b.when} · {b.driver}</div>
-            <div style={{ color: '#3d4652', fontSize: 14 }}>{b.route}{b.price ? ` · ${b.price} € à bord` : ''}</div>
+            <div style={{ color: '#3d4652', fontSize: 14 }}>{b.route}{b.price ? ` · ${b.price} €${b.payMode && b.payMode !== 'driver' ? `, réglé par ${b.place || 'l’établissement'}` : ' à bord'}` : ''}</div>
             <div className="row" style={{ marginTop: 8 }}>
-              {['accepted', 'enroute', 'arrived', 'pending'].includes(b.status) && <a className="btn small grow" style={dark} href={`/r/${b.slug}`}>Suivre</a>}
-              {b.from && <a className="btn small grow" style={{ background: '#e3e8ee', color: '#07090b' }} href={`${rebook(b)}&src=client`}>Refaire ce trajet</a>}
+              {!FINAL.includes(b.status) && <a className="btn small grow" style={dark} href={`/suivi/${b.id}`}>Suivre</a>}
+              {b.status === 'done' && <a className="btn small grow" style={{ background: '#e3e8ee', color: '#07090b' }} href={`/suivi/${b.id}`}>Détails et avis</a>}
+              {b.from && b.slug && <a className="btn small grow" style={{ background: '#e3e8ee', color: '#07090b' }} href={`${rebook(b)}&src=client`}>Refaire ce trajet</a>}
             </div>
           </div>
         ))}
@@ -77,7 +81,6 @@ export default function ClientSpace() {
             </div>
           ) : <div style={{ color: '#3d4652', fontSize: 14, marginTop: 4 }}>{[me.name, me.phone, me.email].filter(Boolean).join(' · ') || 'Remplies automatiquement à votre première réservation.'}</div>}
         </div>
-        <div className="small" style={{ color: '#3d4652', marginTop: 8 }}>Astuce : Partager → « Sur l'écran d'accueil » pour garder cette appli sur votre téléphone.</div>
       </div>
     </div>
   );

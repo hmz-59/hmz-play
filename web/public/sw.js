@@ -3,7 +3,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { d = { title: 'Notification', body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Notification', {
-    body: d.body || '', icon: '/icon.svg', badge: '/icon.svg', tag: d.tag, renotify: Boolean(d.tag), data: { url: d.url || '/' },
+    body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag, renotify: Boolean(d.tag), data: { url: d.url || '/' },
     vibrate: [120, 60, 120],
   }));
 });

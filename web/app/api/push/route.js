@@ -28,7 +28,7 @@ export async function POST(req) {
     if (!user) return NextResponse.json({ error: 'Connecte-toi' }, { status: 401 });
     row.user_id = user.id;
   }
-  const { error } = await serviceClient().from('push_subscriptions').upsert(row, { onConflict: 'endpoint' });
+  const { error } = await serviceClient().from('push_subscriptions').upsert(row, { onConflict: 'endpoint,booking_id' });
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true });
 }

@@ -2,7 +2,7 @@ import Simulator from '@/components/site/Simulator';
 import Icon from '@/components/site/Icons';
 const ICONS = ['link', 'tag', 'chart', 'doc', 'eye', 'car'];
 import { Seats } from '@/components/site/Live';
-import { Phone, BookingMock, DocMock, AlertsMock, CarMock } from '@/components/site/Mocks';
+import { BookingMock, DocMock, AlertsMock, CarMock } from '@/components/site/Mocks';
 import { Final, Faq } from '@/components/site/Chrome';
 import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
 

@@ -7,7 +7,13 @@ import QRCode from 'qrcode';
 
 const KINDS = [['hotel', 'Hôtel'], ['restaurant', 'Restaurant'], ['bar', 'Bar, club'], ['sante', 'Clinique, santé'], ['entreprise', 'Entreprise'], ['evenement', 'Événements, salle'], ['conciergerie', 'Conciergerie, location'], ['autre', 'Autre']];
 const REF = { hotel: 'Chambre', restaurant: 'Table', bar: 'Table', sante: 'Chambre', entreprise: 'Service', evenement: 'Salle', conciergerie: 'Logement', autre: 'Réf.' };
-const PAY = (kind) => [['driver', 'Le client paie le chauffeur'], ['room', kind === 'hotel' ? 'Sur la note de la chambre' : kind === 'restaurant' || kind === 'bar' ? 'Sur l’addition' : 'Refacturé au client'], ['account', 'Compte de l’établissement']];
+const PAY = (kind) => [
+  ['driver', 'Le client paie le chauffeur, à bord'],
+  ['room', kind === 'hotel' ? 'L’hôtel paie, et l’ajoute à la note de la chambre' : kind === 'restaurant' || kind === 'bar' ? 'L’établissement paie, et l’ajoute à l’addition' : 'L’établissement paie, et le refacture au client'],
+  ['account', 'L’établissement paie (offert au client)'],
+];
+const PAY_SHORT = { driver: 'Payé à bord', room: 'Sur la note du client', account: 'Offert par l’établissement' };
+const PAY_HELP = 'Si l’établissement paie, le chauffeur ne demande rien au client. Il vous envoie une seule facture à la fin du mois.';
 const euros = (n) => `${Number(n || 0).toLocaleString('fr-FR')} €`;
 
 const STATUS = { pending: 'En attente', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Terminée', refused: 'Personne de dispo', cancelled: 'Annulée' };
@@ -17,7 +23,8 @@ const todayStr = () => new Date().toLocaleDateString('fr-CA');
 
 export default function Hotel() {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('tab')) || 'book');
+  const [tab, setTab] = useState('book');
+  useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
   const [err, setErr] = useState('');
   const load = useCallback(async () => {
     const r = await fetch('/api/partner', { cache: 'no-store' }).catch(() => null);
@@ -101,6 +108,7 @@ function Book({ data, act, done }) {
           <label className="field">Qui paie la course<select value={f.pay} onChange={set('pay')}>
             {PAY(data.partner.kind).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select></label>
+          {f.pay !== 'driver' && <div className="muted small">{PAY_HELP}</div>}
           <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
             <option value="">{ok.length ? 'Ma liste dans l’ordre (le 1er dispo prend la course)' : 'Réseau de chauffeurs vérifiés'}</option>
             {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
@@ -128,7 +136,7 @@ function Rides({ data, act }) {
           <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
             {b.via === 'guest' && <span className="badge">Réservé par le client (QR)</span>}
             {b.network && <span className="badge">Réseau</span>}
-            <span className="badge">{(PAY(data.partner.kind).find((x) => x[0] === b.payMode) || [])[1]}</span>
+            <span className="badge">{PAY_SHORT[b.payMode] || PAY_SHORT.driver}</span>
             {b.rating && <span className="badge" style={{ color: 'var(--accent)' }}>{'★'.repeat(b.rating)} avis client</span>}
           </div>
           <div style={{ fontWeight: 600, marginTop: 4 }}>{fmtDate(b.date)} · {b.time} · {b.guest || 'Client'}{b.room ? ` (ch. ${b.room})` : ''}</div>
@@ -319,6 +327,7 @@ function Settings({ data, act }) {
         <label className="check"><input type="checkbox" checked={f.network} onChange={set('network')} />Jamais sans chauffeur : si aucun de vos chauffeurs ne répond, la course part aux chauffeurs vérifiés du réseau</label>
         <label className="check"><input type="checkbox" checked={f.qrEnabled} onChange={set('qrEnabled')} />QR client actif (vos clients peuvent commander seuls)</label>
         <label className="field">Par défaut, qui paie la course<select value={f.defaultPay} onChange={set('defaultPay')}>{PAY(f.kind).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <div className="muted small">{PAY_HELP} Les clients qui commandent eux-mêmes par le QR code paient toujours le chauffeur à bord.</div>
       </div>
       <button type="button" className="btn full" onClick={async () => { const r = await enablePush(); alertBox(r); }}>Recevoir les notifications sur cet appareil</button>
       {data.isAdmin && <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer'}</button>}

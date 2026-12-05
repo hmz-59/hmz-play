@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Address from './Address';
 import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
+import InstallApp from '@/components/InstallApp';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
 const T = {
@@ -55,7 +56,7 @@ export function ClientTools({ id, lang, onCancelled }) {
   const en = lang === 'en';
   const [push, setPush] = useState('');
   const [fee, setFee] = useState(null);
-  useEffect(() => { pushState().then(setPush); }, []);
+  useEffect(() => { pushState().then((v) => { setPush(v); if (v === 'on' && id) enablePush(id).catch(() => {}); }); }, [id]);
   const ask = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, check: true }) }).then((x) => x.json()).catch(() => null); if (r) setFee(r.fee); };
   const cancel = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null); if (r?.ok) onCancelled(); };
   return (
@@ -275,6 +276,8 @@ export default function Booking({ d }) {
                 <Chat light me="client" messages={msgs} quick={t.quick} onSend={sendMsg} placeholder={t.chatPh} sendLabel={t.sendMsg} />
               </>
             )}
+            {st === 'done' && <a className="btn full" style={soft} href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
+            <InstallApp lang={lang} />
             <button className="btn full" onClick={again} style={soft}>{t.again}</button>
             <a href="/client" className="btn full" style={dark}>{t.space}</a>
           </div>

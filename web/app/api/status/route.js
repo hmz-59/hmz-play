@@ -13,10 +13,10 @@ export async function GET(req) {
   const id = clean(new URL(req.url).searchParams.get('id'), 40);
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
   const svc = serviceClient();
-  const { data: b } = await svc.from('bookings').select('id, status, price_estimate, price_final, driver_id, pay_mode, partner_id').eq('id', id).maybeSingle();
+  const { data: b } = await svc.from('bookings').select('id, status, price_estimate, price_final, driver_id, pay_mode, partner_id, from_address, to_address, pickup_at').eq('id', id).maybeSingle();
   if (!b) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
   const [{ data: m }, { data: pos }, { data: bon }, { data: rv }, { data: pa }] = await Promise.all([
-    svc.from('company_members').select('slug').eq('user_id', b.driver_id).limit(1).maybeSingle(),
+    b.driver_id ? svc.from('company_members').select('slug').eq('user_id', b.driver_id).limit(1).maybeSingle() : Promise.resolve({ data: null }),
     b.status === 'enroute' ? svc.from('live_positions').select('lat, lon, at').eq('booking_id', id).maybeSingle() : Promise.resolve({ data: null }),
     svc.from('documents').select('number').eq('booking_id', id).eq('type', 'bon').maybeSingle(),
     b.status === 'done' ? svc.from('booking_reviews').select('rating').eq('booking_id', id).maybeSingle() : Promise.resolve({ data: null }),
@@ -24,5 +24,5 @@ export async function GET(req) {
   ]);
   const d = m ? await driverBySlug(m.slug) : null;
   const fresh = pos && Date.now() - Date.parse(pos.at) < 10 * 60e3 ? { lat: pos.lat, lon: pos.lon } : null;
-  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, reviewed: Boolean(rv) });
+  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, reviewed: Boolean(rv), from: b.from_address, to: b.to_address, at: b.pickup_at });
 }

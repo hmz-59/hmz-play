@@ -1,8 +1,8 @@
 import { serviceClient } from './supa';
-import { clean, num, today, parisToISO, driverBySlug } from './db';
+import { clean, today, parisToISO, driverBySlug } from './db';
 import { quote } from './quote';
-import { pushNewBooking, pushOffers, pushMessage, pushStatus } from './notify';
-import { notifyUser } from './push';
+import { pushNewBooking, pushOffers, pushMessage } from './notify';
+import { notifyUser, notifyBooking } from './push';
 
 export const KINDS = ['hotel', 'restaurant', 'bar', 'sante', 'entreprise', 'evenement', 'conciergerie', 'autre'];
 export const PAY_MODES = ['driver', 'room', 'account'];
@@ -106,10 +106,14 @@ export async function partnerAct(uid, user, a) {
     case 'remove': must(await svc.from('partner_drivers').delete().eq('partner_id', P).eq('driver_id', a.driverId)); break;
     case 'book': { await createPartnerBooking(P, uid, a, 'desk'); break; }
     case 'cancel': {
-      const b = must(await svc.from('bookings').select('id, status').eq('id', a.id).eq('partner_id', P).maybeSingle());
+      const b = must(await svc.from('bookings').select('id, status, driver_id, pickup_at, guest_name').eq('id', a.id).eq('partner_id', P).maybeSingle());
       if (!b || !['pending', 'accepted'].includes(b.status)) throw new Error('Impossible d’annuler cette course');
       must(await svc.from('bookings').update({ status: 'cancelled' }).eq('id', b.id));
       await svc.from('booking_offers').update({ status: 'expired' }).eq('booking_id', b.id).in('status', ['waiting', 'offered']);
+      // prévenir le chauffeur (s'il avait pris la course) et le client (s'il suit sa course)
+      const at = new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      if (b.driver_id) await notifyUser(b.driver_id, { title: 'Course annulée par l’établissement', body: `${b.guest_name || 'Client'} · ${at}`, url: '/app', tag: `suivi-${b.id}` }).catch(() => {});
+      await notifyBooking(b.id, { title: 'Votre course a été annulée', body: `${at} · renseignez-vous auprès de l’établissement`, url: `/suivi/${b.id}`, tag: `suivi-${b.id}` }).catch(() => {});
       break;
     }
     case 'message': {

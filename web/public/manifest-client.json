@@ -1,2 +1,7 @@
-{ "name": "HMZ · Mes chauffeurs", "short_name": "Mes chauffeurs", "start_url": "/client", "display": "standalone", "background_color": "#f4f6f8", "theme_color": "#07090b",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Mes chauffeurs", "short_name": "Mes chauffeurs", "id": "/client", "start_url": "/client", "scope": "/", "display": "standalone",
+  "background_color": "#f4f6f8", "theme_color": "#07090b", "description": "Vos chauffeurs, vos courses et leur suivi en direct.",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ] }

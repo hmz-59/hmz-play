@@ -32,8 +32,8 @@ export default function Particuliers() {
           <div className="pm-hero-txt left">
             <h1>Votre chauffeur, en un scan.</h1>
             <p>Un QR code dans la voiture, et vous réservez votre chauffeur habituel quand vous voulez. Prix connu à l’avance, paiement à bord.</p>
-            <div className="pm-ctas"><a className="pm-btn mint" href="/client">Créer mon espace client</a><a className="pm-btn line" href="#comment">Comment ça marche</a></div>
-            <p className="pm-fine">Gratuit. Vous réservez en direct et vous payez votre chauffeur à bord.</p>
+            <div className="pm-ctas"><a className="pm-btn mint" href="/client">Installer l’appli gratuite</a><a className="pm-btn line" href="#comment">Comment ça marche</a></div>
+            <p className="pm-fine">Gratuit, sans compte ni mot de passe. Elle s’installe en un geste sur iPhone et Android, et vous prévient quand votre voiture arrive.</p>
           </div>
           <div className="pm-hero-phone pm-duo-vis"><QrCard /><ClientMock /></div>
         </div>
