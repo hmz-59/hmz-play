@@ -15,7 +15,8 @@ const post = (body) => fetch('/api/driver', { method: 'POST', headers: { 'Conten
 
 export default function DriverApp() {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState('home');
+  const [tab, setTabRaw] = useState('home');
+  const setTab = useCallback((t) => { setTabRaw(t); if (typeof window !== 'undefined') window.scrollTo(0, 0); }, []);
   const [err, setErr] = useState('');
   const [draft, setDraft] = useState(null);
   const [sheet, setSheet] = useState(null);

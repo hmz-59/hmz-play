@@ -48,13 +48,12 @@ export default function Hotel() {
         {tab === 'rides' && <Rides data={data} act={act} />}
         {tab === 'report' && <Report data={data} />}
         {tab === 'qr' && <QrTab data={data} />}
-        {tab === 'drivers' && <Drivers data={data} act={act} />}
-        {tab === 'bills' && <Bills data={data} />}
-        {tab === 'settings' && <Settings data={data} act={act} />}
+        {tab === 'report' && <Bills data={data} />}
+        {(tab === 'settings' || tab === 'drivers') && <><Drivers data={data} act={act} /><Settings data={data} act={act} /></>}
       </main>
-      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-        {[['book', 'Réserver'], ['rides', 'Courses'], ['report', 'Bilan'], ['qr', 'QR client'], ['drivers', 'Chauffeurs'], ['bills', 'Factures'], ['settings', 'Réglages']].map(([id, label]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}{id === 'rides' && active.length > 0 && <span className="dot">{active.length}</span>}</button>
+      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+        {[['book', 'Réserver'], ['rides', 'Courses'], ['qr', 'QR client'], ['report', 'Bilan'], ['settings', 'Réglages']].map(([id, label]) => (
+          <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); window.scrollTo(0, 0); }}>{label}{id === 'rides' && active.length > 0 && <span className="dot">{active.length}</span>}</button>
         ))}
       </nav>
     </div>
@@ -176,7 +175,7 @@ function Report({ data }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Cell v={r.rides} l="courses faites" />
         <Cell v={r.servedPct == null ? '—' : `${r.servedPct} %`} l="clients servis" />
-        <Cell v={r.avgConfirmMin == null ? '—' : `${r.avgConfirmMin} min`} l="délai de confirmation moyen" />
+        <Cell v={r.avgConfirmMin == null ? '—' : r.avgConfirmMin < 1 ? '< 1 min' : `${r.avgConfirmMin} min`} l="délai de confirmation moyen" />
         <Cell v={r.rating == null ? '—' : `${String(r.rating).replace('.', ',')} / 5`} l={`satisfaction (${r.reviews} avis)`} />
         <Cell v={euros(r.total)} l="montant des courses" />
         {data.partner.account && <Cell v={euros(r.onAccount)} l="payé par l’établissement" />}
