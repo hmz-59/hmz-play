@@ -80,6 +80,7 @@ export default function DriverApp() {
             <div><button className="btn small" style={{ marginTop: 8 }} onClick={() => setTab('profil')}>Compléter mon profil</button></div>
           </div>
         )}
+        <BillingBanner b={data.billing} go={setTab} />
         {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} />}
         {tab === 'resa' && <Bookings data={data} act={act} openDoc={openDoc} />}
         {tab === 'clients' && <Clients data={data} />}
@@ -665,6 +666,88 @@ function VehicleCard({ data, act }) {
   );
 }
 
+// ---------------- Abonnement et parrainage ----------------
+const centsFr = (c) => (c / 100).toLocaleString('fr-FR', { minimumFractionDigits: c % 100 ? 2 : 0 }) + ' €';
+const dayFr = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '');
+
+async function billingGo(action, setMsg) {
+  setMsg('');
+  const r = await fetch('/api/billing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }).catch(() => null);
+  if (!r) return setMsg('Pas de connexion');
+  const j = await r.json().catch(() => ({}));
+  if (j.url) location.href = j.url; else setMsg(j.error || 'Erreur');
+}
+
+function BillingBanner({ b, go }) {
+  if (!b || !b.stripeReady || b.hasPayment) return null;
+  if (b.locked) return <div className="warn">Ton mois offert est terminé. Ajoute ta carte ou ton IBAN pour continuer à recevoir tes courses.<div><button className="btn small" style={{ marginTop: 8 }} onClick={() => go('profil')}>Continuer pour {centsFr(b.priceCents)} / mois</button></div></div>;
+  if (b.inTrial && b.daysLeft <= 7) return <div className="warn">Plus que {b.daysLeft} jour{b.daysLeft > 1 ? 's' : ''} de mois offert. Ajoute ton moyen de paiement pour garder {b.founder ? 'ton prix de lancement' : 'ton abonnement'}.<div><button className="btn small" style={{ marginTop: 8 }} onClick={() => go('profil')}>Ajouter mon paiement</button></div></div>;
+  return null;
+}
+
+function BillingCard({ b }) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!b) return null;
+  const run = async (a) => { setBusy(true); await billingGo(a, setMsg); setBusy(false); };
+  const state = b.hasPayment
+    ? (b.status === 'past_due' ? 'Paiement refusé : mets à jour ta carte ou ton IBAN.' : b.inTrial ? `Paiement enregistré. Premier prélèvement le ${dayFr(b.trialEndsAt)}.` : `Abonnement actif${b.periodEnd ? `, prochain prélèvement le ${dayFr(b.periodEnd)}` : ''}.`)
+    : b.inTrial ? `Mois offert jusqu’au ${dayFr(b.trialEndsAt)} (${b.daysLeft} jour${b.daysLeft > 1 ? 's' : ''}).`
+    : b.status === 'active' ? 'Abonnement actif.' : 'Mois offert terminé.';
+  return (
+    <div className="card col">
+      <div className="label">Mon abonnement</div>
+      <div className="row" style={{ alignItems: 'baseline' }}>
+        <div className="num" style={{ fontSize: 30 }}>{centsFr(b.priceCents)}</div><div className="muted">/ mois</div>
+        {b.founder && <span className="badge" style={{ background: 'rgba(46,230,168,.15)', color: 'var(--accent)', marginLeft: 'auto' }}>Prix de lancement à vie</span>}
+      </div>
+      <div className="small" style={{ color: b.status === 'past_due' || b.locked ? 'var(--orange)' : 'var(--text)' }}>{state}</div>
+      {b.freeMonths > 0 && <div className="small" style={{ color: 'var(--accent)' }}>{b.freeMonths} mois offert{b.freeMonths > 1 ? 's' : ''} grâce au parrainage.</div>}
+      {b.stripeReady
+        ? (b.hasPayment
+          ? <button type="button" className="btn full" disabled={busy} onClick={() => run('portal')}>Gérer mon paiement ou arrêter</button>
+          : <button type="button" className="btn main full" disabled={busy} onClick={() => run('checkout')}>{busy ? '…' : 'Ajouter ma carte ou mon IBAN'}</button>)
+        : <div className="muted small">Le paiement en ligne arrive bientôt. Profite de ton mois offert.</div>}
+      {!b.hasPayment && b.stripeReady && <div className="muted small">Rien n’est prélevé avant la fin de ton mois offert. Tu peux arrêter à tout moment.</div>}
+      {msg && <div className="warn">{msg}</div>}
+    </div>
+  );
+}
+
+function ReferralCard({ b, act }) {
+  const [code, setCode] = useState('');
+  const [copied, setCopied] = useState(false);
+  if (!b?.code) return null;
+  const link = `${typeof window !== 'undefined' ? location.origin : ''}/?ref=${b.code}`;
+  const text = `Je t’invite sur HMZ Pro, l’appli des chauffeurs VTC et taxis sans commission. Premier mois offert avec mon code ${b.code} : ${link}`;
+  const share = () => { if (navigator.share) navigator.share({ title: 'HMZ Pro', text }).catch(() => {}); else { navigator.clipboard?.writeText(text); setCopied(true); } };
+  return (
+    <div className="card col">
+      <div className="label">Parrainage</div>
+      <div className="small">Un collègue s’inscrit avec ton code et paie son premier mois : ton mois suivant est offert. Sans limite.</div>
+      <div className="row" style={{ background: '#0d1115', borderRadius: 14, padding: '10px 14px', justifyContent: 'space-between' }}>
+        <div className="num" style={{ fontSize: 28, letterSpacing: 4 }}>{b.code}</div>
+        <button type="button" className="btn small" onClick={() => { navigator.clipboard?.writeText(b.code); setCopied(true); }}>{copied ? 'Copié ✓' : 'Copier'}</button>
+      </div>
+      <div className="row">
+        <a className="btn main grow" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+        <a className="btn grow" href={`sms:?&body=${encodeURIComponent(text)}`}>SMS</a>
+        <button type="button" className="btn grow" onClick={share}>Partager</button>
+      </div>
+      <div className="row" style={{ gap: 16 }}>
+        <div><div className="num" style={{ fontSize: 22 }}>{b.referred}</div><div className="muted small">inscrit{b.referred > 1 ? 's' : ''}</div></div>
+        <div><div className="num" style={{ fontSize: 22, color: 'var(--accent)' }}>{b.rewarded}</div><div className="muted small">mois gagné{b.rewarded > 1 ? 's' : ''}</div></div>
+      </div>
+      <details><summary className="muted small">On m’a donné un code de parrainage</summary>
+        <div className="row" style={{ marginTop: 8 }}>
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} placeholder="Code" style={{ flex: 1, height: 46, borderRadius: 14, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 12px', fontSize: 16, letterSpacing: 2 }} />
+          <button type="button" className="btn main" onClick={async () => { if (await act({ action: 'referral', code })) setCode(''); }}>Valider</button>
+        </div>
+      </details>
+    </div>
+  );
+}
+
 function JoinHotel({ act }) {
   const [code, setCode] = useState('');
   const [ok, setOk] = useState(false);
@@ -729,6 +812,8 @@ function Profile({ data, act }) {
   const inp = { height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', minWidth: 0, fontSize: 15 };
   return (
     <form className="col" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <BillingCard b={data.billing} />
+      <ReferralCard b={data.billing} act={act} />
       <div className="section-title">Mon profil</div>
 
       <div className="card col">

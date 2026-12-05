@@ -1,0 +1,81 @@
+import { Final, Faq } from '@/components/site/Chrome';
+import { Seats } from '@/components/site/Live';
+import { PRICE_MONTH, LAUNCH_PRICE, LAUNCH_SEATS } from '@/lib/brand';
+
+export const metadata = { title: 'Tarifs et parrainage' };
+
+const REF = [
+  ['Vous partagez votre code', 'Dans l’appli, votre code de parrainage est prêt à envoyer par WhatsApp ou SMS à un collègue chauffeur.'],
+  ['Il s’inscrit avec votre code', 'Il a son mois offert, comme tout nouveau chauffeur.'],
+  ['Il paie son premier mois', 'Le jour où il paie, votre prochain prélèvement saute.'],
+];
+
+const FAQ = [
+  ['Quand suis-je prélevé ?', `Rien pendant le mois offert. Ensuite, ${LAUNCH_PRICE} € chaque mois à la même date, par carte ou prélèvement bancaire.`],
+  ['Comment j’arrête ?', 'Depuis l’appli, en un clic, à tout moment. Si vous arrêtez pendant le mois offert, vous ne payez rien.'],
+  ['Le prix de lancement est garanti ?', `Oui, ${LAUNCH_PRICE} € par mois tant que vous restez abonné, même quand le prix normal s’applique aux nouveaux.`],
+  ['Les mois offerts par le parrainage sont limités ?', 'Non. Chaque chauffeur parrainé qui paie son premier mois vous offre un mois de plus.'],
+];
+
+export default function Tarifs() {
+  return (
+    <>
+      <section className="pm-hero">
+        <div className="pm-in pm-hero-txt">
+          <Seats />
+          <h1>{LAUNCH_PRICE} € par mois. Pour les {LAUNCH_SEATS} premiers.</h1>
+          <p>Ce prix est garanti tant que vous restez abonné. Après les {LAUNCH_SEATS} premières inscriptions, l’abonnement passe à {PRICE_MONTH} € par mois. Le premier mois est offert à tout le monde.</p>
+        </div>
+      </section>
+
+      <section className="pm-sec pm-tight">
+        <div className="pm-in pm-plans">
+          <div className="pm-plan main">
+            <small>Chauffeurs, prix de lancement</small>
+            <div className="pm-price"><b>{LAUNCH_PRICE} €</b><span>par mois <s>{PRICE_MONTH} €</s></span></div>
+            <p>Réservé aux {LAUNCH_SEATS} premiers inscrits. Une fois les places parties, c’est {PRICE_MONTH} €.</p>
+            <ul>
+              <li>Premier mois offert</li>
+              <li>Réservations directes illimitées</li>
+              <li>Papiers automatiques taxi et VTC</li>
+              <li>Alertes trains, vols et événements</li>
+              <li>Suivi du véhicule et récaps</li>
+              <li>Aucune commission sur vos courses</li>
+            </ul>
+            <a className="pm-btn mint full" href="/connexion?mode=signup">Prendre ma place</a>
+            <p className="pm-fine">Sans engagement. Vous arrêtez quand vous voulez.</p>
+          </div>
+          <div className="pm-plan">
+            <small>Établissements</small>
+            <div className="pm-price"><b>Gratuit</b></div>
+            <p>Hôtels, résidences, cliniques, restaurants, entreprises.</p>
+            <ul>
+              <li>Commande de chauffeurs en un clic</li>
+              <li>Vos chauffeurs de confiance</li>
+              <li>Suivi de chaque course</li>
+              <li>Historique complet</li>
+            </ul>
+            <a className="pm-btn line full" href="/connexion?mode=signup&type=hotel">Créer mon accès gratuit</a>
+          </div>
+        </div>
+      </section>
+
+      <section className="pm-sec pm-band" id="parrainage">
+        <div className="pm-in">
+          <div className="pm-split">
+            <h2>Un collègue s’abonne, votre mois est offert.</h2>
+            <div className="pm-copy"><p>Chaque chauffeur que vous faites venir et qui paie son premier mois vous offre un mois. Il n’y a pas de limite : dix collègues, dix mois offerts. Et s’il s’inscrit parmi les {LAUNCH_SEATS} premiers, il garde lui aussi le prix de lancement.</p></div>
+          </div>
+          <ol className="pm-steps">{REF.map(([t, d], i) => <li key={t} data-reveal><span className="pm-step-n">{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}</ol>
+          <div className="pm-example">
+            <b>Exemple</b>
+            <p>Vous invitez Karim et Yanis en janvier. Ils profitent de leur mois offert, puis paient leur premier mois en février. Vos prélèvements de mars et d’avril sont offerts.</p>
+          </div>
+        </div>
+      </section>
+
+      <Faq items={FAQ} />
+      <Final title={`${LAUNCH_SEATS} places à ${LAUNCH_PRICE} €. Pas une de plus.`} cta="Prendre ma place" />
+    </>
+  );
+}

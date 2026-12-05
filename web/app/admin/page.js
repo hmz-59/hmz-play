@@ -37,6 +37,7 @@ export default function Admin() {
             <div className="grow" style={{ minWidth: 200 }}>
               <div style={{ fontWeight: 700 }}>{x.name || x.email} {x.role === 'owner' ? '' : <span className="muted small">(flotte)</span>}</div>
               <div className="muted small">{[x.company, x.city, x.email, x.phone].filter(Boolean).join(' · ')}</div>
+              <div className="small" style={{ color: 'var(--accent)' }}>{x.price} € / mois{x.founder ? ' (prix de lancement)' : ''} · essai jusqu’au {d(x.trialEnds)} · {x.paid ? 'paiement enregistré' : 'pas de paiement'} · {x.referrals} filleul{x.referrals > 1 ? 's' : ''}</div>
               <div className="muted small">Inscrit le {d(x.since)} · voiture vue {d(x.carSeen)} · {x.push ? 'notifications ✓' : 'pas de notifications'} · {x.siret ? 'SIRET ✓' : 'SIRET manquant'}</div>
             </div>
             <div className="small" style={{ textAlign: 'right' }}>{x.bookings30} résas / 30 j · {x.direct30} directes<br />{x.revenue30.toLocaleString('fr-FR')} € de courses</div>

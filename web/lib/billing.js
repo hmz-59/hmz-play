@@ -1,0 +1,74 @@
+import Stripe from 'stripe';
+import { serviceClient } from './supa';
+
+// Paiement : actif dès que les clés Stripe sont posées sur Vercel (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET).
+export const stripeReady = Boolean(process.env.STRIPE_SECRET_KEY);
+let stripe;
+export function stripeClient() {
+  if (!stripeReady) return null;
+  if (!stripe) stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  return stripe;
+}
+
+const DAY = 86400000;
+
+// État de l'abonnement montré au chauffeur.
+export async function billingFor(companyId) {
+  const svc = serviceClient();
+  const { data: s } = await svc.from('subscriptions').select('*').eq('company_id', companyId).maybeSingle();
+  if (!s) return null;
+  const { data: kids } = await svc.from('subscriptions').select('referral_rewarded').eq('referred_by', companyId);
+  const trialEnd = s.trial_ends_at ? new Date(s.trial_ends_at).getTime() : 0;
+  const inTrial = s.status === 'trial' && trialEnd > Date.now();
+  const paying = s.status === 'active' || Boolean(s.stripe_subscription && s.status !== 'cancelled');
+  return {
+    status: s.status,
+    founder: s.founder,
+    priceCents: s.price_cents,
+    trialEndsAt: s.trial_ends_at,
+    daysLeft: inTrial ? Math.ceil((trialEnd - Date.now()) / DAY) : 0,
+    inTrial,
+    paying,
+    hasPayment: Boolean(s.stripe_subscription),
+    periodEnd: s.current_period_end,
+    code: s.referral_code,
+    referred: (kids || []).length,
+    rewarded: (kids || []).filter((k) => k.referral_rewarded).length,
+    freeMonths: s.free_months,
+    stripeReady,
+    // bloqué seulement si le paiement est en place et que ni l'essai ni l'abonnement ne couvrent
+    locked: stripeReady && !inTrial && !paying && s.status !== 'active',
+  };
+}
+
+// Un filleul vient de payer son premier mois : le parrain gagne un mois.
+export async function rewardReferrer(childCompanyId) {
+  const svc = serviceClient();
+  const { data: child } = await svc.from('subscriptions').select('referred_by, referral_rewarded').eq('company_id', childCompanyId).maybeSingle();
+  if (!child?.referred_by || child.referral_rewarded) return false;
+  const { data: done } = await svc.from('subscriptions').update({ referral_rewarded: true }).eq('company_id', childCompanyId).eq('referral_rewarded', false).select('company_id');
+  if (!done?.length) return false; // déjà traité ailleurs
+  const { data: p } = await svc.from('subscriptions').select('*').eq('company_id', child.referred_by).maybeSingle();
+  if (!p) return false;
+  const st = stripeClient();
+  if (st && p.stripe_customer && p.stripe_subscription) {
+    // crédit sur le compte Stripe du parrain : sa prochaine facture est réglée par ce crédit
+    await st.customers.createBalanceTransaction(p.stripe_customer, { amount: -p.price_cents, currency: 'eur', description: 'Parrainage : un mois offert' });
+    await svc.from('subscriptions').update({ free_months: p.free_months + 1 }).eq('company_id', p.company_id);
+  } else {
+    // pas encore de paiement en place : on prolonge son mois offert de 30 jours
+    const base = Math.max(Date.now(), p.trial_ends_at ? new Date(p.trial_ends_at).getTime() : 0);
+    await svc.from('subscriptions').update({ free_months: p.free_months + 1, trial_ends_at: new Date(base + 30 * DAY).toISOString() }).eq('company_id', p.company_id);
+  }
+  return true;
+}
+
+export const STATUS = { trialing: 'trial', active: 'active', past_due: 'past_due', unpaid: 'past_due', incomplete: 'past_due', incomplete_expired: 'cancelled', canceled: 'cancelled', paused: 'past_due' };
+
+export async function seatsLeft() {
+  try {
+    const { data, error } = await serviceClient().rpc('launch_seats_left');
+    if (error) return null;
+    return Number(data);
+  } catch { return null; }
+}

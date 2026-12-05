@@ -3,6 +3,7 @@ import { serviceClient } from './supa';
 import { mailAccepted, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
 import { vehicleSnapshot, vehicleAct } from './vehicle';
+import { billingFor } from './billing';
 
 // ---------- helpers ----------
 const TZ = 'Europe/Paris';
@@ -42,6 +43,7 @@ export async function ensureDriver(uid, user) {
   if (!devs?.length) await svc.from('devices').insert({ driver_id: uid });
   await svc.from('subscriptions').upsert({ company_id: co.id });
   if (meta.hotel_code) await joinHotel(uid, meta.hotel_code).catch(() => {});
+  if (meta.ref_code) await svc.rpc('apply_referral', { cid: co.id, code: clean(meta.ref_code, 12) });
   return m;
 }
 
@@ -187,9 +189,9 @@ export async function snapshot({ sb, uid, user }) {
     const spent = exp.filter((e) => e.spent_on.startsWith(mo)).reduce((a, e) => a + Number(e.amount), 0);
     return { month: mo, invoiced, directNoDoc, quick, total: invoiced + directNoDoc + quick, spent };
   });
-  const car = await vehicleSnapshot(uid).catch(() => null);
+  const [car, billing] = await Promise.all([vehicleSnapshot(uid).catch(() => null), billingFor(m.company_id).catch(() => null)]);
   return {
-    team, revenue, car,
+    team, revenue, car, billing,
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status })),
     profile, persistent: true, today: today(),
@@ -244,8 +246,19 @@ export async function act(ctx, a) {
   };
 
   if (await vehicleAct(uid, a)) return;
+  // mois offert terminé sans paiement : plus de nouvelles courses acceptées (les courses en cours continuent)
+  if (['accept', 'offer'].includes(a.action) && (a.action !== 'offer' || a.accept)) {
+    const bill = await billingFor(m.company_id).catch(() => null);
+    if (bill?.locked) throw new Error('Ton mois offert est terminé : ajoute ton moyen de paiement dans Profil pour accepter des courses.');
+  }
   switch (a.action) {
     case 'joinHotel': await joinHotel(uid, a.code); break;
+    case 'referral': {
+      if (m.role !== 'owner') throw new Error('Seul le patron du compte peut saisir un code');
+      const ok = must(await serviceClient().rpc('apply_referral', { cid: m.company_id, code: clean(a.code, 12) }));
+      if (!ok) throw new Error('Code invalide, ou un parrain est déjà enregistré');
+      break;
+    }
     case 'accept': {
       const b = await booking();
       if (b.status !== 'pending') throw new Error('Déjà traitée');

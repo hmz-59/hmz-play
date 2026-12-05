@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 export default function Connexion() {
   const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '' });
+  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', refCode: '' });
   const [type, setType] = useState('driver');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -12,6 +12,8 @@ export default function Connexion() {
     const q = new URLSearchParams(location.search);
     if (q.get('mode') === 'signup') setMode('signup');
     if (q.get('type') === 'hotel') setType('hotel');
+    const ref = q.get('ref') || (() => { try { return localStorage.getItem('hmz_ref'); } catch { return null; } })();
+    if (ref) { setMode('signup'); setType('driver'); setF((x) => ({ ...x, refCode: ref.toUpperCase().slice(0, 12) })); }
     if (q.get('h')) { setMode('signup'); setType('driver'); setF((x) => ({ ...x, hotelCode: q.get('h').toUpperCase() })); }
   }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -46,6 +48,7 @@ export default function Connexion() {
             <label className="field grow">Nom<input required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></label>
           </div>
           <label className="field">Téléphone<input required type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></label>
+          {type === 'driver' && <label className="field">Code de parrainage (facultatif)<input value={f.refCode} onChange={(e) => setF({ ...f, refCode: e.target.value.toUpperCase() })} maxLength={12} autoCapitalize="characters" /></label>}
         </>
       )}
       <label className="field">E-mail<input required type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
@@ -53,7 +56,8 @@ export default function Connexion() {
       {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       {sent && <div className="warn">Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.</div>}
       <button className="btn main big full" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button>
-      {mode === 'signup' && type === 'hotel' && <div className="muted small">Gratuit. Vous invitez vos chauffeurs, vous réservez pour vos clients, vous recevez une facture par mois.</div>}
+      {mode === 'signup' && type === 'hotel' && <div className="muted small">Gratuit. Vous invitez vos chauffeurs et vous commandez pour vos clients.</div>}
+      {mode === 'signup' && type === 'driver' && <div className="card small">Premier mois offert. Aucun paiement à l’inscription.</div>}
       {mode === 'signup' && type === 'driver' && f.hotelCode && <div className="card small">Invité par un hôtel partenaire (code {f.hotelCode}) : tu seras directement dans sa liste de chauffeurs.</div>}
       {mode === 'signup' && type === 'driver' && <div className="muted small">Ensuite, tu complètes ton profil : entreprise, carte VTC, véhicule et tarifs. Ils servent aux bons de commande et aux factures.</div>}
     </form>

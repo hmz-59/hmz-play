@@ -1,0 +1,88 @@
+import { CarScreen, BookingMock, DocMock, AlertsMock, CarMock } from '@/components/site/Mocks';
+import { Final } from '@/components/site/Chrome';
+import { Seats } from '@/components/site/Live';
+import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
+
+const STEPS = [
+  ['Vous réglez vos tarifs', 'Prise en charge, prix au kilomètre, course minimum. Vous le faites une fois.'],
+  ['Le client réserve chez vous', 'Avec votre lien, votre QR code, ou depuis l’accueil d’un hôtel qui travaille avec vous. Il voit le prix avant de valider.'],
+  ['Vous acceptez et vous roulez', 'La demande sonne dans la voiture. Le bon de commande et la note partent tout seuls. Le client vous paie à bord.'],
+];
+
+const SHOW = [
+  ['Une demande arrive ? Ça sonne dans la voiture.', 'Sur votre téléphone et sur l’écran de bord, avec le trajet, l’heure et le prix. Vous appuyez sur Accepter, le client reçoit la confirmation.', BookingMock],
+  ['Plus de paperasse le soir.', 'Le bon de commande se remplit quand vous acceptez. La note part au client à la fin de la course. En fin de mois, votre chiffre est déjà calculé pour l’URSSAF.', DocMock],
+  ['Vous savez quand le TGV arrive.', 'Arrivées à Lille-Europe et à Lesquin, sorties de concerts et de matchs. Vous choisissez ce que vous suivez, et combien de temps avant être prévenu.', AlertsMock],
+  ['Vos kilomètres, comptés pour vous.', 'Par jour, par semaine, par mois. Et un rappel avant la vidange ou le contrôle technique.', CarMock],
+];
+
+export default function Home() {
+  return (
+    <>
+      <section className="pm-hero">
+        <div className="pm-in pm-hero-txt">
+          <h1>Arrêtez de laisser 25 % de vos courses.</h1>
+          <p>Avec HMZ Pro, vos clients réservent chez vous, au prix que vous avez fixé au kilomètre. Vous encaissez tout, à bord.</p>
+          <div className="pm-ctas">
+            <a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place à {LAUNCH_PRICE} €</a>
+            <a className="pm-btn line" href="/chauffeurs">Voir comment ça marche</a>
+          </div>
+          <p className="pm-fine">Premier mois offert. Prix réservé aux {LAUNCH_SEATS} premiers chauffeurs, ensuite {PRICE_MONTH} € par mois.</p>
+          <Seats className="pm-seats" />
+        </div>
+        <div className="pm-in pm-stage"><CarScreen /></div>
+      </section>
+
+      <section className="pm-sec">
+        <div className="pm-in">
+          <h2 className="pm-center">Comment ça marche</h2>
+          <ol className="pm-steps">
+            {STEPS.map(([t, d], i) => <li key={t} data-reveal><span className="pm-step-n">{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}
+          </ol>
+        </div>
+      </section>
+
+      <section className="pm-sec pm-band">
+        <div className="pm-in pm-show">
+          {SHOW.map(([t, d, M], i) => (
+            <div key={t} className={'pm-show-row' + (i % 2 ? ' rev' : '')} data-reveal>
+              <div className="pm-show-txt"><h3>{t}</h3><p>{d}</p></div>
+              <div className="pm-show-vis"><M /></div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="pm-sec">
+        <div className="pm-in pm-duo">
+          <a href="/chauffeurs" className="pm-door" data-reveal>
+            <small>Pour les chauffeurs</small>
+            <h3>Calculez ce qu’une course vous rapporte avec vos tarifs.</h3>
+            <span>Faire le calcul</span>
+          </a>
+          <a href="/etablissements" className="pm-door alt" data-reveal>
+            <small>Pour les hôtels et résidences</small>
+            <h3>Commandez un chauffeur sans décrocher le téléphone. C’est gratuit.</h3>
+            <span>Découvrir l’espace établissement</span>
+          </a>
+        </div>
+      </section>
+
+      <section className="pm-sec pm-offer-band">
+        <div className="pm-in pm-offer2">
+          <div>
+            <Seats />
+            <h2>{LAUNCH_PRICE} € par mois, à vie. Pour les {LAUNCH_SEATS} premiers.</h2>
+          </div>
+          <div className="pm-copy">
+            <p>Les {LAUNCH_SEATS} premiers chauffeurs inscrits gardent ce prix tant qu’ils restent abonnés. Ensuite, l’abonnement passe à {PRICE_MONTH} € par mois pour tout le monde.</p>
+            <p>Le premier mois est offert : vous essayez avec vos vrais clients avant de payer quoi que ce soit.</p>
+            <a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place</a>
+          </div>
+        </div>
+      </section>
+
+      <Final title="Votre prochaine course peut être la vôtre à 100 %." cta={`Prendre ma place à ${LAUNCH_PRICE} €`} />
+    </>
+  );
+}

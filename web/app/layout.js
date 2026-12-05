@@ -1,7 +1,7 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'HMZ Pro',
+  title: { default: 'HMZ Pro', template: '%s, HMZ Pro' },
   description: 'Le copilote des chauffeurs VTC et taxis',
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: 'HMZ Pro', statusBarStyle: 'black-translucent' },
