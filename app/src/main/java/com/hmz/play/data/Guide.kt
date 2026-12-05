@@ -195,7 +195,7 @@ object Guide {
         // près de la voiture (ou de Lille si la position n'est pas encore connue) : on garde le résultat le plus proche
         val me = last ?: bestLast()
         val lat = me?.latitude ?: 50.6292; val lon = me?.longitude ?: 3.0573
-        val j = JSONObject(get("https://data.geopf.fr/geocodage/search?limit=8&lat=$lat&lon=$lon&q=${URLEncoder.encode(q, "UTF-8")}"))
+        val j = JSONObject(get("https://data.geopf.fr/geocodage/search?index=address,poi&limit=10&lat=$lat&lon=$lon&q=${URLEncoder.encode(q, "UTF-8")}"))
         val fs = j.getJSONArray("features")
         val cands = (0 until fs.length()).map { i ->
             val f = fs.getJSONObject(i)
@@ -203,7 +203,7 @@ object Guide {
             val pr = f.getJSONObject("properties")
             val d = dist(lat, lon, c.getDouble(1), c.getDouble(0))
             // score IGN (0..1) pénalisé par la distance : à score proche, le plus près gagne
-            Triple(Triple(c.getDouble(1), c.getDouble(0), pr.optString("label", q)), pr.optDouble("score", 0.5) - (d / 1000) / 400.0, d)
+            Triple(Triple(c.getDouble(1), c.getDouble(0), pr.optString("label", pr.optJSONArray("name")?.optString(0) ?: q)), pr.optDouble("score", 0.5) - (d / 1000) / 100.0, d)
         }
         return cands.maxByOrNull { it.second }?.first
     }
