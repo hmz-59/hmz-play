@@ -3,6 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Address from '../r/[slug]/Address';
 import Chat from '@/components/Chat';
 import { enablePush } from '@/lib/pushClient';
+import QRCode from 'qrcode';
+
+const KINDS = [['hotel', 'Hôtel'], ['restaurant', 'Restaurant'], ['bar', 'Bar, club'], ['sante', 'Clinique, santé'], ['entreprise', 'Entreprise'], ['evenement', 'Événements, salle'], ['conciergerie', 'Conciergerie, location'], ['autre', 'Autre']];
+const REF = { hotel: 'Chambre', restaurant: 'Table', bar: 'Table', sante: 'Chambre', entreprise: 'Service', evenement: 'Salle', conciergerie: 'Logement', autre: 'Réf.' };
+const PAY = (kind) => [['driver', 'Le client paie le chauffeur'], ['room', kind === 'hotel' ? 'Sur la note de la chambre' : kind === 'restaurant' || kind === 'bar' ? 'Sur l’addition' : 'Refacturé au client'], ['account', 'Compte de l’établissement']];
+const euros = (n) => `${Number(n || 0).toLocaleString('fr-FR')} €`;
 
 const STATUS = { pending: 'En attente', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Terminée', refused: 'Personne de dispo', cancelled: 'Annulée' };
 const COLOR = { pending: 'var(--orange)', refused: 'var(--red)', cancelled: 'var(--muted)' };
@@ -11,7 +17,7 @@ const todayStr = () => new Date().toLocaleDateString('fr-CA');
 
 export default function Hotel() {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState('book');
+  const [tab, setTab] = useState(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('tab')) || 'book');
   const [err, setErr] = useState('');
   const load = useCallback(async () => {
     const r = await fetch('/api/partner', { cache: 'no-store' }).catch(() => null);
@@ -39,12 +45,14 @@ export default function Hotel() {
       <main className="col grow" style={{ padding: '8px 16px 16px' }}>
         {tab === 'book' && <Book data={data} act={act} done={() => setTab('rides')} />}
         {tab === 'rides' && <Rides data={data} act={act} />}
+        {tab === 'report' && <Report data={data} />}
+        {tab === 'qr' && <QrTab data={data} />}
         {tab === 'drivers' && <Drivers data={data} act={act} />}
         {tab === 'bills' && <Bills data={data} />}
         {tab === 'settings' && <Settings data={data} act={act} />}
       </main>
-      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
-        {[['book', 'Réserver'], ['rides', 'Courses'], ['drivers', 'Chauffeurs'], ['bills', 'Factures'], ['settings', 'Réglages']].map(([id, label]) => (
+      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+        {[['book', 'Réserver'], ['rides', 'Courses'], ['report', 'Bilan'], ['qr', 'QR client'], ['drivers', 'Chauffeurs'], ['bills', 'Factures'], ['settings', 'Réglages']].map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}{id === 'rides' && active.length > 0 && <span className="dot">{active.length}</span>}</button>
         ))}
       </nav>
@@ -54,11 +62,11 @@ export default function Hotel() {
 
 function Book({ data, act, done }) {
   const ok = data.drivers.filter((d) => d.status === 'accepted');
-  const [f, setF] = useState({ from: data.partner.address || '', to: '', date: todayStr(), time: '', guest: '', phone: '', room: '', flight: '', passengers: 1, note: '', driverId: '' });
+  const [f, setF] = useState({ from: data.partner.address || '', to: '', date: todayStr(), time: '', guest: '', phone: '', room: '', flight: '', passengers: 1, note: '', driverId: '', pay: data.partner.defaultPay || 'driver' });
   const [geo, setGeo] = useState({ from: null, to: null });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  if (!ok.length) return (
+  if (!ok.length && !data.partner.network) return (
     <div className="card col">
       <div className="section-title">Bienvenue</div>
       <div className="muted">Commencez par ajouter vos chauffeurs dans l'onglet « Chauffeurs ». Collez leur lien de réservation, ils acceptent votre invitation, et vous pouvez réserver.</div>
@@ -82,7 +90,7 @@ function Book({ data, act, done }) {
           </div>
           <div className="row">
             <label className="field grow">Nom du client<input value={f.guest} onChange={set('guest')} /></label>
-            <label className="field" style={{ width: 100 }}>Chambre<input value={f.room} onChange={set('room')} /></label>
+            <label className="field" style={{ width: 100 }}>{REF[data.partner.kind] || 'Réf.'}<input value={f.room} onChange={set('room')} /></label>
           </div>
           <div className="row">
             <label className="field grow">Téléphone du client<input type="tel" value={f.phone} onChange={set('phone')} /></label>
@@ -90,14 +98,17 @@ function Book({ data, act, done }) {
           </div>
           <label className="field">Vol ou train (facultatif)<input value={f.flight} onChange={set('flight')} placeholder="AF1234" /></label>
           <label className="field">Consignes (facultatif)<input value={f.note} onChange={set('note')} placeholder="Bagages, siège enfant…" /></label>
+          <label className="field">Qui paie la course<select value={f.pay} onChange={set('pay')}>
+            {PAY(data.partner.kind).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select></label>
           <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
-            <option value="">Ma liste dans l'ordre (le 1er dispo prend la course)</option>
+            <option value="">{ok.length ? 'Ma liste dans l’ordre (le 1er dispo prend la course)' : 'Réseau de chauffeurs vérifiés'}</option>
             {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
           </select></label>
         </div>
       </div>
       <button className="btn main big full" disabled={busy}>{busy ? '…' : 'Réserver'}</button>
-      <div className="muted small">Le chauffeur confirme dans sa voiture. Sans réponse en 5 minutes, la course passe au suivant de votre liste.</div>
+      <div className="muted small">Le chauffeur confirme dans sa voiture. Sans réponse en 5 minutes, la course passe au suivant de votre liste{data.partner.network ? ', puis aux chauffeurs vérifiés du réseau : votre client n’attend jamais' : ''}.</div>
     </form>
   );
 }
@@ -114,6 +125,12 @@ function Rides({ data, act }) {
       {list.map((b) => (
         <div key={b.id} className="card">
           <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{STATUS[b.status]}</span>{b.price && <span className="num">{b.price} €</span>}</div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+            {b.via === 'guest' && <span className="badge">Réservé par le client (QR)</span>}
+            {b.network && <span className="badge">Réseau</span>}
+            <span className="badge">{(PAY(data.partner.kind).find((x) => x[0] === b.payMode) || [])[1]}</span>
+            {b.rating && <span className="badge" style={{ color: 'var(--accent)' }}>{'★'.repeat(b.rating)} avis client</span>}
+          </div>
           <div style={{ fontWeight: 600, marginTop: 4 }}>{fmtDate(b.date)} · {b.time} · {b.guest || 'Client'}{b.room ? ` (ch. ${b.room})` : ''}</div>
           <div className="muted small">{b.from} → {b.to}{b.flight ? ` · ${b.flight}` : ''}</div>
           <div className="small" style={{ marginTop: 4 }}>
@@ -125,9 +142,84 @@ function Rides({ data, act }) {
               {['pending', 'accepted'].includes(b.status) && <button className="btn danger small" onClick={() => act({ action: 'cancel', id: b.id })}>Annuler</button>}
             </div>
           )}
+          {['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) && <ShareTrack b={b} />}
           {open === b.id && <div style={{ marginTop: 8 }}><Chat me="client" messages={b.messages} quick={['Le client est à la réception', 'Le client a du retard']} onSend={(body, quick) => act({ action: 'message', id: b.id, body, quick })} placeholder="Message au chauffeur…" /></div>}
         </div>
       ))}
+    </>
+  );
+}
+
+// Lien de suivi pour le client : il voit son chauffeur arriver, peut lui écrire, puis laisse un avis.
+function ShareTrack({ b }) {
+  const [copied, setCopied] = useState(false);
+  const link = `${typeof location !== 'undefined' ? location.origin : ''}/suivi/${b.id}`;
+  const text = `Votre voiture est réservée${b.time ? ` pour ${b.time}` : ''}. Suivez votre chauffeur ici : ${link}`;
+  const phone = (b.phone || '').replace(/[^0-9+]/g, '');
+  return (
+    <div className="row" style={{ marginTop: 8, gap: 6 }}>
+      <a className="btn small grow" href={`sms:${phone}?&body=${encodeURIComponent(text)}`}>Suivi par SMS</a>
+      <a className="btn small grow" href={`https://wa.me/${phone.replace(/^0/, '33').replace('+', '')}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+      <button type="button" className="btn small" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* rien */ } }}>{copied ? 'Copié ✓' : 'Copier'}</button>
+    </div>
+  );
+}
+
+function Report({ data }) {
+  const [which, setWhich] = useState('now');
+  const r = which === 'now' ? data.report : data.lastReport;
+  const label = new Date(`${r.month}-15`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const Cell = ({ v, l }) => <div className="card col" style={{ gap: 2 }}><div className="num" style={{ fontSize: 24 }}>{v}</div><div className="muted small">{l}</div></div>;
+  return (
+    <>
+      <div className="section-title">Bilan de {label}</div>
+      <div className="seg"><button className={which === 'now' ? 'on' : ''} onClick={() => setWhich('now')}>Ce mois-ci</button><button className={which === 'prev' ? 'on' : ''} onClick={() => setWhich('prev')}>Mois dernier</button></div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Cell v={r.rides} l="courses faites" />
+        <Cell v={r.servedPct == null ? '—' : `${r.servedPct} %`} l="clients servis" />
+        <Cell v={r.avgConfirmMin == null ? '—' : `${r.avgConfirmMin} min`} l="délai de confirmation moyen" />
+        <Cell v={r.rating == null ? '—' : `${String(r.rating).replace('.', ',')} / 5`} l={`satisfaction (${r.reviews} avis)`} />
+        <Cell v={euros(r.total)} l="montant des courses" />
+        <Cell v={euros(r.onAccount)} l="à la charge de l’établissement" />
+      </div>
+      <div className="muted small">{r.byGuests} course{r.byGuests > 1 ? 's' : ''} commandée{r.byGuests > 1 ? 's' : ''} par vos clients eux-mêmes (QR) · {r.network} assurée{r.network > 1 ? 's' : ''} par le réseau de secours.</div>
+      {r.drivers.length > 0 && <div className="label" style={{ marginTop: 8 }}>Par chauffeur</div>}
+      {r.drivers.map((d) => (
+        <div key={d.id} className="card row"><div className="grow" style={{ fontWeight: 600 }}>{d.name}</div><div className="muted small">{d.rides} course{d.rides > 1 ? 's' : ''} · {euros(d.total)}{d.rating ? ` · ★ ${String(d.rating).replace('.', ',')}` : ''}</div></div>
+      ))}
+      {r.comments.length > 0 && <div className="label" style={{ marginTop: 8 }}>Ce que disent vos clients</div>}
+      {r.comments.map((c, i) => <div key={i} className="card"><div style={{ color: 'var(--accent)' }}>{'★'.repeat(c.rating)}</div><div>{c.comment}</div></div>)}
+    </>
+  );
+}
+
+// QR code et carte NFC du client : à poser à la réception, en chambre, sur les tables.
+function QrTab({ data }) {
+  const [qr, setQr] = useState('');
+  const link = `${typeof location !== 'undefined' ? location.origin : ''}/e/${data.partner.publicCode}`;
+  useEffect(() => { if (data.partner.publicCode) QRCode.toDataURL(link, { margin: 1, width: 640 }).then(setQr).catch(() => {}); }, [link, data.partner.publicCode]);
+  if (!data.partner.qrEnabled) return <div className="card muted">Le QR client est désactivé. Réactivez-le dans les réglages.</div>;
+  return (
+    <>
+      <style>{`@media print { body * { visibility: hidden; } #affiche, #affiche * { visibility: visible; } #affiche { position: fixed; inset: 0; margin: auto; width: 100mm; } }`}</style>
+      <div className="section-title">Vos clients commandent seuls</div>
+      <div className="muted small">Posez ce QR code à la réception, dans les chambres, sur les tables. Le client scanne, commande, et vous êtes prévenu. Rien à faire de votre côté.</div>
+      <div id="affiche" className="col" style={{ background: '#fff', color: '#07090b', borderRadius: 18, padding: 20, alignItems: 'center', textAlign: 'center', gap: 8 }}>
+        <div style={{ fontSize: 13, letterSpacing: 0.5, color: '#3d4652' }}>{data.partner.name}</div>
+        <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>Besoin d'une voiture ?</div>
+        <div style={{ fontSize: 14, color: '#3d4652' }}>Scannez, un chauffeur vient vous chercher ici.<br />Need a car? Scan to book a driver.</div>
+        {qr ? <img src={qr} alt="QR code de réservation" style={{ width: '70%', maxWidth: 260 }} /> : <div style={{ height: 220 }} />}
+        <div style={{ fontSize: 12, color: '#3d4652' }}>Paiement au chauffeur · Chauffeurs professionnels</div>
+      </div>
+      <div className="row">
+        <button type="button" className="btn main grow" onClick={() => window.print()}>Imprimer l’affiche</button>
+        {qr && <a className="btn grow" href={qr} download={`qr-${data.partner.publicCode}.png`}>Télécharger le QR</a>}
+      </div>
+      <div className="card col">
+        <div className="label">Carte NFC</div>
+        <div className="muted small">Pour une carte NFC (à poser sur le comptoir), programmez-la avec ce lien : le client approche son téléphone et la page de réservation s’ouvre.</div>
+        <div className="small" style={{ wordBreak: 'break-all' }}>{link}</div>
+      </div>
     </>
   );
 }
@@ -214,12 +306,18 @@ function Settings({ data, act }) {
     <form className="col" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'settings', ...f })) setSaved(true); }}>
       <div className="section-title">Votre établissement</div>
       <div className="card col">
-        <div className="seg"><button type="button" className={f.kind === 'hotel' ? 'on' : ''} onClick={() => setF({ ...f, kind: 'hotel' })}>Hôtel</button><button type="button" className={f.kind === 'entreprise' ? 'on' : ''} onClick={() => setF({ ...f, kind: 'entreprise' })}>Entreprise</button></div>
+        <label className="field">Type d’établissement<select value={f.kind} onChange={set('kind')}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="field">Nom<input value={f.name} onChange={set('name')} /></label>
         <label className="field">Adresse (départ par défaut, et factures)<input value={f.address} onChange={set('address')} /></label>
         <label className="field">SIRET<input value={f.siret} onChange={set('siret')} /></label>
         <label className="field">E-mail de facturation<input type="email" value={f.billingEmail} onChange={set('billingEmail')} /></label>
         <label className="check"><input type="checkbox" checked={f.monthly} onChange={set('monthly')} />Une facture par mois (sinon une par course)</label>
+      </div>
+      <div className="section-title">Service à vos clients</div>
+      <div className="card col">
+        <label className="check"><input type="checkbox" checked={f.network} onChange={set('network')} />Jamais sans chauffeur : si aucun de vos chauffeurs ne répond, la course part aux chauffeurs vérifiés du réseau</label>
+        <label className="check"><input type="checkbox" checked={f.qrEnabled} onChange={set('qrEnabled')} />QR client actif (vos clients peuvent commander seuls)</label>
+        <label className="field">Par défaut, qui paie la course<select value={f.defaultPay} onChange={set('defaultPay')}>{PAY(f.kind).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       </div>
       <button type="button" className="btn full" onClick={async () => { const r = await enablePush(); alertBox(r); }}>Recevoir les notifications sur cet appareil</button>
       {data.isAdmin && <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer'}</button>}

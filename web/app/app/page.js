@@ -452,6 +452,8 @@ function Bookings({ data, act, openDoc }) {
           <div className="dv-card-h"><span className="dv-muted">{b.offer ? 'Offre d’un établissement' : b.partner ? b.partner.name : SRC[b.source] || 'Réservation'}</span>{b.bon && <span className="dv-muted">Bon {b.bon.num}</span>}</div>
           <RideRow b={b} />
           {b.phone && <div className="dv-muted small">{b.phone}</div>}
+          {b.partner && b.payMode !== 'driver' && <div className="dv-muted small" style={{ color: 'var(--accent)' }}>Réglé par {b.partner.name} sur facture mensuelle : rien à encaisser auprès du client.</div>}
+          {b.network && b.offer && <div className="dv-muted small">Course du réseau : l’établissement n’a trouvé personne dans sa liste.</div>}
           {b.offer && (
             <>
               <div className="warn">Client {b.name}{b.room ? `, ch. ${b.room}` : ''}. Réponds avant {new Date(b.offer.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, sinon l’offre passe au chauffeur suivant.</div>
@@ -1235,9 +1237,14 @@ function ProfileForm({ section, data, act, close }) {
 }
 
 function HotelsSheet({ data, act }) {
+  const on = data.profile.networkOk !== false;
   return (
     <div className="col">
       <JoinHotel act={act} />
+      <div className="dv-card">
+        <label className="check"><input type="checkbox" checked={on} onChange={() => act({ action: 'network', on: !on })} />Recevoir les courses du réseau : quand un établissement ne trouve personne dans sa liste, la course est proposée aux chauffeurs vérifiés.</label>
+        {data.verification?.status !== 'verified' && <p className="dv-muted small">Réservé aux comptes vérifiés : envoie tes pièces dans « Vérification du compte ».</p>}
+      </div>
       <div className="dv-card dv-list">
         {(data.partners || []).length === 0 && <p className="dv-empty">Un hôtel peut t’inviter avec ton lien ou te donner son code. Tu recevras alors ses courses.</p>}
         {(data.partners || []).map((x) => (

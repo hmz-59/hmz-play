@@ -30,14 +30,40 @@ export default function Suivi({ params }) {
     <div className="light-page">
       <div className="wrap col" style={{ padding: 20 }}>
         <div style={{ fontSize: 26, fontWeight: 700 }}>{LABEL[s.status] || s.status}</div>
-        {d && <div style={{ color: '#3d4652' }}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.color ? ` ${d.color}` : ''}{s.price ? ` · ${s.price} €, à régler à bord` : ''}</div>}
+        {d && <div style={{ color: '#3d4652' }}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.color ? ` ${d.color}` : ''}{s.price ? ` · ${s.price} €${s.payMode === 'driver' ? ', à régler à bord' : `, réglé par ${s.place || 'l’établissement'}`}` : ''}</div>}
         {s.pos && <a className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} href={`https://www.google.com/maps/search/?api=1&query=${s.pos.lat},${s.pos.lon}`} target="_blank" rel="noreferrer">Voir où est mon chauffeur</a>}
+        {s.status === 'done' && !s.reviewed && <Review id={id} onDone={() => setS({ ...s, reviewed: true })} />}
         {s.status === 'done' && d?.googleReview && <a className="btn big full" style={{ background: '#07090b', color: '#f4f6f8' }} href={d.googleReview} target="_blank" rel="noreferrer">★ Laisser un avis Google</a>}
         {['pending', 'accepted', 'enroute'].includes(s.status) && <ClientTools id={id} lang="fr" onCancelled={() => setS({ ...s, status: 'cancelled' })} />}
         <div style={{ fontWeight: 700, marginTop: 6 }}>Messages</div>
         <Chat light me="client" messages={msgs} quick={["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?']} onSend={send} />
         {d?.slug && <a className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} href={`/r/${d.slug}?src=client`}>Réserver à nouveau avec {d.name}</a>}
       </div>
+    </div>
+  );
+}
+
+function Review({ id, onDone }) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [msg, setMsg] = useState('');
+  const send = async () => {
+    const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, rating, comment }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (r?.ok) { setMsg('Merci pour votre avis'); setTimeout(onDone, 1500); } else setMsg(j.error || 'Réessayez dans un instant');
+  };
+  return (
+    <div className="col" style={{ background: '#fff', borderRadius: 16, padding: 14, gap: 10 }}>
+      <div style={{ fontWeight: 700 }}>Comment s'est passée votre course ?</div>
+      <div className="row" style={{ gap: 6 }} role="radiogroup" aria-label="Note sur 5">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} sur 5`} onClick={() => setRating(n)}
+            style={{ fontSize: 30, lineHeight: 1, background: 'none', border: 0, padding: 2, cursor: 'pointer', color: n <= rating ? '#f5a524' : '#c7ccd3' }}>★</button>
+        ))}
+      </div>
+      {rating > 0 && <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Un mot pour le chauffeur ou l'établissement (facultatif)" style={{ borderRadius: 12, padding: 10, border: '1px solid #d6dbe1', font: 'inherit' }} />}
+      {rating > 0 && <button type="button" className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} onClick={send}>Envoyer mon avis</button>}
+      {msg && <div style={{ color: '#3d4652' }}>{msg}</div>}
     </div>
   );
 }

@@ -22,7 +22,7 @@ export async function POST(req) {
     email, password: String(b.password),
     options: {
       emailRedirectTo: `${new URL(req.url).origin}/auth/callback${b.type === 'hotel' ? '?next=/hotel' : ''}`,
-      data: { role: b.type === 'hotel' ? 'partner' : 'driver', first_name: clean(b.firstName, 40), last_name: clean(b.lastName, 40), phone: clean(b.phone, 30), partner_name: clean(b.partnerName, 100), hotel_code: b.type === 'hotel' ? '' : clean(b.hotelCode, 12).toUpperCase(), ref_code: b.type === 'hotel' ? '' : clean(b.refCode, 12).toUpperCase(), partner_kind: b.partnerKind === 'entreprise' ? 'entreprise' : 'hotel' },
+      data: { role: b.type === 'hotel' ? 'partner' : 'driver', first_name: clean(b.firstName, 40), last_name: clean(b.lastName, 40), phone: clean(b.phone, 30), partner_name: clean(b.partnerName, 100), hotel_code: b.type === 'hotel' ? '' : clean(b.hotelCode, 12).toUpperCase(), ref_code: b.type === 'hotel' ? '' : clean(b.refCode, 12).toUpperCase(), partner_kind: ['hotel', 'restaurant', 'bar', 'sante', 'entreprise', 'evenement', 'conciergerie', 'autre'].includes(b.partnerKind) ? b.partnerKind : 'hotel' },
     },
   });
   if (error) return NextResponse.json({ error: error.message.includes('registered') ? 'Un compte existe déjà avec cet e-mail' : error.message }, { status: 400 });

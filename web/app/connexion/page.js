@@ -41,8 +41,9 @@ export default function Connexion() {
       </div>
       {mode === 'signup' && (
         <>
-          <div className="seg"><button type="button" className={type === 'driver' ? 'on' : ''} onClick={() => setType('driver')}>Je suis chauffeur</button><button type="button" className={type === 'hotel' ? 'on' : ''} onClick={() => setType('hotel')}>Hôtel / entreprise</button></div>
-          {type === 'hotel' && <label className="field">Nom de l'hôtel ou de l'entreprise<input required value={f.partnerName} onChange={set('partnerName')} /></label>}
+          <div className="seg"><button type="button" className={type === 'driver' ? 'on' : ''} onClick={() => setType('driver')}>Je suis chauffeur</button><button type="button" className={type === 'hotel' ? 'on' : ''} onClick={() => setType('hotel')}>Établissement</button></div>
+          {type === 'hotel' && <label className="field">Type d'établissement<select value={f.partnerKind || 'hotel'} onChange={set('partnerKind')}>{[['hotel', 'Hôtel'], ['restaurant', 'Restaurant'], ['bar', 'Bar, club'], ['sante', 'Clinique, santé'], ['entreprise', 'Entreprise'], ['evenement', 'Événements, salle'], ['conciergerie', 'Conciergerie, location'], ['autre', 'Autre']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+          {type === 'hotel' && <label className="field">Nom de l'établissement<input required value={f.partnerName} onChange={set('partnerName')} /></label>}
           <div className="row">
             <label className="field grow">Prénom<input required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" /></label>
             <label className="field grow">Nom<input required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></label>

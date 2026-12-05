@@ -96,6 +96,8 @@ export async function snapshot({ sb, uid, user }) {
   const links = must(await svcx.from('partner_drivers').select('partner_id, status, position').eq('driver_id', uid));
   const partners = links.length ? must(await svcx.from('partners').select('id, name, kind, monthly_billing').in('id', links.map((l) => l.partner_id))) : [];
   const partnerName = Object.fromEntries(partners.map((x) => [x.id, x.name]));
+  const otherP = [...new Set([...bookings, ...offerBookings].map((b) => b.partner_id).filter((id) => id && !partnerName[id]))];
+  if (otherP.length) for (const x of must(await svcx.from('partners').select('id, name').in('id', otherP))) partnerName[x.id] = x.name;
   for (const ob of offerBookings) { ob._offer = offers.find((o) => o.booking_id === ob.id); bookings.unshift(ob); }
   const live = bookings.filter((b) => ['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) || (b.done_at && Date.now() - Date.parse(b.done_at) < 864e5)).map((b) => b.id);
   const msgs = live.length ? must(await serviceClient().from('booking_messages').select('*').in('booking_id', live).order('created_at')) : [];
@@ -137,7 +139,7 @@ export async function snapshot({ sb, uid, user }) {
     id: uid, slug: m.slug, carKey: dev.link_code, role: m.role,
     firstName: p.first_name, lastName: p.last_name, phone: p.phone || '', email: p.email || '',
     company: { kind: co.kind || 'vtc', ads: co.ads_number || '', adsCommune: co.ads_commune || '', claimAddress: co.claim_address || '', name: co.name, status: co.legal_status, siret: co.siret || '', address: co.address || '', vat: co.vat_regime, vatNumber: co.vat_number || '' },
-    vtcCard: m.pro_card || '', evtc: co.evtc_number || '', insurance: co.insurance || '',
+    vtcCard: m.pro_card || '', evtc: co.evtc_number || '', insurance: co.insurance || '', networkOk: p.network_ok !== false,
     vehicles: vehicles.map((v) => ({ id: v.id, brand: v.brand || '', model: v.model || '', plate: v.plate || '', color: v.color || '', seats: v.seats, energy: v.energy || '' })),
     rates: {
       pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 1.5), minimum: Number(rates?.minimum ?? 12),
@@ -247,7 +249,7 @@ function mapBooking(b, byBooking, msgBy, partnerName) {
     km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
     detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
     partner: b.partner_id ? { id: b.partner_id, name: partnerName[b.partner_id] || 'Hôtel' } : null, room: b.room || '',
-    offer: b._offer ? { expiresAt: b._offer.expires_at } : null,
+    offer: b._offer ? { expiresAt: b._offer.expires_at } : null, payMode: b.pay_mode || 'driver', network: Boolean(b.network), byGuest: b.booked_via === 'guest',
     messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
   };
 }
@@ -509,6 +511,7 @@ export async function act(ctx, a) {
       break;
     }
     case 'noop': break;
+    case 'network': must(await serviceClient().from('profiles').update({ network_ok: Boolean(a.on) }).eq('id', uid)); break;
     default: throw new Error('Action inconnue');
   }
 }

@@ -2,7 +2,10 @@ import { serviceClient } from './supa';
 import { clean, num, today, parisToISO, driverBySlug } from './db';
 import { quote } from './quote';
 import { pushNewBooking, pushOffers, pushMessage, pushStatus } from './notify';
+import { notifyUser } from './push';
 
+export const KINDS = ['hotel', 'restaurant', 'bar', 'sante', 'entreprise', 'evenement', 'conciergerie', 'autre'];
+export const PAY_MODES = ['driver', 'room', 'account'];
 const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 const TZ = 'Europe/Paris';
 const parisDate = (ts) => new Date(ts).toLocaleDateString('fr-CA', { timeZone: TZ });
@@ -14,7 +17,7 @@ export async function ensurePartner(uid, user) {
   let pm = must(await svc.from('partner_members').select('*').eq('user_id', uid).limit(1))[0];
   if (pm) return pm;
   const meta = user?.user_metadata || {};
-  const p = must(await svc.from('partners').insert({ name: clean(meta.partner_name, 100) || 'Mon établissement', kind: meta.partner_kind === 'entreprise' ? 'entreprise' : 'hotel' }).select().single());
+  const p = must(await svc.from('partners').insert({ name: clean(meta.partner_name, 100) || 'Mon établissement', kind: KINDS.includes(meta.partner_kind) ? meta.partner_kind : 'hotel' }).select().single());
   pm = must(await svc.from('partner_members').insert({ partner_id: p.id, user_id: uid, is_admin: true }).select().single());
   await svc.from('profiles').update({ role: 'partner' }).eq('id', uid);
   return pm;
@@ -43,10 +46,15 @@ export async function partnerSnapshot(uid, user) {
     const pr = profiles.find((x) => x.id === id); const v = vehicles.find((x) => x.driver_id === id); const m = members.find((x) => x.user_id === id);
     return pr ? { id, name: `${pr.first_name} ${pr.last_name}`.trim(), phone: pr.phone || '', slug: m?.slug, city: m?.city || '', car: v ? `${v.brand} ${v.model}${v.color ? ` ${v.color}` : ''}` : '', seats: v?.seats || null, verified: checks.some((c) => c.driver_id === id && c.status === 'verified') } : { id, name: 'Chauffeur' };
   };
+  const reviews = bookings.length ? must(await svc.from('booking_reviews').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
+  const month = today().slice(0, 7);
+  const prev = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 15)).toISOString().slice(0, 7);
   const offers = bookings.length ? must(await svc.from('booking_offers').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
-    partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing },
+    partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing,
+      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, defaultPay: p.default_pay || 'driver' },
+    report: partnerReport(bookings, reviews, who, month), lastReport: partnerReport(bookings, reviews, who, prev),
     isAdmin: pm.is_admin, today: today(), teamCount: team.length, inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),
     bookings: bookings.map((b) => {
@@ -54,9 +62,10 @@ export async function partnerSnapshot(uid, user) {
       const cur = o.find((x) => x.status === 'offered');
       return {
         id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at), from: b.from_address, to: b.to_address,
-        guest: b.guest_name || '', room: b.room || '', flight: b.flight_number || '', passengers: b.passengers, status: b.status,
+        guest: b.guest_name || '', phone: b.guest_phone || '', room: b.room || '', flight: b.flight_number || '', passengers: b.passengers, status: b.status,
         price: b.price_final ?? b.price_estimate ?? null, driver: b.driver_id ? who(b.driver_id) : null,
-        waiting: cur ? who(cur.driver_id).name : null, offersLeft: o.filter((x) => x.status === 'waiting').length,
+        payMode: b.pay_mode || 'driver', via: b.booked_via || 'desk', network: Boolean(b.network), rating: reviews.find((r) => r.booking_id === b.id)?.rating || null,
+        waiting: cur ? (b.network ? 'un chauffeur du réseau' : who(cur.driver_id).name) : null, offersLeft: o.filter((x) => x.status === 'waiting').length,
         messages: msgs.filter((m) => m.booking_id === b.id).map((m) => ({ id: m.id, sender: m.sender, body: m.body, at: m.created_at, read: Boolean(m.read_at) })),
       };
     }),
@@ -73,7 +82,8 @@ export async function partnerAct(uid, user, a) {
       if (!pm.is_admin) throw new Error('Réservé à l’administrateur');
       must(await svc.from('partners').update({
         name: clean(a.name, 100) || 'Mon établissement', siret: clean(a.siret, 20) || null, address: clean(a.address, 200) || null,
-        billing_email: clean(a.billingEmail, 120) || null, monthly_billing: a.monthly !== false, kind: a.kind === 'entreprise' ? 'entreprise' : 'hotel',
+        billing_email: clean(a.billingEmail, 120) || null, monthly_billing: a.monthly !== false, kind: KINDS.includes(a.kind) ? a.kind : 'hotel',
+        qr_enabled: a.qrEnabled !== false, network_fallback: a.network !== false, default_pay: PAY_MODES.includes(a.defaultPay) ? a.defaultPay : 'driver',
       }).eq('id', P));
       break;
     }
@@ -94,35 +104,7 @@ export async function partnerAct(uid, user, a) {
       break;
     }
     case 'remove': must(await svc.from('partner_drivers').delete().eq('partner_id', P).eq('driver_id', a.driverId)); break;
-    case 'book': {
-      const date = clean(a.date, 10), time = clean(a.time, 5);
-      const accepted = must(await svc.from('partner_drivers').select('driver_id, position').eq('partner_id', P).eq('status', 'accepted').order('position'));
-      if (!accepted.length) throw new Error('Ajoute d’abord un chauffeur (il doit accepter ton invitation)');
-      const chosen = a.driverId ? accepted.find((x) => x.driver_id === a.driverId) : null;
-      if (a.driverId && !chosen) throw new Error('Ce chauffeur n’a pas encore accepté');
-      const row = {
-        partner_id: P, source: 'partner', status: 'pending', booked_by: uid,
-        from_address: clean(a.from, 200), to_address: clean(a.to, 200), guest_name: clean(a.guest, 80) || null, guest_phone: clean(a.phone, 30) || null,
-        room: clean(a.room, 20) || null, flight_number: clean(a.flight, 20) || null, passengers: Math.min(8, Math.max(1, Number(a.passengers) || 1)),
-        note: clean(a.note, 300) || null, lang: a.lang === 'en' ? 'en' : 'fr',
-      };
-      if (!row.from_address || !row.to_address || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) throw new Error('Départ, arrivée, jour et heure obligatoires');
-      row.pickup_at = parisToISO(date, time);
-      const first = chosen || accepted[0];
-      const fm = must(await svc.from('company_members').select('slug, company_id').eq('user_id', first.driver_id).limit(1))[0];
-      const d = fm ? await driverBySlug(fm.slug) : null;
-      const q = d ? await quote(d, { from: row.from_address, to: row.to_address, date, time, fromLat: a.fromLat, fromLon: a.fromLon, toLat: a.toLat, toLon: a.toLon }).catch(() => null) : null;
-      if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon });
-      if (chosen) { row.driver_id = chosen.driver_id; row.company_id = fm.company_id; }
-      const b = must(await svc.from('bookings').insert(row).select('*').single());
-      if (chosen) await pushNewBooking(b).catch(() => {});
-      if (!chosen) {
-        must(await svc.from('booking_offers').insert(accepted.map((x, k) => ({ booking_id: b.id, driver_id: x.driver_id, position: k + 1, status: 'waiting' }))));
-        await svc.rpc('advance_offers');
-        await pushOffers().catch(() => {});
-      }
-      break;
-    }
+    case 'book': { await createPartnerBooking(P, uid, a, 'desk'); break; }
     case 'cancel': {
       const b = must(await svc.from('bookings').select('id, status').eq('id', a.id).eq('partner_id', P).maybeSingle());
       if (!b || !['pending', 'accepted'].includes(b.status)) throw new Error('Impossible d’annuler cette course');
@@ -140,4 +122,79 @@ export async function partnerAct(uid, user, a) {
     }
     default: throw new Error('Action inconnue');
   }
+}
+
+// Réservation d'un établissement : par l'accueil ('desk') ou par le client lui-même via le QR / NFC ('guest').
+// Liste de l'établissement dans l'ordre, puis réseau de chauffeurs vérifiés si personne ne répond.
+export async function createPartnerBooking(P, uid, a, via) {
+  const svc = serviceClient();
+  const p = must(await svc.from('partners').select('*').eq('id', P).single());
+  const date = clean(a.date, 10), time = clean(a.time, 5);
+  const accepted = must(await svc.from('partner_drivers').select('driver_id, position').eq('partner_id', P).eq('status', 'accepted').order('position'));
+  if (!accepted.length && !p.network_fallback) throw new Error(via === 'guest' ? 'Service momentanément indisponible, adressez-vous à l’accueil' : 'Ajoute d’abord un chauffeur (il doit accepter ton invitation)');
+  const chosen = via === 'desk' && a.driverId ? accepted.find((x) => x.driver_id === a.driverId) : null;
+  if (via === 'desk' && a.driverId && !chosen) throw new Error('Ce chauffeur n’a pas encore accepté');
+  const pay = via === 'guest' ? 'driver' : (PAY_MODES.includes(a.pay) ? a.pay : p.default_pay || 'driver');
+  const row = {
+    partner_id: P, source: 'partner', status: 'pending', booked_by: uid || null, booked_via: via, pay_mode: pay,
+    from_address: clean(a.from, 200) || p.address || '', to_address: clean(a.to, 200), guest_name: clean(a.guest, 80) || null, guest_phone: clean(a.phone, 30) || null,
+    room: clean(a.room, 20) || null, flight_number: clean(a.flight, 20) || null, passengers: Math.min(8, Math.max(1, Number(a.passengers) || 1)),
+    note: clean(a.note, 300) || null, lang: a.lang === 'en' ? 'en' : 'fr',
+  };
+  if (!row.from_address || !row.to_address || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) throw new Error('Départ, arrivée, jour et heure obligatoires');
+  if (via === 'guest' && (!row.guest_name || !row.guest_phone)) throw new Error('Votre nom et votre téléphone sont nécessaires pour que le chauffeur vous joigne');
+  row.pickup_at = parisToISO(date, time);
+  if (Date.parse(row.pickup_at) < Date.now() - 10 * 60e3) throw new Error('Cette heure est déjà passée');
+  // estimation avec les tarifs du 1er chauffeur de la liste (ou du chauffeur choisi)
+  const first = chosen || accepted[0];
+  const fm = first ? must(await svc.from('company_members').select('slug, company_id').eq('user_id', first.driver_id).limit(1))[0] : null;
+  const d = fm ? await driverBySlug(fm.slug) : null;
+  const q = d ? await quote(d, { from: row.from_address, to: row.to_address, date, time, fromLat: a.fromLat, fromLon: a.fromLon, toLat: a.toLat, toLon: a.toLon }).catch(() => null) : null;
+  if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon });
+  if (chosen) { row.driver_id = chosen.driver_id; row.company_id = fm.company_id; }
+  const b = must(await svc.from('bookings').insert(row).select('*').single());
+  if (chosen) await pushNewBooking(b).catch(() => {});
+  else {
+    if (accepted.length) must(await svc.from('booking_offers').insert(accepted.map((x, k) => ({ booking_id: b.id, driver_id: x.driver_id, position: k + 1, status: 'waiting' }))));
+    else {
+      const { data: n } = await svc.rpc('offer_network', { b: b.id });
+      if (!n) { await svc.from('bookings').update({ status: 'refused' }).eq('id', b.id); throw new Error(via === 'guest' ? 'Aucun chauffeur disponible pour le moment, adressez-vous à l’accueil' : 'Aucun chauffeur disponible pour le moment'); }
+    }
+    await svc.rpc('advance_offers');
+    await pushOffers().catch(() => {});
+  }
+  if (via === 'guest') {
+    const staff = must(await svc.from('partner_members').select('user_id').eq('partner_id', P));
+    const when = new Date(b.pickup_at).toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+    await Promise.all(staff.map((x) => notifyUser(x.user_id, { title: 'Un client a réservé une voiture', body: `${row.guest_name}${row.room ? ` (${row.room})` : ''} · ${when} · vers ${row.to_address}`, url: '/hotel?tab=rides' }).catch(() => {})));
+  }
+  return b;
+}
+
+// Bilan du mois pour l'établissement : courses, dépenses, réactivité, satisfaction, par chauffeur.
+export function partnerReport(bookings, reviews, who, month) {
+  const inMonth = bookings.filter((b) => b.pickup_at.slice(0, 7) === month || parisDate(b.pickup_at).slice(0, 7) === month);
+  const done = inMonth.filter((b) => b.status === 'done');
+  const refused = inMonth.filter((b) => b.status === 'refused');
+  const served = inMonth.filter((b) => ['accepted', 'enroute', 'arrived', 'done'].includes(b.status));
+  const price = (b) => Number(b.price_final ?? b.price_estimate ?? 0);
+  const waits = inMonth.filter((b) => b.accepted_at && b.created_at).map((b) => (Date.parse(b.accepted_at) - Date.parse(b.created_at)) / 60e3).filter((m) => m >= 0 && m < 24 * 60);
+  const rv = reviews.filter((r) => inMonth.some((b) => b.id === r.booking_id));
+  const byDriver = {};
+  for (const b of done) {
+    const k = b.driver_id || '-'; const x = (byDriver[k] ||= { id: k, name: k === '-' ? 'Chauffeur' : who(k).name, rides: 0, total: 0, ratings: [] });
+    x.rides += 1; x.total += price(b);
+    const r = reviews.find((y) => y.booking_id === b.id); if (r) x.ratings.push(r.rating);
+  }
+  const avg = (a) => (a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length * 10) / 10 : null);
+  return {
+    month, rides: done.length, asked: inMonth.filter((b) => b.status !== 'cancelled').length,
+    servedPct: served.length + refused.length ? Math.round(served.length / (served.length + refused.length) * 100) : null,
+    total: Math.round(done.reduce((s, b) => s + price(b), 0)),
+    onAccount: Math.round(done.filter((b) => b.pay_mode !== 'driver').reduce((s, b) => s + price(b), 0)),
+    byGuests: done.filter((b) => b.booked_via === 'guest').length, network: done.filter((b) => b.network).length,
+    avgConfirmMin: waits.length ? Math.round(avg(waits)) : null, rating: avg(rv.map((r) => r.rating)), reviews: rv.length,
+    comments: rv.filter((r) => r.comment).slice(-5).map((r) => ({ rating: r.rating, comment: r.comment })),
+    drivers: Object.values(byDriver).map((x) => ({ ...x, total: Math.round(x.total), rating: avg(x.ratings), ratings: undefined })).sort((a, b) => b.rides - a.rides),
+  };
 }
