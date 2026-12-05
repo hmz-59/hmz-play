@@ -43,15 +43,16 @@ export function carSummary({ tr, days, maint, books, quick, exp, today }) {
     const bk = books.filter((x) => { const d = parisDay(x.pickup_at); return d >= a && d <= b; });
     const qk = quick.filter((x) => { const d = parisDay(x.at); return d >= a && d <= b; });
     const ex = exp.filter((x) => x.spent_on >= a && x.spent_on <= b);
-    const total = ds.reduce((s, d) => s + km(d), 0);
-    const ride = bk.reduce((s, x) => s + num(x.distance_km), 0);
+    const ride = bk.reduce((s, x) => s + num(x.distance_km) + num(x.approach_km), 0);
+    const measured = ds.reduce((s, d) => s + km(d), 0);
+    const total = measured || ride; // sans voiture reliée : km des courses
     const revenue = bk.reduce((s, x) => s + num(x.price_final ?? x.price_estimate), 0) + qk.reduce((s, x) => s + num(x.amount), 0);
     const fuel = ex.filter((x) => ['carburant', 'recharge'].includes(x.category)).reduce((s, x) => s + num(x.amount), 0);
     const costs = ex.reduce((s, x) => s + num(x.amount), 0);
     const active = ds.filter((d) => km(d) > 0).length;
     return {
-      from: a, to: b, km: Math.round(total), kmRide: Math.round(Math.min(ride, total || ride)), kmEmpty: total ? Math.max(0, Math.round(total - ride)) : null,
-      emptyPct: total ? Math.round(Math.max(0, total - ride) / total * 100) : null,
+      from: a, to: b, km: Math.round(total), kmRide: Math.round(Math.min(ride, total || ride)), kmEmpty: measured ? Math.max(0, Math.round(total - ride)) : null,
+      emptyPct: measured ? Math.round(Math.max(0, total - ride) / total * 100) : null,
       driveMin: ds.reduce((s, d) => s + (d.drive_min || 0), 0), rides: bk.length + qk.length, revenue: r2(revenue),
       perKm: total ? r2(revenue / total) : null, fuel: r2(fuel), costs: r2(costs), costPerKm: total ? r2(costs / total) : null,
       net: r2(revenue - costs), activeDays: active, kmPerDay: active ? Math.round(total / active) : null,
