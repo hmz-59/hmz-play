@@ -1,0 +1,23 @@
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+accept_button=
+screen_width=1280
+POST /api/driver {"action": "accept", "id": "b1"}
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+POST /api/pair {"action": "start"}
+GET /api/pair?secret=s key=None
+GET /api/driver key=TESTKEY
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/driver key=TESTKEY
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None

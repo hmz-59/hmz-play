@@ -1,0 +1,1 @@
+    mResumedActivity: ActivityRecord{c48b095 u0 com.android.settings/.Settings t7}

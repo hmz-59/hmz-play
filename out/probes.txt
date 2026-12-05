@@ -1,0 +1,122 @@
+=== OpenAgenda MEL (events)
+total=50 err=
+2026-12-05T08:00:00+00:00 → 2026-12-05T12:30:00+00:00 | Venez fabriquer votre sapin de noël en bois de palette | Temps des loisirs, Templeuve-en-Pévèle | {"lon":3.170317,"lat":50.52582}
+2026-12-05T08:00:00+00:00 → 2026-12-05T11:00:00+00:00 | Repair Café: Ne jetez plus rien, réparez tout! | La Maison de l'Habitat Durable, Lille | {"lon":3.051893,"lat":50.622961}
+2026-12-05T08:00:00+00:00 → 2026-12-05T11:00:00+00:00 | Repair Café Cappelle en Pévèle | Salle polyvalente, Cappelle-en-Pévèle | {"lon":3.171597,"lat":50.507626}
+2026-12-05T08:00:00+00:00 → 2026-12-06T16:58:00+00:00 | La Vibe Coding Arena revient pour un deuxième round ! | EuraTechnologies, Lille | {"lon":3.020264,"lat":50.633159}
+2026-12-05T08:15:00+00:00 → 2026-12-05T10:30:00+00:00 | ATELIER d'INITIATION au JARDINAGE | Tiers-lieu "Les Évidences", 93 rue Léo Lagrange à Bachy, Bachy | {"lon":3.261191,"lat":50.546034}
+2026-12-05T09:00:00+00:00 → 2026-12-05T11:00:00+00:00 | Cadeau littéraire : haïkus et livre-objet à personnaliser | Ludomédiathèque Colette, Tourcoing | {"lon":3.180393,"lat":50.738965}
+2026-12-05T09:30:00+00:00 → 2026-12-05T10:30:00+00:00 | La Dame des Neiges | Théâtre Mariska, Cysoing | {"lon":3.210809,"lat":50.562243}
+2026-12-05T09:30:00+00:00 → 2026-12-05T11:00:00+00:00 | Café lecture | Tourcoing/Médiathèque André Malraux, Tourcoing | {"lon":3.15968,"lat":50.716504}
+2026-12-05T09:30:00+00:00 → 2026-12-05T10:00:00+00:00 | Tell me an... historia, por favor ! | Tourcoing/Médiathèque André Malraux, Tourcoing | {"lon":3.15968,"lat":50.716504}
+2026-12-05T09:30:00+00:00 → 2026-12-05T12:00:00+00:00 | Fabrication de sapins de noël en bois de récup | temps des loisirs, rue d'orchies, Templeuve-en-Pévèle | {"lon":3.17032,"lat":50.525763}
+2026-12-05T09:30:00+00:00 → 2026-12-05T11:00:00+00:00 | Fabrique ta Chaussette de Noël. | Lille/Médiathèque Saint Maurice Pellevoisin, Lille | {"lon":3.077459,"lat":50.639979}
+2026-12-05T10:00:00+00:00 → 2026-12-05T11:00:00+00:00 | Hommage aux Anciens Combattants d'Algérie, du Maroc et de Tunisie morts pour la France | Square de la Mémoire, Lezennes | {"lon":3.116533,"lat":50.61465}
+2026-12-05T10:00:00+00:00 → 2026-12-05T16:35:00+00:00 | L'antre des sens - Labo d'expériences et d'explosions poétiques | Médiathèque Lille Wazemmes, Lille | {"lon":3.050531,"lat":50.624797}
+2026-12-05T13:00:00+00:00 → 2026-12-05T16:15:00+00:00 | Samedi, ça me dit - T'as vu ? | Bibliothèque municipale de Mons en baroeul, Mons-en-Barœul | {"lon":3.119914,"lat":50.644777}
+2026-12-05T13:00:00+00:00 → 2026-12-05T15:00:00+00:00 | Café IA : comprendre l’intelligence artificielle au quotidien | Ludomédiathèque Colette, Tourcoing | {"lon":3.180393,"lat":50.738965}
+2026-12-05T13:30:00+00:00 → 2026-12-05T15:00:00+00:00 | On joue ?! | Tourcoing/Médiathèque André Malraux, Tourcoing | {"lon":3.15968,"lat":50.716504}
+2026-12-05T13:30:00+00:00 → 2026-12-05T14:30:00+00:00 | Plantation d'arbres | Tiers-lieu des évidences, Bachy | {"lon":3.261191,"lat":50.546034}
+2026-12-05T13:30:00+00:00 → 2026-12-05T16:00:00+00:00 | Découpes de papiers, Éclats du rire ! • Atelier par Du Vent dans les mots | Le Tripostal, Lille | {"lon":3.074244,"lat":50.636554}
+2026-12-05T14:00:00+00:00 → 2026-12-05T16:00:00+00:00 | Menu Best Of : ton rendez-vous ado ! | Médiathèque Andrée Chedid, Tourcoing | {"lon":3.14511,"lat":50.729135}
+2026-12-05T14:15:00+00:00 → 2026-12-05T15:00:00+00:00 | Journée d'hommage Nationale aux victimes de la guerre d'Algérie, et des conflits au Maroc et Tunisie | Cimetière de Carvin, Carvin | {"lon":2.94883,"lat":50.490285}
+2026-12-05T14:30:00+00:00 → 2026-12-05T16:15:00+00:00 | Histoires ludiques | Ludomédiathèque Colette, Tourcoing | {"lon":3.180393,"lat":50.738965}
+2026-12-05T15:00:00+00:00 → 2026-12-05T16:30:00+00:00 | Atelier d'écriture par Dominique Quelen | Médiathèque Vieux-Lille, Lille | {"lon":3.064621,"lat":50.640918}
+2026-12-05T15:00:00+00:00 → 2026-12-05T18:00:00+00:00 | Marché de Noël et conférence | Tiers-lieu des évidences, Bachy | {"lon":3.261191,"lat":50.546034}
+2026-12-05T15:00:00+00:00 → 2026-12-05T17:30:00+00:00 | Lecture-rencontre avec Selim-a Atallah Chettaoui | Médiathèque Till L'Espiègle, Villeneuve-d'Ascq | {"lon":3.13308,"lat":50.61829}
+2026-12-05T15:15:00+00:00 → 2026-12-05T16:15:00+00:00 | Visite guidée - Ni Dieu ni maître ! Arts et anarchie de Courbet à Banksy | La Piscine - Musée d'Art et d' Industrie André Diligent, Roubaix | {"lon":3.167645,"lat":50.692168}
+2026-12-05T16:00:00+00:00 → 2026-12-05T18:00:00+00:00 | Des racines et des mots, prix de la littérature de l’exil | Médiathèque Jean-Lévy - Lille, Lille | {"lon":3.066405,"lat":50.632523}
+2026-12-05T17:00:00+00:00 → 2027-01-31T16:30:00+00:00 | « Grand-père cerf-volant» | Grange de la ferme Dupire- 80, rue Yves Decugis (métro Triolo), Villeneuve-d'Ascq | {"lon":3.1314,"lat":50.619317}
+2026-12-05T17:00:00+00:00 → 2026-12-05T18:30:00+00:00 | Morts sur le Tibre | Auditorium Albert Roussel Conservatoire Tourcoing, Tourcoing | {"lon":3.162339,"lat":50.723647}
+2026-12-05T18:00:00+00:00 → 2026-12-06T00:30:00+00:00 | TRIBUTE TO JAMIROQUAI - Synkronized | le BUNKER PAILLETTES, Hallennes-lez-Haubourdin | {"lon":2.957512,"lat":50.606209}
+2026-12-05T18:00:00+00:00 → 2026-12-06T22:30:00+00:00 | Nos Ku Nos (On est ensemble) x 25 ans de la Da-masfamily | Salle Watremez, 13 Rue de hospice, 59100 Roubaix, Roubaix | {"lon":3.170373,"lat":50.692174}
+2026-12-05T18:00:00+00:00 → 2026-12-05T22:30:00+00:00 | La Saint Sida | le Prato - Pôle National Cirque - Lille, Lille | {"lon":3.07144,"lat":50.619515}
+2026-12-05T19:00:00+00:00 → 2026-12-05T21:00:00+00:00 | Sofia Belabbes | Lille Grand Palais, Lille | {"lon":3.078144,"lat":50.632538}
+2026-12-05T19:00:00+00:00 → 2026-12-05T22:00:00+00:00 | Archimède | Le Zéphyr, Hem | {"lon":3.189881,"lat":50.652218}
+2026-12-05T19:00:00+00:00 → 2026-12-05T21:30:00+00:00 | Concert : Scred Connexion | FLOW - Centre Eurorégional des Cultures Urbaines, Lille | {"lon":3.067621,"lat":50.622521}
+2026-12-06T09:00:00+00:00 → 2027-02-07T10:00:00+00:00 | Badaboum | LaM, Villeneuve-d'Ascq | {"lon":3.148595,"lat":50.637583}
+2026-12-06T09:00:00+00:00 → 2027-02-07T10:00:00+00:00 | Badaboum | LaM, Villeneuve-d'Ascq | {"lon":3.148595,"lat":50.637583}
+2026-12-06T09:00:00+00:00 → 2026-12-06T12:48:00+00:00 | Rando-resto — Lille | Départ du parcours « Boucle chargée d'histoire à Seclin », Seclin | {"lon":3.021232,"lat":50.549332}
+2026-12-06T09:00:00+00:00 → 2027-02-07T10:00:00+00:00 | Badaboum | LaM, Villeneuve-d'Ascq | {"lon":3.148595,"lat":50.637583}
+2026-12-06T09:00:00+00:00 → 2026-12-06T17:00:00+00:00 | Salon Cré'Art | Musée des Arts et Traditions Populaires, Wattrelos | {"lon":3.218591,"lat":50.700154}
+2026-12-06T09:00:00+00:00 → 2027-02-07T10:00:00+00:00 | Badaboum | LaM, Villeneuve-d'Ascq | {"lon":3.148595,"lat":50.637583}
+2026-12-06T09:30:00+00:00 → 2026-12-06T10:30:00+00:00 | Classique à la Ferme avec Vivat Musica | La Ferme d'en Haut, Villeneuve-d'Ascq | {"lon":3.130171,"lat":50.638637}
+2026-12-06T09:30:00+00:00 → 2026-12-06T15:30:00+00:00 | Le Cadeau | Théâtre Mariska, Cysoing | {"lon":3.210809,"lat":50.562243}
+2026-12-06T12:00:00+00:00 → 2026-12-06T17:00:00+00:00 | 1er dimanche du mois | La Piscine - Musée d'Art et d' Industrie André Diligent, Roubaix | {"lon":3.167645,"lat":50.692168}
+2026-12-06T12:15:00+00:00 → 2026-12-06T16:45:00+00:00 | Ateliers calligraphie arabe | Ahmad Dari | Institut du monde arabe-Tourcoing, Tourcoing | {"lon":3.158249,"lat":50.725319}
+2026-12-06T13:30:00+00:00 → 2026-12-06T16:30:00+00:00 | Table de fêtes | Musée du Terroir, Villeneuve-d'Ascq | {"lon":3.151947,"lat":50.627741}
+2026-12-06T14:00:00+00:00 → 2026-12-06T15:00:00+00:00 | La Visite du Dimanche | MUba Eugène Leroy, Tourcoing | {"lon":3.163138,"lat":50.724887}
+2026-12-06T15:00:00+00:00 → 2026-12-06T16:00:00+00:00 | MUba Famille | MUba Eugène Leroy, Tourcoing | {"lon":3.163138,"lat":50.724887}
+2026-12-06T15:00:00+00:00 → 2026-12-06T16:30:00+00:00 | L'Orchestre d'Harmonie | Conservatoire à Rayonnement Départemental de Roubaix, Roubaix | {"lon":3.162866,"lat":50.683695}
+2026-12-06T15:00:00+00:00 → 2026-12-06T16:30:00+00:00 | Nuit, balade nocturne contée et chantée | Jardin écologique de Lille, Lille | {"lon":3.057016,"lat":50.647309}
+2026-12-06T17:00:00+00:00 → 2026-12-06T19:00:00+00:00 | Samuel Bambi | Lille Grand Palais, Lille | {"lon":3.078144,"lat":50.632538}
+=== LOSC (TheSportsDB)
+{"events":[{"idEvent":"2489570","idAPIfootball":"1552838","strTimestamp":"2026-12-05T16:15:00","strEvent":"Lille vs Auxerre","strEventAlternate":"Auxerre @ Lille","strFilename":"French Ligue 1 2026-12-05 Lille vs Auxerre","strSport":"Soccer","idLeague":"4334","strLeague":"French Ligue 1","strLeagueBadge":"https:\/\/r2.thesportsdb.com\/images\/media\/league\/badge\/9f7z9d1742983155.png","strSeason":"2026-2027","strDescriptionEN":"","strHomeTeam":"Lille","strAwayTeam":"Auxerre","intHomeScore":null,"intHomeScoreExtra":null,"intAwayScoreExtra":null,"intRound":"13","intAwayScore":null,"intSpectators":null,"strOfficial":"","strWeather":"","dateEvent":"2026-12-05","dateEventLocal":"2026-12-05","strTime":"16:15:00","strTimeLocal":"17:15:00","strGroup":"","idHomeTeam":"133711","strHomeTeamBadge":"https:\/\/r2.thesportsdb.com\/images\/media\/team\/badge\/2giize1534005340.png","idAwayTeam":"134788","strAwayTeamBadge":"https:\/\/r2.thesportsdb.com\/images\/media\/team\/badge\/lzdtbf1658753355.png","intScore":null,"intScoreVotes":null,"strResult":"","idVenue":"17390","strVenue":"Decathlon Arena - Stade Pierre-Mauroy","strCountry":"France","strCity":"","strPoster":"https:\/\/r2.thesportsdb.com\/images\/media\/event\/poster\/dazpr11756020619.jpg","strSquare":"","strFanart":null,"strThumb":"https:\/\/r2.thesportsdb.com\/images\/media\/event\/thumb\/qtnsw41754809082.jpg","strThumbAlternate":null,"strBanner":"","strMap":null,"strTweet1":"","strVideo":"","strStatus":"NS","strPostponed":"no","st
+{"strTeam":"Lille","strStadium":"Decathlon Arena - Stade Pierre-Mauroy"}
+2026-12-05T16:15:00 | Lille vs Auxerre | Decathlon Arena - Stade Pierre-Mauroy
+=== SNCF (no key: expect 401)
+401
+=== AirLabs (no key: expect error json)
+{"error":{"message":"Unknown api_key","code":"unknown_api_key"},"terms":"Unauthorized access is prohibited and punishable by law. \nReselling data 'As Is' without AirLabs.Co permission is strictly prohibited. \nFull terms on https://airlabs.co/. \nContact us info@airlabs.co"}
+=== Weather open-meteo
+{"time":"2026-12-05T01:45","interval":900,"temperature_2m":7.0,"weather_code":3}
+[0,0,0]
+=== Fuel prices
+"total=47"
+{"adresse":"237 Avenue de l'Hippodrome","ville":"Lambersart","geom":{"lon":3.029,"lat":50.645},"e10_prix":1.848,"gazole_prix":2.108,"sp98_prix":1.948}
+{"adresse":"Rue du Pré Catelan","ville":"La Madeleine","geom":{"lon":3.0616,"lat":50.65342},"e10_prix":1.845,"gazole_prix":1.999,"sp98_prix":1.939}
+{"adresse":"BOULEVARD DU BOIS D'HENCHEMONT","ville":"Lesquin","geom":{"lon":3.1113689595327996,"lat":50.581239973871995},"e10_prix":null,"gazole_prix":2.256,"sp98_prix":null}
+=== Overpass speed limit
+<html>
+<head><title>406 Not Acceptable</title></head>
+<body>
+<center><h1>406 Not Acceptable</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>
+
+HTTP 406
+
+=== Overpass with the app's User-Agent (GET, then POST)
+# 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## For heavy or automated use
+
+This public endpoint is intended for browser-based and human-operated too
+# 502 Gateway Timeout
+
+This Overpass API server is currently at capacity. All query workers are busy
+and the request queue is full.
+
+## What to do
+
+Retry your request using exponential backoff: wait a short interval, then retry.
+If the request fails again, double the wait time and retry again.
+
+## For heavy or automated use
+
+This public endpoint is intended for browser-based and human-operated too
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+    "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<head>
+  <meta http-equiv="content-type" content="text/html; charset=utf-8" lang="en"/>
+  <title>OSM3S Response</title>
+</head>
+<body>
+
+<p>The data included in this document is fr
+=== Updater (GitHub latest release)
+v1.0.69
+HMZ-Play.apk
+=== Waze page on APKMirror (HTTP code; 403 = anti-robot, page exists for humans)
+200

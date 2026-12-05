@@ -1,0 +1,14 @@
+    Task id #8
+      realActivity=com.hmz.play/.MainActivity
+          realActivity=com.hmz.play/.MainActivity
+    Task id #5
+      realActivity=com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+          realActivity=com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+    mResumedActivity: ActivityRecord{e8e0863 u0 com.hmz.play/.MainActivity t8}
+    Task id #7
+      realActivity=com.android.settings/.Settings
+          realActivity=com.android.settings/.Settings$NetworkDashboardActivity
+          realActivity=com.android.settings/.Settings
+    Task id #6
+      realActivity=com.hmz.play/.MainActivity
+          realActivity=com.hmz.play/.MainActivity

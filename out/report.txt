@@ -1,0 +1,303 @@
++ echo '=== hmz crash stacks ==='
+=== hmz crash stacks ===
++ adb logcat -d -b crash
++ grep -A40 'Process: com.hmz.play'
++ head -160
++ echo '=== crashes ==='
+=== crashes ===
++ adb logcat -d
++ grep -E 'FATAL EXCEPTION|AndroidRuntime|ANR in' -A25
++ head -200
+12-05 02:00:48.960  5172  5172 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 02:00:49.022  5172  5172 W app_process: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 02:00:49.024  5172  5172 I app_process: The ClassLoaderContext is a special shared library.
+12-05 02:00:49.052  5172  5172 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-05 02:00:49.052  5172  5172 I Input   : injectKeyEvent: KeyEvent { action=ACTION_DOWN, keyCode=KEYCODE_HOME, scanCode=0, metaState=0, flags=0x0, repeatCount=0, eventTime=57759, downTime=57759, deviceId=-1, source=0x101 }
+12-05 02:00:49.054  5172  5172 I Input   : injectKeyEvent: KeyEvent { action=ACTION_UP, keyCode=KEYCODE_HOME, scanCode=0, metaState=0, flags=0x0, repeatCount=0, eventTime=57759, downTime=57759, deviceId=-1, source=0x101 }
+12-05 02:00:49.056  2130  2130 V StatusBar: mStatusBarWindow: com.android.systemui.statusbar.phone.StatusBarWindowView{a1ea800 V.ED..... ........ 0,0-1280,24} canPanelBeCollapsed(): false
+12-05 02:00:49.056  1946  1969 D AutofillManagerService: Close system dialogs
+12-05 02:00:49.057  2130  2130 I vol.Events: writeEvent dismiss_dialog volume_controller
+12-05 02:00:49.058  1946  2017 I ActivityManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10200000 cmp=com.hmz.play/.MainActivity (has extras)} from uid 1000
+12-05 02:00:49.065  4360  4360 W ActivityThread: handleWindowVisibility: no activity for token android.os.BinderProxy@e45a3f4
+12-05 02:00:49.068  2337  2337 D DashboardSummary: Stopped listening for condition changes
+12-05 02:00:49.068  1946  1962 E memtrack: Couldn't load memtrack module
+12-05 02:00:49.068  1946  1962 W android.os.Debug: failed to get memory consumption info: -1
+12-05 02:00:49.070  5172  5172 D AndroidRuntime: Shutting down VM
+12-05 02:00:49.103  1598  1756 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:00:49.189  1598  1756 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:00:49.226  1946  4581 D HostConnection: HostConnection::get() New Host Connection established 0x70eb58d19560, tid 4581
+12-05 02:00:49.264  4360  4360 I OsmDroid: Using tile source: Mapnik
+12-05 02:00:49.286  1946  4581 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_YUV420_888_to_NV21 ANDROID_EMU_YUV_Cache ANDROID_EMU_sync_buffer_data ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-05 02:00:49.288  1946  4581 I ConfigStore: android::hardware::configstore::V1_0::ISurfaceFlingerConfigs::hasWideColorDisplay retrieved: 0
+12-05 02:00:49.288  1946  4581 I ConfigStore: android::hardware::configstore::V1_0::ISurfaceFlingerConfigs::hasHDRDisplay retrieved: 0
+12-05 02:00:49.288  1946  4581 I OpenGLRenderer: Initialized EGL, version 1.4
+12-05 02:00:49.288  1946  4581 D OpenGLRenderer: Swap behavior 1
+12-05 02:00:49.290  1946  4581 D eglCodecCommon: setVertexArrayObject: set vao to 0 (0) 0 0
+12-05 02:00:49.290  1946  4581 D EGL_emulation: eglCreateContext: 0x70eb58d19ba0: maj 3 min 0 rcv 3
+12-05 02:00:49.291  1946  4581 D EGL_emulation: eglMakeCurrent: 0x70eb58d19ba0: ver 3 0 (tinfo 0x70eb5586cee0)
+12-05 02:00:49.297  4360  4360 I OsmDroid: Tile cache increased from 0 to 9
+12-05 02:00:49.301  1946  3305 I GnssLocationProvider: WakeLock acquired by sendMessage(SET_REQUEST, 0, com.android.server.location.GnssLocationProvider$GpsRequest@863476d)
+12-05 02:00:49.302  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(SET_REQUEST, 0, com.android.server.location.GnssLocationProvider$GpsRequest@863476d)
+12-05 02:00:49.302  1946  3305 I GnssLocationProvider: WakeLock acquired by sendMessage(SET_REQUEST, 0, com.android.server.location.GnssLocationProvider$GpsRequest@d56cfa2)
+12-05 02:00:49.302  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(SET_REQUEST, 0, com.android.server.location.GnssLocationProvider$GpsRequest@d56cfa2)
+12-05 02:00:49.303  1946  3305 I GnssLocationProvider: WakeLock acquired by sendMessage(SET_REQUEST, 0, com.android.server.location.GnssLocationProvider$GpsRequest@de2b3f0)
+12-05 02:00:49.303  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(SET_REQUEST, 0, com.android.server.location.GnssLocationProvider$GpsRequest@de2b3f0)
+12-05 02:00:49.306  1946  4581 D eglCodecCommon: setVertexArrayObject: set vao to 0 (0) 1 2
+12-05 02:00:49.379  2337  2369 D EGL_emulation: eglMakeCurrent: 0x70eb7663c500: ver 3 0 (tinfo 0x70eb7660d460)
+12-05 02:00:49.382  1598  1756 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:00:49.382  1598  1757 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:00:49.383  1598  1756 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:00:49.383  2130  2143 I ndroid.systemu: NativeAlloc concurrent copying GC freed 16897(1023KB) AllocSpace objects, 0(0B) LOS objects, 49% free, 5MB/10MB, paused 13us total 111.068ms
+--
+12-05 02:00:57.326  5392  5392 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 02:00:57.332  2527  3164 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-05 02:00:57.341  2527  3164 I Icing   : Indexing done com.google.android.gms-apps
+12-05 02:00:57.342  2527  3164 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-05 02:00:57.350  5392  5392 W app_process: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 02:00:57.351  5392  5392 I app_process: The ClassLoaderContext is a special shared library.
+12-05 02:00:57.359  5392  5392 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-05 02:00:57.361  5392  5392 I Input   : injectMotionEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=640.0, y[0]=360.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=66066, downTime=66066, deviceId=0, source=0x1002 }
+12-05 02:00:57.362  5392  5392 I Input   : injectMotionEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=640.0, y[0]=360.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=66066, downTime=66066, deviceId=0, source=0x1002 }
+12-05 02:00:57.363  5392  5392 D AndroidRuntime: Shutting down VM
+12-05 02:00:57.380  1946  2321 I ActivityManager: START u0 {flg=0x8000 cmp=com.android.settings/.Settings$NetworkDashboardActivity (has extras)} from uid 1000
+12-05 02:00:57.392  2337  2337 W ActivityThread: handleWindowVisibility: no activity for token android.os.BinderProxy@d0aa869
+12-05 02:00:57.392  3686  5274 D RcsProvisioning: No backup token found
+12-05 02:00:57.392  3686  5274 E CarrierServices: [268] iez.getFile: File not found.: /data/user/0/com.google.android.apps.messaging/files/httpft_pending (No such file or directory)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	java.io.FileInputStream.open0(Native Method)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	java.io.FileInputStream.open(FileInputStream.java:231)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	java.io.FileInputStream.<init>(FileInputStream.java:165)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	android.app.ContextImpl.openFileInput(ContextImpl.java:560)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	android.content.ContextWrapper.openFileInput(ContextWrapper.java:202)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	iez.getFile(SourceFile:20)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	com.google.android.apps.messaging.rcsmigration.RcsStateProvider.buildRcsState(SourceFile:136)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	com.google.android.apps.messaging.rcsmigration.RcsStateProvider.getRcsState(SourceFile:6)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	com.google.android.ims.rcsmigration.IRcsStateProvider$Stub.dispatchTransaction(SourceFile:10)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	com.google.android.aidl.BaseStub.onTransact(SourceFile:18)
+12-05 02:00:57.392  3686  5274 E CarrierServices: 	android.os.Binder.execTransact(Binder.java:731)
+12-05 02:00:57.395  2337  2337 D SettingsActivity: Starting onCreate
+12-05 02:00:57.396  3802  3918 I CarrierServices: [65] awt.doInBackground: Saving RCS State
+12-05 02:00:57.396  3802  3918 I CarrierServices: [65] awt.doInBackground: Old operation mode: 2
+12-05 02:00:57.396  3802  3918 I CarrierServices: [65] awt.doInBackground: New operation mode: 2
+12-05 02:00:57.397  3802  3802 I CarrierServices: [2] RcsAutoStartReceiver.b: carrierServicesJibeServiceEnabled changed from true to true
+12-05 02:00:57.397  3802  3802 I CarrierServices: [2] RcsAutoStartReceiver.b: enableRcs changed from true to true
+12-05 02:00:57.397  3802  3802 I CarrierServices: [2] RcsAutoStartReceiver.b: RcsAutoStartReceiver triggered. Fetching RCS State. Action: android.intent.action.PACKAGE_CHANGED
+12-05 02:00:57.397  3802  3802 I CarrierServices: [2] aws.a: Migration binding to RcsMigrationService
+12-05 02:00:57.404  2104  5316 I PTCommittedOperation: Receive new configuration for com.google.android.location
+12-05 02:00:57.406  1946  2072 I AudioTrack: AUDIO_OUTPUT_FLAG_FAST successful; frameCount 0 -> 4512
+--
+12-05 02:02:01.772  5788  5788 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 02:02:01.793  5788  5788 W app_process: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 02:02:01.794  5788  5788 I app_process: The ClassLoaderContext is a special shared library.
+12-05 02:02:01.804  5788  5788 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-05 02:02:01.805  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=620.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130511, downTime=130511, deviceId=0, source=0x1002 }
+12-05 02:02:01.809  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=620.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130511, downTime=130511, deviceId=0, source=0x1002 }
+12-05 02:02:01.813  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=611.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130520, downTime=130520, deviceId=0, source=0x1002 }
+12-05 02:02:01.830  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=594.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130537, downTime=130537, deviceId=0, source=0x1002 }
+12-05 02:02:01.847  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=577.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130554, downTime=130554, deviceId=0, source=0x1002 }
+12-05 02:02:01.863  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=561.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130570, downTime=130570, deviceId=0, source=0x1002 }
+12-05 02:02:01.880  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=544.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130587, downTime=130587, deviceId=0, source=0x1002 }
+12-05 02:02:01.897  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=527.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130604, downTime=130604, deviceId=0, source=0x1002 }
+12-05 02:02:01.913  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=511.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130620, downTime=130620, deviceId=0, source=0x1002 }
+12-05 02:02:01.930  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=494.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130637, downTime=130637, deviceId=0, source=0x1002 }
+12-05 02:02:01.947  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=477.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130654, downTime=130654, deviceId=0, source=0x1002 }
+12-05 02:02:01.964  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=460.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130671, downTime=130671, deviceId=0, source=0x1002 }
+12-05 02:02:01.981  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=443.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130688, downTime=130688, deviceId=0, source=0x1002 }
+12-05 02:02:01.998  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=426.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130705, downTime=130705, deviceId=0, source=0x1002 }
+12-05 02:02:02.014  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=410.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130721, downTime=130721, deviceId=0, source=0x1002 }
+12-05 02:02:02.031  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=393.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130738, downTime=130738, deviceId=0, source=0x1002 }
+12-05 02:02:02.048  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=376.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130755, downTime=130755, deviceId=0, source=0x1002 }
+12-05 02:02:02.065  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=359.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130772, downTime=130772, deviceId=0, source=0x1002 }
+12-05 02:02:02.082  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=342.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130789, downTime=130789, deviceId=0, source=0x1002 }
+12-05 02:02:02.098  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=326.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130805, downTime=130805, deviceId=0, source=0x1002 }
+12-05 02:02:02.115  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=309.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130822, downTime=130822, deviceId=0, source=0x1002 }
+12-05 02:02:02.132  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=292.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130839, downTime=130839, deviceId=0, source=0x1002 }
+12-05 02:02:02.149  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=275.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130856, downTime=130856, deviceId=0, source=0x1002 }
+12-05 02:02:02.166  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=258.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130873, downTime=130873, deviceId=0, source=0x1002 }
+12-05 02:02:02.182  5788  5788 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=242.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=130889, downTime=130889, deviceId=0, source=0x1002 }
+--
+12-05 02:02:02.318  5788  5788 D AndroidRuntime: Shutting down VM
+12-05 02:02:02.474  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@c81e176)
+12-05 02:02:02.474  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@c81e176)
+12-05 02:02:02.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=?!? alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=???])
+12-05 02:02:02.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=+2m11s182ms alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=??? {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}])
+12-05 02:02:03.474  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@d432377)
+12-05 02:02:03.474  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@d432377)
+12-05 02:02:03.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=?!? alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=???])
+12-05 02:02:03.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=+2m12s182ms alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=??? {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}])
+12-05 02:02:04.359  1898  2014 E SurfaceFlinger: ro.sf.lcd_density must be defined as a build property
+12-05 02:02:04.359  1598  1598 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:02:04.368  5802  5802 D HostConnection: createUnique: call
+12-05 02:02:04.368  5802  5802 D HostConnection: HostConnection::get() New Host Connection established 0x74032ce41640, tid 5802
+12-05 02:02:04.371  5802  5802 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_YUV420_888_to_NV21 ANDROID_EMU_YUV_Cache ANDROID_EMU_sync_buffer_data ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-05 02:02:04.371  5802  5802 E eglCodecCommon: GoldfishAddressSpaceHostMemoryAllocator: ioctl_ping failed for device_type=5, ret=-1
+12-05 02:02:04.474  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@f6e8be4)
+12-05 02:02:04.474  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@f6e8be4)
+12-05 02:02:04.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=?!? alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=???])
+12-05 02:02:04.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=+2m13s182ms alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=??? {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}])
+12-05 02:02:04.514  5804  5804 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 02:02:04.535  5804  5804 W app_process: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 02:02:04.536  5804  5804 I app_process: The ClassLoaderContext is a special shared library.
+12-05 02:02:04.545  5804  5804 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-05 02:02:04.547  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=620.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133252, downTime=133252, deviceId=0, source=0x1002 }
+12-05 02:02:04.548  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=620.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133252, downTime=133252, deviceId=0, source=0x1002 }
+12-05 02:02:04.553  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=612.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133260, downTime=133260, deviceId=0, source=0x1002 }
+12-05 02:02:04.570  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=595.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133277, downTime=133277, deviceId=0, source=0x1002 }
+12-05 02:02:04.586  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=579.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133293, downTime=133293, deviceId=0, source=0x1002 }
+12-05 02:02:04.603  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=562.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133310, downTime=133310, deviceId=0, source=0x1002 }
+12-05 02:02:04.620  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=545.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133327, downTime=133327, deviceId=0, source=0x1002 }
+12-05 02:02:04.637  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=528.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133344, downTime=133344, deviceId=0, source=0x1002 }
+12-05 02:02:04.654  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=512.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133360, downTime=133360, deviceId=0, source=0x1002 }
+12-05 02:02:04.670  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=495.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133377, downTime=133377, deviceId=0, source=0x1002 }
+12-05 02:02:04.687  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=478.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133394, downTime=133394, deviceId=0, source=0x1002 }
+12-05 02:02:04.704  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=461.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133411, downTime=133411, deviceId=0, source=0x1002 }
+12-05 02:02:04.721  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=444.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133428, downTime=133428, deviceId=0, source=0x1002 }
+12-05 02:02:04.738  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=427.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133445, downTime=133445, deviceId=0, source=0x1002 }
+12-05 02:02:04.754  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=411.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133461, downTime=133461, deviceId=0, source=0x1002 }
+12-05 02:02:04.771  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=394.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133478, downTime=133478, deviceId=0, source=0x1002 }
+12-05 02:02:04.789  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=376.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133496, downTime=133496, deviceId=0, source=0x1002 }
+12-05 02:02:04.805  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=360.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133512, downTime=133512, deviceId=0, source=0x1002 }
+12-05 02:02:04.822  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=343.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133529, downTime=133529, deviceId=0, source=0x1002 }
+12-05 02:02:04.839  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=326.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133546, downTime=133546, deviceId=0, source=0x1002 }
+12-05 02:02:04.855  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=310.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133562, downTime=133562, deviceId=0, source=0x1002 }
+12-05 02:02:04.872  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=293.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133579, downTime=133579, deviceId=0, source=0x1002 }
+12-05 02:02:04.889  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=276.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133596, downTime=133596, deviceId=0, source=0x1002 }
+12-05 02:02:04.906  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=259.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133613, downTime=133613, deviceId=0, source=0x1002 }
+12-05 02:02:04.923  5804  5804 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=242.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=133630, downTime=133630, deviceId=0, source=0x1002 }
+--
+12-05 02:02:05.057  5804  5804 D AndroidRuntime: Shutting down VM
+12-05 02:02:05.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@709384d)
+12-05 02:02:05.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@709384d)
+12-05 02:02:05.476  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=?!? alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=???])
+12-05 02:02:05.476  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=+2m14s183ms alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=??? {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}])
+12-05 02:02:06.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@6a29f02)
+12-05 02:02:06.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@6a29f02)
+12-05 02:02:06.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=?!? alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=???])
+12-05 02:02:06.476  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=+2m15s182ms alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=??? {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}])
+12-05 02:02:07.098  1898  2014 E SurfaceFlinger: ro.sf.lcd_density must be defined as a build property
+12-05 02:02:07.099  1598  1598 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 3690496
+12-05 02:02:07.108  5819  5819 D HostConnection: createUnique: call
+12-05 02:02:07.108  5819  5819 D HostConnection: HostConnection::get() New Host Connection established 0x7dc6ff841640, tid 5819
+12-05 02:02:07.111  5819  5819 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_YUV420_888_to_NV21 ANDROID_EMU_YUV_Cache ANDROID_EMU_sync_buffer_data ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-05 02:02:07.111  5819  5819 E eglCodecCommon: GoldfishAddressSpaceHostMemoryAllocator: ioctl_ping failed for device_type=5, ret=-1
+12-05 02:02:07.244  5821  5821 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 02:02:07.265  5821  5821 W app_process: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 02:02:07.266  5821  5821 I app_process: The ClassLoaderContext is a special shared library.
+12-05 02:02:07.274  5821  5821 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-05 02:02:07.276  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=620.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=135981, downTime=135981, deviceId=0, source=0x1002 }
+12-05 02:02:07.278  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=620.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=135981, downTime=135981, deviceId=0, source=0x1002 }
+12-05 02:02:07.293  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=601.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136000, downTime=136000, deviceId=0, source=0x1002 }
+12-05 02:02:07.310  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=584.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136017, downTime=136017, deviceId=0, source=0x1002 }
+12-05 02:02:07.327  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=567.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136034, downTime=136034, deviceId=0, source=0x1002 }
+12-05 02:02:07.343  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=551.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136050, downTime=136050, deviceId=0, source=0x1002 }
+12-05 02:02:07.360  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=534.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136067, downTime=136067, deviceId=0, source=0x1002 }
+12-05 02:02:07.377  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=517.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136084, downTime=136084, deviceId=0, source=0x1002 }
+12-05 02:02:07.391  1733  1768 E storaged: getDiskStats failed with result NOT_SUPPORTED and size 0
+12-05 02:02:07.394  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=500.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136101, downTime=136101, deviceId=0, source=0x1002 }
+12-05 02:02:07.410  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=484.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136117, downTime=136117, deviceId=0, source=0x1002 }
+12-05 02:02:07.427  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=467.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136134, downTime=136134, deviceId=0, source=0x1002 }
+12-05 02:02:07.444  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=450.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136151, downTime=136151, deviceId=0, source=0x1002 }
+12-05 02:02:07.462  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=433.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136168, downTime=136168, deviceId=0, source=0x1002 }
+12-05 02:02:07.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@d3c8013)
+12-05 02:02:07.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_SV_STATUS, 0, com.android.server.location.GnssLocationProvider$SvStatusInfo@d3c8013)
+12-05 02:02:07.475  1946  2379 I GnssLocationProvider: WakeLock acquired by sendMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=?!? alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=???])
+12-05 02:02:07.475  1946  1962 I GnssLocationProvider: WakeLock released by handleMessage(REPORT_LOCATION, 1, Location[gps 50.630000,3.060000 hAcc=20 et=+2m16s182ms alt=0.0 vel=0.0 bear=0.0 vAcc=??? sAcc=??? bAcc=??? {Bundle[{satellites=0, maxCn0=0, meanCn0=0}]}])
+12-05 02:02:07.478  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=416.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136185, downTime=136185, deviceId=0, source=0x1002 }
+12-05 02:02:07.496  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=398.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136203, downTime=136203, deviceId=0, source=0x1002 }
+12-05 02:02:07.512  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=383.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136218, downTime=136218, deviceId=0, source=0x1002 }
+12-05 02:02:07.528  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=366.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136235, downTime=136235, deviceId=0, source=0x1002 }
+12-05 02:02:07.545  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=349.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136252, downTime=136252, deviceId=0, source=0x1002 }
+12-05 02:02:07.562  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=332.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136269, downTime=136269, deviceId=0, source=0x1002 }
+12-05 02:02:07.579  5821  5821 I Input   : injectMotionEvent: MotionEvent { action=ACTION_MOVE, actionButton=0, id[0]=0, x[0]=1000.0, y[0]=316.0, toolType[0]=TOOL_TYPE_UNKNOWN, buttonState=0, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=136285, downTime=136285, deviceId=0, source=0x1002 }
++ echo '=== HMZ warnings/errors ==='
+=== HMZ warnings/errors ===
++ adb logcat -d
++ grep -iE 'hmz|com\.hmz'
++ grep -E ' [EW] '
++ head -150
+12-05 02:00:28.539  4360  4360 W com.hmz.play: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 02:00:28.911  4360  4360 E BitmapFactory: Unable to decode stream: java.io.FileNotFoundException: /data/user/0/com.hmz.play/files/wallpaper.jpg (No such file or directory)
+12-05 02:00:29.345  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setClipToOutline(Z)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setLayerType(I)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setLayerType(I)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setPivotX(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getMatrix(Landroid/graphics/Matrix;)V (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getElevation()F (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getAlpha()F (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setRotationY(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setTranslationX(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setAlpha(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setScaleY(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setRotation(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setTranslationY(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setCameraDistance(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setOutline(Landroid/graphics/Outline;)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setScaleX(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setRotationX(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setPivotY(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->setElevation(F)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getClipToOutline()Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->offsetTopAndBottom(I)Z (dark greylist, linking)
+12-05 02:00:29.346  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-05 02:00:29.948  2104  3158 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-05 02:00:29.948  2104  4419 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-05 02:00:30.234  1898  2084 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen com.hmz.play#0
+12-05 02:00:30.234  1898  2084 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen com.hmz.play#0
+12-05 02:00:30.696  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-05 02:00:49.384  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
+12-05 02:00:49.646  1898  2084 W SurfaceFlinger: Attempting to set client state on removed layer: Splash Screen com.hmz.play#0
+12-05 02:00:49.646  1898  2084 W SurfaceFlinger: Attempting to destroy on removed layer: Splash Screen com.hmz.play#0
+12-05 02:00:49.818  1946  4029 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-05 02:00:49.819  1946  1963 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-05 02:00:49.819  1946  1963 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-05 02:00:49.819  1946  1963 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-05 02:00:49.819  1946  1963 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-05 02:00:49.819  1946  1963 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.hmz.play flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-05 02:04:51.916  4360  4360 W com.hmz.play: Accessing hidden method Landroid/view/RenderNode;->getScaleX()F (dark greylist, linking)
++ echo '=== process alive ==='
+=== process alive ===
++ adb shell pidof com.hmz.play
+4360
++ echo '=== mock server log ==='
+=== mock server log ===
++ cat out/mock.log
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+accept_button=
+screen_width=1280
+POST /api/driver {"action": "accept", "id": "b1"}
+GET /api/driver key=TESTKEY
+GET /api/driver key=TESTKEY
+POST /api/pair {"action": "start"}
+GET /api/pair?secret=s key=None
+GET /api/driver key=TESTKEY
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/driver key=TESTKEY
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
+GET /api/pair?secret=s key=None
++ echo '=== sound errors ==='
+=== sound errors ===
++ adb logcat -d
++ grep -iE 'MediaPlayer|AudioTrack'
++ grep -E ' [EW] '
++ head -20
+12-05 02:00:28.572  4288  4328 W MediaPlayer: Couldn't open content://0@settings/system/alarm_alert_cache: java.io.FileNotFoundException: open failed: ENOENT (No such file or directory)
+12-05 02:00:28.572  4288  4328 W MediaPlayer: Couldn't open null: java.lang.NullPointerException: uri
+12-05 02:00:28.623  1910  4119 E MediaPlayerService: Couldn't open fd for content://settings/system/alarm_alert
+12-05 02:00:28.623  4288  4328 E MediaPlayerNative: Unable to create media player
+12-05 02:03:10.069  4360  4360 W MediaPlayer: mediaplayer went away with unhandled events
+12-05 02:04:55.327  4360  4360 W MediaPlayer: mediaplayer went away with unhandled events
++ echo '=== crash file ==='
+=== crash file ===
++ adb shell run-as com.hmz.play sh -c 'ls -R files; cat files/crash*.txt 2>/dev/null'
++ head -80
+run-as: package not debuggable: com.hmz.play
