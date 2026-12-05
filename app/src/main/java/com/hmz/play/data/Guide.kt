@@ -200,7 +200,44 @@ object Guide {
         return Triple(c.getDouble(1), c.getDouble(0), f.getJSONObject("properties").optString("label", q))
     }
 
-    private fun route(aLat: Double, aLon: Double, bLat: Double, bLon: Double, label: String): State {
+    /** IGN (Géoplateforme, gratuit, données françaises) d'abord, OSRM en secours. */
+    private fun route(aLat: Double, aLon: Double, bLat: Double, bLon: Double, label: String): State =
+        runCatching { routeIgn(aLat, aLon, bLat, bLon, label) }.getOrElse { routeOsrm(aLat, aLon, bLat, bLon, label) }
+
+    private fun routeIgn(aLat: Double, aLon: Double, bLat: Double, bLon: Double, label: String): State {
+        val j = JSONObject(get("https://data.geopf.fr/navigation/itineraire?resource=bdtopo-osrm&start=$aLon,$aLat&end=$bLon,$bLat" +
+            "&profile=car&optimization=fastest&distanceUnit=meter&timeUnit=second&getSteps=true&geometryFormat=geojson"))
+        val coords = j.getJSONObject("geometry").getJSONArray("coordinates")
+        val pts = (0 until coords.length()).map { coords.getJSONArray(it).let { p -> p.getDouble(1) to p.getDouble(0) } }
+        val raw = j.getJSONArray("portions").getJSONObject(0).getJSONArray("steps")
+        val steps = mutableListOf<Step>()
+        var at = 0.0
+        for (i in 0 until raw.length()) {
+            val st = raw.getJSONObject(i)
+            val ins = st.optJSONObject("instruction") ?: JSONObject()
+            val g = st.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(0)
+            val name = street(st.optJSONObject("attributes")?.optString("name").orEmpty())
+            val (text, short) = instruction(ins.optString("type"), ins.optString("modifier"), name, ins.optInt("exit", 0))
+            if (i > 0) steps += Step(text, short, kind(ins.optString("type"), ins.optString("modifier")), g.getDouble(1), g.getDouble(0), at)
+            at += st.optDouble("distance", 0.0)
+        }
+        if (steps.lastOrNull()?.kind != "arrive") steps += Step("Vous arrivez à destination", "vous arrivez à destination", "arrive", bLat, bLon, j.getDouble("distance"))
+        return State(label, pts, steps, j.getDouble("distance"), j.getDouble("duration"))
+    }
+
+    /** « R DE SOLFERINO » → « Rue de Solférino » (à peu près : abréviations IGN et casse). */
+    private fun street(n: String): String {
+        if (n.isBlank()) return ""
+        val abbr = mapOf("R" to "Rue", "AV" to "Avenue", "BD" to "Boulevard", "PL" to "Place", "CHE" to "Chemin", "ALL" to "Allée",
+            "IMP" to "Impasse", "QU" to "Quai", "RTE" to "Route", "SQ" to "Square", "PASS" to "Passage", "CRS" to "Cours", "PT" to "Pont", "RPT" to "Rond-point")
+        val small = setOf("de", "du", "des", "la", "le", "les", "d", "l", "et", "a", "au", "aux")
+        return n.lowercase(Locale.FRANCE).split(' ').filter { it.isNotBlank() }.mapIndexed { i, w ->
+            if (i == 0) abbr[w.uppercase(Locale.FRANCE)] ?: w.replaceFirstChar { it.titlecase(Locale.FRANCE) }
+            else if (w in small) w else w.split('-').joinToString("-") { it.replaceFirstChar { c -> c.titlecase(Locale.FRANCE) } }
+        }.joinToString(" ")
+    }
+
+    private fun routeOsrm(aLat: Double, aLon: Double, bLat: Double, bLon: Double, label: String): State {
         val j = JSONObject(get("https://router.project-osrm.org/route/v1/driving/$aLon,$aLat;$bLon,$bLat?overview=full&geometries=geojson&steps=true"))
         val r = j.getJSONArray("routes").getJSONObject(0)
         val coords = r.getJSONObject("geometry").getJSONArray("coordinates")
