@@ -63,7 +63,7 @@ export default function ClientSpace() {
           <div key={b.id} style={card}>
             <div style={{ fontWeight: 700, color: COLOR[b.status] || '#0b7a55', fontSize: 13 }}>{LABEL[b.status] || b.status}</div>
             <div style={{ fontWeight: 600 }}>{b.when} · {b.driver}</div>
-            <div style={{ color: '#3d4652', fontSize: 14 }}>{b.route}{b.price ? ` · ${b.price} €${b.payMode && b.payMode !== 'driver' ? `, réglé par ${b.place || 'l’établissement'}` : ' à bord'}` : ''}</div>
+            <div style={{ color: '#3d4652', fontSize: 14 }}>{b.route}{b.price && !['cancelled', 'refused'].includes(b.status) ? ` · ${b.price} €${b.payMode && b.payMode !== 'driver' ? `, réglé par ${b.place || 'l’établissement'}` : ' à bord'}` : ''}</div>
             <div className="row" style={{ marginTop: 8 }}>
               {!FINAL.includes(b.status) && <a className="btn small grow" style={dark} href={`/suivi/${b.id}`}>Suivre</a>}
               {b.status === 'done' && <a className="btn small grow" style={{ background: '#e3e8ee', color: '#07090b' }} href={`/suivi/${b.id}`}>Détails et avis</a>}

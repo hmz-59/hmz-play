@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'HMZ · Mes chauffeurs',
+  title: { absolute: 'Mes chauffeurs' },
   manifest: '/manifest-client.json',
   appleWebApp: { capable: true, title: 'Mes chauffeurs', statusBarStyle: 'default' },
 };

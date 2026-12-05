@@ -42,6 +42,16 @@ export default function Suivi({ params }) {
       <div className="wrap col" style={{ padding: 20 }}>
         <div style={{ fontSize: 26, fontWeight: 700 }}>{LABEL[s.status] || s.status}</div>
         {d && <div style={{ color: '#3d4652' }}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.color ? ` ${d.color}` : ''}{s.price ? ` · ${s.price} €${s.payMode === 'driver' ? ', à régler à bord' : `, réglé par ${s.place || 'l’établissement'}`}` : ''}</div>}
+        {s.from && (
+          <div style={{ background: '#fff', borderRadius: 16, padding: '14px 16px' }}>
+            <div style={{ fontWeight: 600 }}>{s.from} → {s.to}</div>
+            <div style={{ color: '#3d4652', fontSize: 14 }}>
+              {s.at && new Date(s.at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+              {!d && s.price ? ` · environ ${s.price} €${s.payMode === 'driver' ? ', à régler à bord' : `, réglé par ${s.place || 'l’établissement'}`}` : ''}
+            </div>
+            {s.status === 'pending' && <div style={{ color: '#3d4652', fontSize: 14, marginTop: 6 }}>Un chauffeur va confirmer dans quelques minutes.</div>}
+          </div>
+        )}
         {s.pos && <a className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} href={`https://www.google.com/maps/search/?api=1&query=${s.pos.lat},${s.pos.lon}`} target="_blank" rel="noreferrer">Voir où est mon chauffeur</a>}
         {s.status === 'done' && !s.reviewed && <Review id={id} onDone={() => setS({ ...s, reviewed: true })} />}
         {s.status === 'done' && d?.googleReview && <a className="btn big full" style={{ background: '#07090b', color: '#f4f6f8' }} href={d.googleReview} target="_blank" rel="noreferrer">★ Laisser un avis Google</a>}
