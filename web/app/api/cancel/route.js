@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { serviceClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
 import { notifyUser } from '@/lib/push';
+import { limit } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
 // Annulation par le client (lien secret de sa réservation). Frais du chauffeur si la course confirmée commence dans moins de 2 h.
 export async function POST(req) {
+  { const r = await limit(req, 'cancel', 20, 3600); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
   if (!/^[0-9a-f-]{36}$/.test(b.booking || '')) return NextResponse.json({ error: 'Introuvable' }, { status: 404 });

@@ -12,6 +12,11 @@ export async function GET(req) {
   const okVercel = !process.env.CRON_SECRET && /vercel-cron/i.test(req.headers.get('user-agent') || '');
   if (!okSecret && !okVercel) return NextResponse.json({}, { status: 401 });
   if (!configured) return NextResponse.json({ sent: 0 });
+  // sans CRON_SECRET, l'en-tête peut être imité : une seule exécution toutes les 20 h, quoi qu'il arrive
+  if (!okSecret) {
+    const { data: ok } = await serviceClient().rpc('rate_hit', { k: 'cron:reminders', max_hits: 1, window_seconds: 72000 });
+    if (ok === false) return NextResponse.json({ sent: 0, skipped: true }, { status: 429 });
+  }
   const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1);
   const tomorrow = d.toISOString().slice(0, 10); d.setUTCDate(d.getUTCDate() + 1);
   const after = d.toISOString().slice(0, 10);

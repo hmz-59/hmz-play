@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 export default function Connexion() {
   const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', refCode: '' });
+  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', refCode: '', website: '' });
   const [type, setType] = useState('driver');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,6 +51,7 @@ export default function Connexion() {
           {type === 'driver' && <label className="field">Code de parrainage (facultatif)<input value={f.refCode} onChange={(e) => setF({ ...f, refCode: e.target.value.toUpperCase() })} maxLength={12} autoCapitalize="characters" /></label>}
         </>
       )}
+      <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={set('website')} style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }} />
       <label className="field">E-mail<input required type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
       <label className="field">Mot de passe{mode === 'signup' ? ' (8 caractères minimum)' : ''}<input required type="password" minLength={mode === 'signup' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
       {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}

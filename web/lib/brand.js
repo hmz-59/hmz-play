@@ -2,5 +2,5 @@
 export const BRAND = 'HMZ Pro';
 export const PRICE_MONTH = 39;
 // Offre de lancement : 1er mois offert, puis prix fondateur bloqué à vie.
-export const LAUNCH_PRICE = 24;
+export const LAUNCH_PRICE = 19;
 export const LAUNCH_SEATS = 100;

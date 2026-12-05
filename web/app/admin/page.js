@@ -120,6 +120,7 @@ export default function Admin() {
             <Kpi label="Filleuls" value={t.referred} sub={`${t.rewarded} mois offerts`} />
             <Kpi label="Voitures actives (7 j)" value={t.cars} />
             <Kpi label="Notifications activées" value={t.push} />
+            <Kpi label="Tentatives bloquées (24 h)" value={t.blocked24} sub={t.blockedKinds.map(([k, n]) => `${k} ${n}`).join(', ') || 'aucune'} tone={t.blocked24 ? 'warn' : ''} />
           </div>
 
           <section className="ad-panel">

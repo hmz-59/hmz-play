@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
+import { sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,7 @@ export async function GET() {
   const mrr = active.reduce((a, s) => a + s.price_cents, 0) / 100;
   const mrrNext = trialCard.reduce((a, s) => a + s.price_cents, 0) / 100;
   const decided = active.length + cancelled.length + pastDue.length;
+  const { data: sec } = await svc.from('security_events').select('kind, at').gte('at', new Date(now - DAY).toISOString()).limit(2000);
   const settings = (await svc.from('billing_settings').select('*').eq('id', 1).maybeSingle()).data || { launch_seats: 100 };
   const founders = subs.filter((s) => s.founder).length;
   const referred = subs.filter((s) => s.referred_by);
@@ -75,6 +77,7 @@ export async function GET() {
       direct30: bookings.filter((b) => ['qr', 'nfc', 'link', 'client_app'].includes(b.source)).length, hotel30: bookings.filter((b) => b.partner_id).length,
       rideRevenue30: bookings.filter((b) => b.status === 'done').reduce((a, b) => a + Number(b.price_final ?? b.price_estimate ?? 0), 0),
       referred: referred.length, rewarded: referred.filter((s) => s.referral_rewarded && !s.referral_blocked).length, blocked: referred.filter((s) => s.referral_blocked).length,
+      blocked24: (sec || []).length, blockedKinds: Object.entries((sec || []).reduce((a, e) => ({ ...a, [e.kind]: (a[e.kind] || 0) + 1 }), {})),
       cars: devices.filter((x) => x.last_seen && now - new Date(x.last_seen) < 7 * DAY).length, push: new Set(pushes.map((x) => x.user_id)).size,
     },
     funnel: [['Inscrits', ownerSubs.length], ['Paiement enregistré', ownerSubs.filter(withCard).length + pastDue.length], ['Payants', active.length]],
@@ -84,6 +87,7 @@ export async function GET() {
 }
 
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
   if (!configured) return notConfigured();
   if (!(await admin())) return unauthorized();
   const a = await req.json().catch(() => ({}));

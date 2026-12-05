@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { serviceClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
+import { limit } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 const TZ = 'Europe/Paris';
@@ -8,6 +9,7 @@ const parisDate = (ts) => new Date(ts).toLocaleDateString('fr-CA', { timeZone: T
 
 // Lien envoyé au client : l'identifiant du document (secret, impossible à deviner) suffit pour le voir.
 export async function GET(req) {
+  { const r = await limit(req, 'doc', 120, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const id = new URL(req.url).searchParams.get('id') || '';
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Introuvable' }, { status: 404 });

@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { serviceClient, configured } from '@/lib/supa';
 import { authDriver, notConfigured, unauthorized } from '@/lib/auth';
 import { ensureDriver } from '@/lib/db';
+import { limit } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 const TTL = 15 * 60_000;
@@ -10,6 +11,7 @@ const fresh = (row) => row && Date.now() - new Date(row.created_at).getTime() < 
 
 // La voiture attend que le téléphone valide le code.
 export async function GET(req) {
+  { const r = await limit(req, 'pairget', 400, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const secret = new URL(req.url).searchParams.get('secret') || '';
   const svc = serviceClient();
@@ -21,6 +23,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  { const r = await limit(req, 'pair', 20, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const a = await req.json().catch(() => ({}));
   const svc = serviceClient();

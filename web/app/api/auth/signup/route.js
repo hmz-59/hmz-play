@@ -2,12 +2,18 @@ import { NextResponse } from 'next/server';
 import { userClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
+import { limit, sameOrigin, forbidden, logSecurity, ipOf } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
+  { const r = await limit(req, 'signup', 6, 3600); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
+  // champ piège invisible : seuls les robots le remplissent
+  if (b.website) { await logSecurity('signup-bot', ipOf(req)); return NextResponse.json({ ok: true, confirm: true }); }
+  if (String(b.password || '').length > 200) return NextResponse.json({ error: 'Mot de passe trop long' }, { status: 400 });
   const email = clean(b.email, 120).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: 'Adresse e-mail invalide' }, { status: 400 });
   if (String(b.password || '').length < 8) return NextResponse.json({ error: 'Mot de passe : 8 caractères minimum' }, { status: 400 });

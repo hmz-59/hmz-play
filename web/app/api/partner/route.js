@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { userClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
 import { partnerSnapshot, partnerAct } from '@/lib/partner';
+import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,8 @@ export async function GET() {
 }
 
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
+  { const r = await limit(req, 'partner', 120, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const user = await me(); if (!user) return unauthorized();
   const a = await req.json().catch(() => ({}));

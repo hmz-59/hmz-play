@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { userClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
+import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
+  { const r = await limit(req, 'login', 20, 900); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
+  { const r = await limit(req, 'login-mail', 8, 900, clean(b.email, 120).toLowerCase()); if (r) return r; }
   const sb = userClient();
   const { data, error } = await sb.auth.signInWithPassword({ email: clean(b.email, 120).toLowerCase(), password: String(b.password || '') });
   if (error) {

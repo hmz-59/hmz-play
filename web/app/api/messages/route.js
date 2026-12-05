@@ -3,6 +3,7 @@ import { serviceClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
 import { pushMessage } from '@/lib/notify';
+import { limit } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 const okId = (id) => /^[0-9a-f-]{36}$/.test(id || '');
@@ -17,6 +18,7 @@ async function load(id) {
 }
 
 export async function GET(req) {
+  { const r = await limit(req, 'msgget', 600, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const id = new URL(req.url).searchParams.get('booking');
   if (!okId(id)) return NextResponse.json({ error: 'Introuvable' }, { status: 404 });
@@ -28,6 +30,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  { const r = await limit(req, 'msg', 60, 3600); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
   if (!okId(b.booking)) return NextResponse.json({ error: 'Introuvable' }, { status: 404 });

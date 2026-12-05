@@ -3,12 +3,15 @@ import { authDriver, unauthorized, notConfigured } from '@/lib/auth';
 import { configured, serviceClient } from '@/lib/supa';
 import { ensureDriver } from '@/lib/db';
 import { stripeClient } from '@/lib/billing';
+import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
 // action "checkout" : enregistre la carte ou l'IBAN, premier prélèvement à la fin du mois offert.
 // action "portal" : le chauffeur gère ou arrête son abonnement.
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
+  { const r = await limit(req, 'billing', 15, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const ctx = await authDriver(req);
   if (!ctx || ctx.car) return unauthorized();

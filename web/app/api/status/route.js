@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 import { serviceClient, configured } from '@/lib/supa';
 import { driverBySlug, clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
+import { limit } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
 // Suivi côté client : réponse du chauffeur, en route (position), arrivé, terminé.
 export async function GET(req) {
+  { const r = await limit(req, 'status', 600, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const id = clean(new URL(req.url).searchParams.get('id'), 40);
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
