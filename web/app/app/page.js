@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
 import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
+import './app.css';
 
 const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée', cancelled: 'Annulée par le client' };
 const OPEN = ['pending', 'accepted', 'enroute', 'arrived'];
@@ -17,6 +18,7 @@ export default function DriverApp() {
   const [tab, setTab] = useState('home');
   const [err, setErr] = useState('');
   const [draft, setDraft] = useState(null);
+  const [sheet, setSheet] = useState(null);
 
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
 
@@ -90,113 +92,246 @@ export default function DriverApp() {
     setTab('docs');
   };
 
+  const sheetTitle = SHEETS[sheet]?.[0];
   return (
-    <div className="wrap">
-      <header className="row" style={{ padding: '18px 18px 8px', gap: 10 }}>
-        <div className="num" style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--accent)', color: 'var(--on-accent)', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>HMZ</div>
-        <div className="grow">
-          <div style={{ fontSize: 17, fontWeight: 700 }}>{hello()} {p.firstName}</div>
-          <div className="small" style={{ color: data.persistent ? 'var(--accent)' : 'var(--orange)', fontWeight: 600 }}>● Synchronisé avec la voiture</div>
+    <div className="dv">
+      <header className="dv-top">
+        <button type="button" className="dv-me" onClick={() => setTab('profil')} aria-label="Mon compte">{(p.firstName || '?')[0].toUpperCase()}{(p.lastName || '')[0]?.toUpperCase()}</button>
+        <div className="dv-hello">
+          <b>{hello()} {p.firstName}</b>
+          <span className={data.verification?.status === 'verified' ? 'on' : ''}><i />{data.verification?.status === 'verified' ? 'Compte vérifié' : 'Compte non vérifié'}</span>
         </div>
+        <button type="button" className="dv-iconbtn" onClick={() => setSheet('qr')} aria-label="Mon QR code"><Ico n="qr" /></button>
       </header>
-      {err && <div style={{ margin: '0 16px', color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
-      <main className="col grow" style={{ padding: '8px 16px 16px' }}>
-        {!data.complete && tab !== 'profil' && (
-          <div className="warn">Complète ton profil (entreprise, SIRET, carte VTC, véhicule) : il sert aux bons de commande et aux factures.
-            <div><button className="btn small" style={{ marginTop: 8 }} onClick={() => setTab('profil')}>Compléter mon profil</button></div>
-          </div>
-        )}
-        <BillingBanner b={data.billing} go={setTab} />
-        {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} />}
+      {err && <div className="dv-err" role="alert">{err}<button type="button" onClick={() => setErr('')} aria-label="Fermer">×</button></div>}
+      <main className="dv-main">
+        {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} open={setSheet} />}
         {tab === 'resa' && <Bookings data={data} act={act} openDoc={openDoc} />}
         {tab === 'clients' && <Clients data={data} />}
-        {tab === 'docs' && <Docs data={data} act={act} draft={draft} setDraft={setDraft} openDoc={openDoc} />}
-        {tab === 'profil' && <Profile data={data} act={act} />}
+        {tab === 'docs' && <Docs data={data} act={act} draft={draft} setDraft={setDraft} openDoc={openDoc} open={setSheet} />}
+        {tab === 'profil' && <Me data={data} open={setSheet} />}
       </main>
-      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
-        {[['home', 'Accueil'], ['resa', 'Résas'], ['clients', 'Clients'], ['docs', 'Compta'], ['profil', 'Profil']].map(([id, label]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-            {label}{id === 'resa' && (pending.length + unread) > 0 && <span className="dot">{pending.length + unread}</span>}
+      <nav className="dv-nav" aria-label="Navigation">
+        {[['home', 'Accueil', 'home'], ['resa', 'Courses', 'cal'], ['clients', 'Clients', 'users'], ['docs', 'Argent', 'wallet'], ['profil', 'Moi', 'user']].map(([id, label, ic]) => (
+          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}>
+            <Ico n={ic} /><span>{label}</span>{id === 'resa' && (pending.length + unread) > 0 && <em>{pending.length + unread}</em>}
           </button>
         ))}
       </nav>
+      {sheet && (
+        <Sheet title={sheetTitle} onClose={() => setSheet(null)}>
+          <SheetBody id={sheet} data={data} act={act} close={() => setSheet(null)} />
+        </Sheet>
+      )}
     </div>
   );
 }
 
 function hello() { const h = new Date().getHours(); return h >= 5 && h < 18 ? 'Bonjour' : 'Bonsoir'; }
 
-// ---------------- Accueil ----------------
-// Bandeau en haut de l'accueil tant que les notifications ne sont pas actives sur ce téléphone (un seul appui).
-function PushBanner() {
-  const [st, setSt] = useState('on');
-  const [ios, setIos] = useState(false);
+// ---------------- Icônes ----------------
+const IC = {
+  home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4.5-6.5',
+  wallet: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7V6a2 2 0 0 1 2-2h11M16 13.5h2',
+  user: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 22a9 9 0 0 1 18 0',
+  qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2zM16 16h2v2h-2z',
+  chev: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  bell: 'M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8M10 21a2 2 0 0 0 4 0',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  gift: 'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9S10 4 7.5 5.5 9 9 12 9zm0 0s2-5 4.5-3.5S15 9 12 9z',
+  id: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16a3 3 0 0 1 6 0M14 9h5M14 13h4',
+  building: 'M4 21V5l8-3v19M12 8h8v13M8 8h0M8 12h0M8 16h0M16 12h0M16 16h0M2 21h20',
+  badge: 'M12 2l2.5 3.5L19 6l-1 4.5 2 4-4 1.5-1.5 4.5L12 18l-3.5 2.5L7 16 3 14.5l2-4L4 6l4.5-.5z',
+  car: 'M5 11l2-5h10l2 5M3 11h18v6H3zM7 17v2M17 17v2M7 14h.01M17 14h.01',
+  euro: 'M18 6a7 7 0 1 0 0 12M4 10h10M4 14h10',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  screen: 'M3 5h18v12H3zM8 21h8M12 17v4',
+  hotel: 'M3 21V8l9-5 9 5v13M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01',
+  team: 'M17 20a5 5 0 0 0-10 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20a4 4 0 0 0-3-3.8M2 20a4 4 0 0 1 3-3.8',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  plus: 'M12 5v14M5 12h14',
+  doc: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6',
+  out: 'M15 3h5v18h-5M10 17l5-5-5-5M15 12H3',
+  phone: 'M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z',
+  share: 'M12 3v12M7 8l5-5 5 5M5 14v6h14v-6',
+  receipt: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+  check: 'M5 12l5 5L20 7',
+};
+function Ico({ n }) { return <svg className="dv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d={IC[n]} /></svg>; }
+
+// ---------------- Feuille plein écran (pages du compte, QR, formulaires) ----------------
+function Sheet({ title, onClose, children }) {
   useEffect(() => {
-    const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
-    setIos(iPhone && !standalone);
-    pushState().then(setSt);
-  }, []);
-  if (st === 'on' || st === 'denied') return null;
-  if (ios) return (
-    <div className="card col" style={{ borderColor: 'var(--orange)' }}>
-      <div style={{ fontWeight: 700 }}>Recevoir les réservations en notification</div>
-      <div className="small">Sur iPhone : touche <b>Partager</b> (le carré avec la flèche) → <b>Sur l'écran d'accueil</b>, puis ouvre l'appli depuis sa nouvelle icône. Le bouton pour activer les notifications apparaîtra ici.</div>
-    </div>
-  );
+    const k = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', k); document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
+  }, [onClose]);
   return (
-    <button type="button" className="btn main full" onClick={async () => { const r = await enablePush(); setSt(r.ok ? 'on' : 'denied'); }}>
-      🔔 Activer les notifications (réservations, messages, rappels)
-    </button>
+    <div className="dv-sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <header><button type="button" className="dv-iconbtn" onClick={onClose} aria-label="Retour"><Ico n="back" /></button><b>{title}</b><span /></header>
+      <div className="dv-sheet-body">{children}</div>
+    </div>
   );
 }
 
-function Home({ data, pending, act, go }) {
+const SHEETS = {
+  qr: ['Mon QR code et mon lien'], course: ['Ajouter une course'], depense: ['Ajouter une dépense'],
+  abonnement: ['Mon abonnement'], verif: ['Vérification du compte'], parrainage: ['Parrainage'],
+  identite: ['Identité'], entreprise: ['Entreprise'], activite: ['Carte pro et activité'], vehicules: ['Véhicules'],
+  tarifs: ['Mes tarifs'], rentabilite: ['Rentabilité des courses'], client: ['Mode client et objectif'],
+  suivi: ['Suivi du véhicule'], alertes: ['Alertes et rappels'], hotels: ['Hôtels et établissements'], equipe: ['Équipe et flotte'], voiture: ['Écran de la voiture'],
+};
+
+function SheetBody({ id, data, act, close }) {
+  if (id === 'qr') return <QrSheet data={data} />;
+  if (id === 'course') return <QuickRide act={act} close={close} />;
+  if (id === 'depense') return <ExpenseForm data={data} act={act} done={close} />;
+  if (id === 'abonnement') return <BillingCard b={data.billing} />;
+  if (id === 'verif') return <VerifyCard v={data.verification} reload={() => act({ action: 'noop' })} />;
+  if (id === 'parrainage') return <ReferralCard b={data.billing} act={act} />;
+  if (id === 'suivi') return <VehicleCard data={data} act={act} />;
+  if (id === 'alertes') return <AlertsCard data={data} act={act} />;
+  if (id === 'equipe') return <Team data={data} act={act} />;
+  if (id === 'hotels') return <HotelsSheet data={data} act={act} />;
+  if (id === 'voiture') return <CarLinkSheet data={data} act={act} />;
+  return <ProfileForm section={id} data={data} act={act} close={close} />;
+}
+
+// ---------------- Accueil ----------------
+function useSetup(data) {
+  const [push, setPush] = useState('on');
+  useEffect(() => { pushState().then(setPush); }, []);
+  const p = data.profile; const b = data.billing; const v = data.verification;
+  const steps = [
+    ['entreprise', 'Entreprise et SIRET', Boolean(p.company?.siret), 'building'],
+    ['activite', 'Carte professionnelle', Boolean(p.vtcCard), 'id'],
+    ['vehicules', 'Véhicule', p.vehicles.length > 0, 'car'],
+    ['verif', 'Vérification du compte', v?.status === 'verified' || v?.status === 'pending', 'shield'],
+    ['alertes', 'Notifications sur ce téléphone', push === 'on', 'bell'],
+  ];
+  if (b?.stripeReady) steps.unshift(['abonnement', 'Activer mon mois offert', !b.locked, 'card']);
+  return steps;
+}
+
+function Home({ data, pending, act, go, open }) {
   const { day, profile } = data;
-  const [adding, setAdding] = useState(false);
+  const steps = useSetup(data);
+  const todo = steps.filter((s) => !s[2]);
   const pct = Math.min(100, Math.round((day.total / (profile.goal || 1)) * 100));
   const upcoming = data.bookings.filter((b) => ['accepted', 'enroute', 'arrived'].includes(b.status)).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return (
     <>
-      <PushBanner />
-      <div className="card">
-        <div className="label">Aujourd'hui</div>
-        <div className="row" style={{ alignItems: 'baseline' }}><div className="num" style={{ fontSize: 44 }}>{euros(day.total)}</div><div className="muted">/ {profile.goal} €</div></div>
-        <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-        <div className="muted small" style={{ marginTop: 8 }}>{day.count} course{day.count > 1 ? 's' : ''} · facturé ce mois : {euros(data.stats.monthInvoiced)}</div>
-        {!adding ? (
-          <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn light grow" onClick={() => setAdding(true)}>+ Course</button>
-            {day.count > 0 && <button className="btn grow" onClick={() => act({ action: 'undo' })}>Annuler</button>}
+      {data.billing?.locked && <ActivateCard b={data.billing} />}
+      {todo.length > 0 && (
+        <section className="dv-card">
+          <div className="dv-card-h"><b>Pour bien démarrer</b><span className="dv-count">{steps.length - todo.length}/{steps.length}</span></div>
+          <div className="dv-progress"><i style={{ width: `${((steps.length - todo.length) / steps.length) * 100}%` }} /></div>
+          <div className="dv-list">
+            {todo.slice(0, 4).map(([k, l, , ic]) => (
+              <button type="button" key={k} className="dv-row" onClick={() => open(k)}><span className="dv-row-ico warn"><Ico n={ic} /></span><span className="dv-row-t">{l}</span><Ico n="chev" /></button>
+            ))}
           </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginTop: 12 }}>
-            {[10, 15, 20, 25, 30, 40, 50, 70].map((v) => <button key={v} className="btn small" onClick={() => { act({ action: 'ride', amount: v, from: 'phone' }); setAdding(false); }}>{v} €</button>)}
-          </div>
-        )}
-      </div>
-      {pending.length > 0 && (
-        <div className="card hi">
-          <div className="label" style={{ color: 'var(--accent)' }}>{pending.length} demande{pending.length > 1 ? 's' : ''} à accepter</div>
-          <BookingLine b={pending[0]} />
-          <button className="btn main full" style={{ marginTop: 10 }} onClick={() => go('resa')}>Voir et répondre</button>
-        </div>
+        </section>
       )}
-      <div className="card">
-        <div className="label">Prochaines courses</div>
-        {upcoming.length === 0 && <div className="muted" style={{ marginTop: 6 }}>Aucune pour l'instant.</div>}
-        {upcoming.slice(0, 3).map((b) => <BookingLine key={b.id} b={b} />)}
+
+      {pending.length > 0 && (
+        <section className="dv-card dv-alert">
+          <div className="dv-card-h"><b>{pending.length} demande{pending.length > 1 ? 's' : ''} à accepter</b><span className="dv-pill orange">Nouveau</span></div>
+          <RideRow b={pending[0]} />
+          <button className="btn main full" onClick={() => go('resa')}>Voir et répondre</button>
+        </section>
+      )}
+
+      <section className="dv-card dv-today">
+        <div className="dv-card-h"><span className="dv-muted">Aujourd’hui</span><span className="dv-muted">Objectif {profile.goal} €</span></div>
+        <div className="dv-big">{euros(day.total)}</div>
+        <div className="dv-progress"><i style={{ width: `${pct}%` }} /></div>
+        <div className="dv-stats">
+          <div><b>{day.count}</b><span>course{day.count > 1 ? 's' : ''}</span></div>
+          <div><b>{data.car?.today?.km ?? 0} km</b><span>roulés</span></div>
+          <div><b>{pct} %</b><span>de l’objectif</span></div>
+        </div>
+        <div className="dv-actions">
+          <button className="btn light grow" onClick={() => open('course')}><Ico n="plus" />Course</button>
+          {day.count > 0 && <button className="btn grow" onClick={() => act({ action: 'undo' })}>Annuler la dernière</button>}
+        </div>
+      </section>
+
+      <section className="dv-card">
+        <div className="dv-card-h"><b>Prochaines courses</b>{upcoming.length > 0 && <button type="button" className="dv-link" onClick={() => go('resa')}>Tout voir</button>}</div>
+        {upcoming.length === 0 ? <p className="dv-empty">Aucune course prévue. Partage ton QR code pour que tes clients te réservent.</p> : upcoming.slice(0, 3).map((b) => <RideRow key={b.id} b={b} />)}
+      </section>
+
+      <div className="dv-shortcuts">
+        <button type="button" onClick={() => open('qr')}><Ico n="qr" /><span>Mon QR</span></button>
+        <button type="button" onClick={() => go('docs')}><Ico n="receipt" /><span>Facture</span></button>
+        <button type="button" onClick={() => open('depense')}><Ico n="euro" /><span>Dépense</span></button>
+        <button type="button" onClick={() => open('suivi')}><Ico n="car" /><span>Véhicule</span></button>
       </div>
     </>
   );
 }
 
-function BookingLine({ b }) {
+const PILL = { pending: ['À accepter', 'orange'], accepted: ['Confirmée', 'mint'], enroute: ['En route', 'mint'], arrived: ['Sur place', 'mint'], done: ['Terminée', ''], refused: ['Refusée', 'red'], cancelled: ['Annulée', 'red'] };
+
+function RideRow({ b }) {
+  const [l, c] = PILL[b.status] || ['', ''];
   return (
-    <div style={{ marginTop: 8 }}>
-      <div style={{ fontSize: 17, fontWeight: 600 }}>{fmtDate(b.date)} · {b.time} · {b.name}{b.price ? ` · ${b.price} €` : ''}</div>
-      <div className="muted small">{b.from} → {b.to}{b.min ? ` · ${b.min} min · ${String(b.km).replace('.', ',')} km` : ''}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.flight ? ` · vol/train ${b.flight}` : ''}{b.weekly ? ' · chaque semaine' : ''}{b.lang === 'en' ? ' · EN' : ''}</div>
-      {b.note && <div className="muted small">« {b.note} »</div>}
+    <div className="dv-ride">
+      <div className="dv-ride-time"><b>{b.time}</b><span>{b.date === new Date().toLocaleDateString('fr-CA') ? 'Auj.' : fmtDate(b.date).split(' ').slice(0, 2).join(' ')}</span></div>
+      <div className="dv-ride-main">
+        <div className="dv-ride-top"><b>{b.name}</b>{b.price ? <span className="dv-price">{b.price} €</span> : null}</div>
+        <div className="dv-route"><span><i />{b.from}</span><span><i className="to" />{b.to}</span></div>
+        <div className="dv-chips">
+          {l && <span className={`dv-pill ${c}`}>{l}</span>}
+          {b.min ? <span className="dv-chip">{b.min} min · {String(b.km).replace('.', ',')} km</span> : null}
+          {b.passengers > 1 && <span className="dv-chip">{b.passengers} pers.</span>}
+          {b.flight && <span className="dv-chip">{b.flight}</span>}
+          {b.weekly && <span className="dv-chip">Chaque semaine</span>}
+        </div>
+        {b.note && <div className="dv-note">« {b.note} »</div>}
+      </div>
+    </div>
+  );
+}
+
+function BookingLine({ b }) { return <RideRow b={b} />; }
+
+function QuickRide({ act, close }) {
+  const [v, setV] = useState('');
+  const add = async (amount) => { if (await act({ action: 'ride', amount, from: 'phone' })) close(); };
+  return (
+    <div className="col">
+      <p className="dv-muted">Une course faite hors de l’appli (plateforme, client de passage). Elle compte dans ta journée.</p>
+      <div className="dv-amounts">{[10, 15, 20, 25, 30, 40, 50, 70].map((x) => <button key={x} type="button" onClick={() => add(x)}>{x} €</button>)}</div>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); if (Number(v) > 0) add(Number(String(v).replace(',', '.'))); }}>
+        <label className="field grow">Autre montant (€)<input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} /></label>
+        <button className="btn main" style={{ alignSelf: 'flex-end' }}>Ajouter</button>
+      </form>
+    </div>
+  );
+}
+
+function QrSheet({ data }) {
+  const [qr, setQr] = useState('');
+  const [copied, setCopied] = useState(false);
+  const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.profile.slug}` : '';
+  useEffect(() => { if (link) QRCode.toDataURL(`${link}?src=qr`, { margin: 1, width: 480 }).then(setQr).catch(() => {}); }, [link]);
+  const share = () => { if (navigator.share) navigator.share({ title: `Réserver ${data.profile.firstName}`, url: link }).catch(() => {}); else { navigator.clipboard?.writeText(link); setCopied(true); } };
+  return (
+    <div className="col" style={{ alignItems: 'stretch' }}>
+      <div className="dv-qr">{qr ? <img src={qr} alt="QR code de réservation" /> : <i />}<b>{data.profile.firstName} {data.profile.lastName}</b><span>Scannez pour réserver</span></div>
+      <div className="dv-linkbox"><span>{link}</span></div>
+      <div className="row">
+        <button type="button" className="btn main grow" onClick={share}><Ico n="share" />{copied ? 'Lien copié' : 'Partager'}</button>
+        <a className="btn grow" href={`https://wa.me/?text=${encodeURIComponent(`Réservez-moi directement ici : ${link}`)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+      </div>
+      <a className="btn ghost full" href="/carte">Imprimer ma carte QR / NFC</a>
+      <p className="dv-muted small">Colle ce QR code dans ta voiture : chaque client qui le scanne peut te réserver directement la prochaine fois.</p>
     </div>
   );
 }
@@ -254,188 +389,200 @@ function BookingChat({ b, act }) {
 }
 
 function Week({ data }) {
-  const days = [...Array(7)].map((_, i) => { const d = new Date(`${data.today}T12:00`); d.setDate(d.getDate() + i); return d.toLocaleDateString('fr-CA'); });
+  const days = [...Array(14)].map((_, i) => { const d = new Date(`${data.today}T12:00`); d.setDate(d.getDate() + i); return d.toLocaleDateString('fr-CA'); });
+  const [sel, setSel] = useState(data.today);
   const rides = data.bookings.filter((b) => ['accepted', 'enroute', 'arrived', 'pending'].includes(b.status));
-  return days.map((d) => {
-    const list = rides.filter((b) => b.date === d).sort((a, b) => a.time.localeCompare(b.time));
-    const total = list.filter((b) => b.status !== 'pending').reduce((s, b) => s + Number(b.price || 0), 0);
-    return (
-      <div key={d} className="card">
-        <div className="row"><span className="grow" style={{ fontWeight: 700, textTransform: 'capitalize' }}>{d === data.today ? "Aujourd'hui" : fmtDate(d)}</span><span className="muted small">{list.length ? `${list.length} course${list.length > 1 ? 's' : ''}${total ? ` · ${euros(total)}` : ''}` : 'Libre'}</span></div>
-        {list.map((b) => (
-          <div key={b.id} className="row small" style={{ marginTop: 6, gap: 8 }}>
-            <span className="num" style={{ width: 48 }}>{b.time}</span>
-            <span className="grow" style={{ minWidth: 0 }}>{b.name} · {b.from} → {b.to}</span>
-            <span style={{ color: b.status === 'pending' ? 'var(--orange)' : 'var(--accent)', fontWeight: 700 }}>{b.status === 'pending' ? 'à accepter' : b.price ? `${b.price} €` : ''}</span>
-          </div>
-        ))}
+  const list = rides.filter((b) => b.date === sel).sort((a, b) => a.time.localeCompare(b.time));
+  const total = list.filter((b) => b.status !== 'pending').reduce((s, b) => s + Number(b.price || 0), 0);
+  return (
+    <>
+      <div className="dv-days" role="tablist" aria-label="Jours">
+        {days.map((d) => {
+          const dt = new Date(`${d}T12:00`); const n = rides.filter((b) => b.date === d).length;
+          return (
+            <button key={d} type="button" role="tab" aria-selected={sel === d} className={sel === d ? 'on' : ''} onClick={() => setSel(d)}>
+              <span>{dt.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</span><b>{dt.getDate()}</b><i className={n ? 'has' : ''}>{n || ''}</i>
+            </button>
+          );
+        })}
       </div>
-    );
-  });
+      <div className="dv-card">
+        <div className="dv-card-h"><b style={{ textTransform: 'capitalize' }}>{sel === data.today ? 'Aujourd’hui' : new Date(`${sel}T12:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</b><span className="dv-muted">{list.length ? `${list.length} course${list.length > 1 ? 's' : ''}${total ? ` · ${euros(total)}` : ''}` : 'Journée libre'}</span></div>
+        {list.length === 0 ? <p className="dv-empty">Aucune course ce jour-là.</p> : list.map((b) => <RideRow key={b.id} b={b} />)}
+      </div>
+    </>
+  );
 }
 
 function Bookings({ data, act, openDoc }) {
   const [prices, setPrices] = useState({});
   const approach = useApproach(data.bookings.filter((b) => b.status === 'pending'));
-  const [qr, setQr] = useState('');
   const [filter, setFilter] = useState('open');
-  const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.profile.slug}` : '';
-  useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 320 }).then(setQr).catch(() => {}); }, [link]);
-  const share = () => { if (navigator.share) navigator.share({ title: `Réserver ${data.profile.firstName}`, url: link }).catch(() => {}); else navigator.clipboard?.writeText(link); };
-  const list = filter === 'week' ? [] : data.bookings.filter((b) => (filter === 'open' ? OPEN.includes(b.status) : !OPEN.includes(b.status)));
+  const list = filter === 'week' ? [] : data.bookings.filter((b) => (filter === 'open' ? OPEN.includes(b.status) : !OPEN.includes(b.status))).sort((a, b) => (filter === 'open' ? 1 : -1) * `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const go = (b) => {
     if (!navigator.geolocation) return act({ action: 'enroute', id: b.id });
     navigator.geolocation.getCurrentPosition((pos) => act({ action: 'enroute', id: b.id, lat: pos.coords.latitude, lon: pos.coords.longitude }), () => act({ action: 'enroute', id: b.id }), { timeout: 8000 });
   };
+  const SRC = { nfc: 'Carte NFC', qr: 'QR code', client: 'Espace client', link: 'Lien' };
   return (
     <>
-      <div className="section-title">Réservations</div>
-      <div className="seg">{[['open', 'À venir'], ['week', 'Semaine'], ['past', 'Historique']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}</div>
+      <h1 className="dv-h1">Courses</h1>
+      <div className="seg">{[['open', 'À venir'], ['week', 'Agenda'], ['past', 'Historique']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}</div>
       {filter === 'week' && <Week data={data} />}
-      {filter !== 'week' && list.length === 0 && <div className="muted">Rien ici pour l'instant.</div>}
+      {filter !== 'week' && list.length === 0 && <div className="dv-card"><p className="dv-empty">{filter === 'open' ? 'Aucune course à venir. Les réservations de tes clients et des hôtels arriveront ici.' : 'Pas encore d’historique.'}</p></div>}
       {list.map((b) => (
-        <div key={b.id} className={`card${b.status === 'pending' ? ' hi' : ''}`}>
-          <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{b.offer ? 'Offre à prendre' : STATUS[b.status]}</span><span className="muted small">{b.partner ? b.partner.name : ({ nfc: 'Carte NFC', qr: 'QR code', client: 'Appli client' }[b.source] || 'Lien')}</span></div>
-          <BookingLine b={b} />
-          <div className="muted small">{b.phone}{b.bon ? ` · Bon ${b.bon.num}` : ''}</div>
+        <section key={b.id} className={`dv-card${b.status === 'pending' ? ' dv-alert' : ''}`}>
+          <div className="dv-card-h"><span className="dv-muted">{b.offer ? 'Offre d’un établissement' : b.partner ? b.partner.name : SRC[b.source] || 'Réservation'}</span>{b.bon && <span className="dv-muted">Bon {b.bon.num}</span>}</div>
+          <RideRow b={b} />
+          {b.phone && <div className="dv-muted small">{b.phone}</div>}
           {b.offer && (
             <>
-              <div className="warn" style={{ marginTop: 8 }}>Offre de {b.partner?.name} · client {b.name}{b.room ? `, ch. ${b.room}` : ''} · réponds avant {new Date(b.offer.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, sinon elle passe au chauffeur suivant.</div>
+              <div className="warn">Client {b.name}{b.room ? `, ch. ${b.room}` : ''}. Réponds avant {new Date(b.offer.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, sinon l’offre passe au chauffeur suivant.</div>
               <Profit b={b} price={b.estimate} approach={approach[b.id]} rates={data.profile.rates} />
-              <div className="row" style={{ marginTop: 10 }}>
+              <div className="dv-actions">
                 <button className="btn main grow" onClick={() => act({ action: 'offer', id: b.id, accept: true })}>Je prends{b.estimate ? ` · ${b.estimate} €` : ''}</button>
-                <button className="btn danger grow" onClick={() => act({ action: 'offer', id: b.id, accept: false })}>Je passe</button>
+                <button className="btn grow" onClick={() => act({ action: 'offer', id: b.id, accept: false })}>Je passe</button>
               </div>
             </>
           )}
           {b.status === 'pending' && !b.offer && (
             <>
               <Profit b={b} price={prices[b.id] ?? b.estimate} approach={approach[b.id]} rates={data.profile.rates} />
-              <label className="field" style={{ marginTop: 10 }}>Prix de la course (€){b.estimate ? ` · estimé ${b.estimate} €` : ''}<input inputMode="numeric" placeholder={b.estimate ? String(b.estimate) : 'ex. 32'} value={prices[b.id] ?? ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} /></label>
-              <div className="row" style={{ marginTop: 10 }}>
+              <label className="field">Prix de la course (€){b.estimate ? ` · estimé ${b.estimate} €` : ''}<input inputMode="numeric" placeholder={b.estimate ? String(b.estimate) : 'ex. 32'} value={prices[b.id] ?? ''} onChange={(e) => setPrices({ ...prices, [b.id]: e.target.value.replace(/\D/g, '') })} /></label>
+              <div className="dv-actions">
                 <button className="btn main grow" onClick={() => act({ action: 'accept', id: b.id, price: prices[b.id] })}>Accepter</button>
-                <button className="btn danger grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
+                <button className="btn grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
               </div>
-              <button className="btn ghost full small" style={{ marginTop: 8 }} onClick={() => openDoc('devis', { ...b, price: prices[b.id] || b.price })}>Faire un devis</button>
-              {(() => {
-                const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
-                return mates.length > 0 && (
-                  <select className="btn ghost small full" style={{ marginTop: 8 }} value="" onChange={(e) => e.target.value && act({ action: 'transfer', id: b.id, toDriverId: e.target.value })}>
-                    <option value="">Pas dispo ? Confier à un collègue…</option>
-                    {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                  </select>
-                );
-              })()}
+              <div className="dv-actions">
+                <button className="btn ghost small grow" onClick={() => openDoc('devis', { ...b, price: prices[b.id] || b.price })}>Faire un devis</button>
+                {(() => {
+                  const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
+                  return mates.length > 0 && (
+                    <select className="btn ghost small grow" value="" onChange={(e) => e.target.value && act({ action: 'transfer', id: b.id, toDriverId: e.target.value })}>
+                      <option value="">Confier à un collègue</option>
+                      {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </select>
+                  );
+                })()}
+              </div>
             </>
           )}
           {['accepted', 'enroute', 'arrived'].includes(b.status) && (
-            <div className="col" style={{ gap: 8, marginTop: 10 }}>
-              <div className="row">
+            <>
+              <div className="dv-actions">
                 {b.status === 'accepted' && <button className="btn main grow" onClick={() => go(b)}>Je pars le chercher</button>}
                 {b.status === 'enroute' && <button className="btn main grow" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>}
-                {b.status !== 'arrived' && <a className="btn grow" href={`tel:${b.phone}`}>Appeler</a>}
+                {b.status !== 'arrived' && b.phone && <a className="btn grow" href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
               </div>
               {b.status === 'arrived' && (
                 <>
                   <label className="field">{data.profile.company.kind === 'taxi' ? 'Montant au taximètre (€)' : 'Prix final (€)'}<input id={`final-${b.id}`} inputMode="decimal" defaultValue={b.price ?? ''} /></label>
-                  <div className="label">Course terminée : payée en</div>
-                  <div className="row">
+                  <div className="dv-muted small">Course terminée, payée en :</div>
+                  <div className="dv-actions">
                     {[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow small" onClick={() => act({ action: 'done', id: b.id, payment: k, price: (document.getElementById(`final-${b.id}`)?.value || '').replace(',', '.') })}>{l}</button>)}
                   </div>
                 </>
               )}
-              <a className="btn ghost small" href={`/bon?id=${b.id}`}>Bon de commande {b.bon?.num}</a>
-              {b.status === 'enroute' && <div className="muted small">Ta position est partagée avec le client tant que cette page reste ouverte.</div>}
-            </div>
+              <a className="btn ghost small full" href={`/bon?id=${b.id}`}>Bon de commande {b.bon?.num}</a>
+              {b.status === 'enroute' && <div className="dv-muted small">Ta position est partagée avec le client tant que l’appli reste ouverte.</div>}
+            </>
           )}
           {b.status === 'done' && (
-            <div className="row" style={{ marginTop: 10 }}>
-              {b.noteNum ? <a className="btn grow" href={`/doc?n=${encodeURIComponent(b.noteNum)}`}>Note {b.noteNum}</a> : <button className="btn grow" onClick={() => openDoc('facture', b)}>Faire la note</button>}
-              {b.bon && <a className="btn ghost grow" href={`/bon?id=${b.id}`}>Bon de commande</a>}
+            <div className="dv-actions">
+              {b.noteNum ? <a className="btn grow small" href={`/doc?n=${encodeURIComponent(b.noteNum)}`}>Note {b.noteNum}</a> : <button className="btn grow small" onClick={() => openDoc('facture', b)}>Faire la note</button>}
+              {b.bon && <a className="btn ghost grow small" href={`/bon?id=${b.id}`}>Bon de commande</a>}
             </div>
           )}
           <BookingChat b={b} act={act} />
-        </div>
+        </section>
       ))}
-      <div className="card" style={{ background: 'var(--text)', color: '#07090b' }}>
-        <div style={{ fontWeight: 700 }}>Ton lien de réservation</div>
-        <div className="small" style={{ color: '#3d4652', wordBreak: 'break-all' }}>{link}</div>
-        {qr && <img src={qr} alt="QR code de réservation" style={{ width: 170, height: 170, display: 'block', margin: '12px auto' }} />}
-        <div className="row">
-          <button className="btn grow" style={{ background: '#07090b', color: '#f4f6f8' }} onClick={share}>Partager</button>
-          <a className="btn grow" style={{ background: '#e3e8ee', color: '#07090b' }} href="/carte">Carte QR / NFC</a>
-        </div>
-      </div>
     </>
   );
 }
 
 // ---------------- Clients ----------------
 function Clients({ data }) {
+  const [q, setQ] = useState('');
+  const list = data.clients.filter((c) => `${c.name} ${c.phone} ${c.route}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <div className="section-title">Mes clients</div>
-      <div className="muted small">Les clients qui t'ont réservé en direct, du plus fidèle au moins fidèle.</div>
-      {data.clients.length === 0 && <div className="muted">Tes clients apparaîtront ici après leur première réservation.</div>}
-      {data.clients.map((c) => (
-        <div key={c.phone || c.name} className="card row" style={{ gap: 12 }}>
-          <div className="num" style={{ width: 42, height: 42, borderRadius: 99, background: 'var(--chip)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(c.name || '?')[0].toUpperCase()}</div>
-          <div className="grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 600 }}>{c.name}</div><div className="muted small">{c.route}</div>{c.spent > 0 && <div className="muted small">{euros(c.spent)} au total</div>}</div>
-          <div className="col" style={{ gap: 6, alignItems: 'flex-end' }}><span className="small" style={{ color: 'var(--accent)', fontWeight: 700 }}>{c.count} résa{c.count > 1 ? 's' : ''}</span><a className="btn small" href={`tel:${c.phone}`}>Appeler</a></div>
+      <h1 className="dv-h1">Clients</h1>
+      {data.clients.length > 0 && <input className="dv-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un client" aria-label="Rechercher un client" />}
+      {data.clients.length === 0 ? <div className="dv-card"><p className="dv-empty">Tes clients apparaîtront ici après leur première réservation directe.</p></div> : (
+        <div className="dv-card dv-list">
+          {list.map((c) => (
+            <div key={c.phone || c.name} className="dv-row static">
+              <span className="dv-avatar">{(c.name || '?')[0].toUpperCase()}</span>
+              <span className="dv-row-t"><b>{c.name}</b><small>{c.count} réservation{c.count > 1 ? 's' : ''}{c.spent > 0 ? ` · ${euros(c.spent)}` : ''}{c.route ? ` · ${c.route}` : ''}</small></span>
+              {c.phone && <a className="dv-iconbtn" href={`tel:${c.phone}`} aria-label={`Appeler ${c.name}`}><Ico n="phone" /></a>}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </>
   );
 }
 
-// ---------------- Devis & factures ----------------
-function Docs({ data, act, draft, setDraft, openDoc }) {
+// ---------------- Argent : factures, devis, dépenses, chiffre ----------------
+function Docs({ data, act, draft, setDraft, openDoc, open }) {
   const [filter, setFilter] = useState('facture');
   const vat = data.profile.company?.vat === 'assujetti' ? 10 : 0;
   const list = ['facture', 'devis'].includes(filter) ? data.docs.filter((x) => (filter === 'devis' ? x.type === 'devis' : x.type !== 'devis')) : [];
   const due = data.docs.filter((x) => x.type !== 'devis' && x.type !== 'avoir' && x.status !== 'payée').reduce((s, x) => s + x.totalTTC, 0);
+  const month = data.today.slice(0, 7);
+  const spent = data.expenses.filter((e) => e.date.startsWith(month)).reduce((a, e) => a + e.amount, 0);
   const exportCsv = () => {
     const rows = [['Numéro', 'Type', 'Date', 'Client', 'SIRET client', 'Total HT', 'TVA', 'Total TTC', 'Statut'], ...data.docs.map((x) => [x.num, x.type, x.date, x.client.name, x.client.siret, x.totalHT, x.tva, x.totalTTC, x.status].map((v) => String(v ?? '').replace('.', ',')))];
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
-    a.download = `hmz-devis-factures-${data.today}.csv`; a.click();
+    a.download = `factures-${data.today}.csv`; a.click();
   };
   if (draft) return <DocEditor draft={draft} setDraft={setDraft} vat={vat} act={act} />;
   return (
     <>
-      <div className="section-title">Devis & factures</div>
-      <div className="row">
-        <button className="btn main grow" onClick={() => openDoc('facture')}>Nouvelle facture</button>
-        <button className="btn grow" onClick={() => openDoc('devis')}>Nouveau devis</button>
-      </div>
+      <h1 className="dv-h1">Argent</h1>
+      <section className="dv-card dv-today">
+        <span className="dv-muted">Encaissé ce mois</span>
+        <div className="dv-big">{euros(data.revenue?.[0]?.total || 0)}</div>
+        <div className="dv-stats">
+          <div><b>{euros(due)}</b><span>à encaisser</span></div>
+          <div><b>{euros(spent)}</b><span>dépenses du mois</span></div>
+        </div>
+        <div className="dv-actions">
+          <button className="btn main grow" onClick={() => openDoc('facture')}><Ico n="plus" />Facture</button>
+          <button className="btn grow" onClick={() => openDoc('devis')}>Devis</button>
+          <button className="btn grow" onClick={() => open('depense')}>Dépense</button>
+        </div>
+      </section>
       {(data.partners || []).filter((x) => x.status === 'accepted' && x.monthly_billing).map((x) => (
-        <div key={x.id} className="card row" style={{ gap: 10 }}>
-          <div className="grow"><div style={{ fontWeight: 600 }}>{x.name}</div><div className="muted small">Facturé au mois : toutes les courses terminées pas encore facturées.</div></div>
+        <div key={x.id} className="dv-card dv-row static">
+          <span className="dv-row-t"><b>{x.name}</b><small>Toutes les courses terminées pas encore facturées</small></span>
           <button className="btn small" onClick={() => act({ action: 'billPartner', partnerId: x.id })}>Facture du mois</button>
         </div>
       ))}
-      <div className="row"><span className="muted small grow">Reste à encaisser : {euros(due)}</span><button className="btn ghost small" onClick={exportCsv} disabled={!data.docs.length}>Export comptable</button></div>
       <div className="seg">
         {[['facture', 'Factures'], ['devis', 'Devis'], ['depenses', 'Dépenses'], ['chiffre', 'Chiffre']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
       </div>
-      {filter === 'depenses' && <Expenses data={data} act={act} />}
+      {filter === 'depenses' && <ExpenseList data={data} act={act} />}
       {filter === 'chiffre' && <Revenue data={data} />}
-      {['facture', 'devis'].includes(filter) && list.length === 0 && <div className="muted">Aucun document. Astuce : depuis une réservation, « Facturer » ou « Faire un devis » remplit tout tout seul.</div>}
-      {list.map((x) => (
-        <div key={x.num} className="card">
-          <div className="row"><span className="muted small grow" style={{ fontWeight: 700 }}>{x.num} · {fmtDate(x.date)}</span><span className="num" style={{ fontSize: 18 }}>{euros(x.totalTTC)}</span></div>
-          <div style={{ fontWeight: 600 }}>{x.client.name}</div>
-          <div className="muted small">{x.lines[0]?.label}{x.lines.length > 1 ? ` (+${x.lines.length - 1})` : ''}</div>
-          <div className="status" style={{ color: x.status === 'payée' || x.status === 'accepté' ? 'var(--accent)' : x.status === 'refusé' ? 'var(--red)' : 'var(--orange)', marginTop: 4 }}>{x.status}{x.fromDevis ? ` · depuis ${x.fromDevis}` : ''}</div>
-          <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
-            <a className="btn grow small" href={`/doc?n=${encodeURIComponent(x.num)}`}>Voir / PDF</a>
-            {x.type !== 'devis' && <button className={`btn grow small${x.status === 'payée' ? ' main' : ''}`} onClick={() => act({ action: 'docStatus', num: x.num })}>{x.status === 'payée' ? 'Payée ✓' : 'Marquer payée'}</button>}
-            {x.type === 'devis' && x.status === 'envoyé' && <button className="btn main grow small" onClick={() => act({ action: 'convert', num: x.num })}>Accepté → facture</button>}
-            {x.type === 'devis' && x.status === 'envoyé' && <button className="btn danger small" onClick={() => act({ action: 'docStatus', num: x.num, status: 'refusé' })}>Refusé</button>}
-          </div>
+      {['facture', 'devis'].includes(filter) && (list.length === 0 ? <div className="dv-card"><p className="dv-empty">Aucun document. Depuis une course terminée, « Faire la note » remplit tout automatiquement.</p></div> : (
+        <div className="dv-card dv-list">
+          {list.map((x) => (
+            <div key={x.num} className="dv-doc">
+              <div className="dv-doc-top"><span className="dv-row-t"><b>{x.client.name}</b><small>{x.num} · {fmtDate(x.date)}</small></span><b className="dv-price">{euros(x.totalTTC)}</b></div>
+              <div className="dv-actions">
+                <span className={`dv-pill ${x.status === 'payée' || x.status === 'accepté' ? 'mint' : x.status === 'refusé' ? 'red' : 'orange'}`}>{x.status}</span>
+                <a className="btn small ghost" href={`/doc?n=${encodeURIComponent(x.num)}`}>PDF</a>
+                {x.type !== 'devis' && x.status !== 'payée' && <button className="btn small" onClick={() => act({ action: 'docStatus', num: x.num })}>Marquer payée</button>}
+                {x.type === 'devis' && x.status === 'envoyé' && <button className="btn main small" onClick={() => act({ action: 'convert', num: x.num })}>Accepté → facture</button>}
+                {x.type === 'devis' && x.status === 'envoyé' && <button className="btn small" onClick={() => act({ action: 'docStatus', num: x.num, status: 'refusé' })}>Refusé</button>}
+              </div>
+            </div>
+          ))}
         </div>
       ))}
+      {data.docs.length > 0 && <button className="btn ghost small full" onClick={exportCsv}>Export pour le comptable (CSV)</button>}
     </>
   );
 }
@@ -493,33 +640,44 @@ function DocEditor({ draft, setDraft, vat, act }) {
 const CATS = [['carburant', 'Carburant'], ['recharge', 'Recharge'], ['peage', 'Péage'], ['parking', 'Parking'], ['entretien', 'Entretien'], ['lavage', 'Lavage'], ['assurance', 'Assurance'], ['telephone', 'Téléphone'], ['autre', 'Autre']];
 const monthName = (m) => new Date(`${m}-15`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
-function Expenses({ data, act }) {
+function ExpenseForm({ data, act, done }) {
   const [f, setF] = useState({ category: 'carburant', amount: '', note: '', date: data.today });
+  return (
+    <form className="col" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'expense', ...f })) done?.(); }}>
+      <div className="dv-chipset">{CATS.map(([k, l]) => <button type="button" key={k} className={f.category === k ? 'on' : ''} onClick={() => setF({ ...f, category: k })}>{l}</button>)}</div>
+      <div className="row">
+        <label className="field grow">Montant (€)<input required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus /></label>
+        <label className="field grow">Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      </div>
+      <label className="field">Note (facultatif)<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
+      <button className="btn main big full">Ajouter la dépense</button>
+    </form>
+  );
+}
+
+function ExpenseList({ data, act }) {
   const month = data.today.slice(0, 7);
   const cur = data.expenses.filter((e) => e.date.startsWith(month));
   const byCat = CATS.map(([k, l]) => [l, cur.filter((e) => e.category === k).reduce((a, e) => a + e.amount, 0)]).filter((x) => x[1] > 0);
   return (
     <>
-      <form className="card col" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'expense', ...f })) setF({ ...f, amount: '', note: '' }); }}>
-        <div className="label">Ajouter une dépense</div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{CATS.map(([k, l]) => <button type="button" key={k} className={`btn small${f.category === k ? ' main' : ''}`} onClick={() => setF({ ...f, category: k })}>{l}</button>)}</div>
-        <div className="row">
-          <label className="field grow">Montant (€)<input required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
-          <label className="field grow">Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      {byCat.length > 0 && (
+        <div className="dv-card">
+          <div className="dv-card-h"><b>Ce mois-ci</b><b>{euros(cur.reduce((a, e) => a + e.amount, 0))}</b></div>
+          {byCat.map(([l, v]) => <div key={l} className="dv-kv"><span>{l}</span><b>{euros(v)}</b></div>)}
         </div>
-        <label className="field">Note (facultatif)<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
-        <button className="btn main full">Ajouter</button>
-      </form>
-      <div className="card">
-        <div className="label">Ce mois-ci : {euros(cur.reduce((a, e) => a + e.amount, 0))}</div>
-        {byCat.map(([l, v]) => <div key={l} className="row small"><span className="grow">{l}</span><b>{euros(v)}</b></div>)}
-      </div>
-      {data.expenses.slice(0, 40).map((e) => (
-        <div key={e.id} className="card row" style={{ gap: 10 }}>
-          <div className="grow"><div style={{ fontWeight: 600 }}>{CATS.find((c) => c[0] === e.category)?.[1]} · {euros(e.amount)}</div><div className="muted small">{fmtDate(e.date)}{e.note ? ` · ${e.note}` : ''}</div></div>
-          <button className="btn danger small" onClick={() => act({ action: 'expenseDelete', expenseId: e.id })} aria-label="Supprimer">×</button>
+      )}
+      {data.expenses.length === 0 ? <div className="dv-card"><p className="dv-empty">Aucune dépense. Ajoute carburant, péages ou entretien pour suivre ce qu’il te reste.</p></div> : (
+        <div className="dv-card dv-list">
+          {data.expenses.slice(0, 40).map((e) => (
+            <div key={e.id} className="dv-row static">
+              <span className="dv-row-t"><b>{CATS.find((c) => c[0] === e.category)?.[1]}</b><small>{fmtDate(e.date)}{e.note ? ` · ${e.note}` : ''}</small></span>
+              <b className="dv-price">{euros(e.amount)}</b>
+              <button className="dv-iconbtn" onClick={() => act({ action: 'expenseDelete', expenseId: e.id })} aria-label="Supprimer">×</button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </>
   );
 }
@@ -890,167 +1048,204 @@ function AlertsCard({ data, act }) {
   );
 }
 
-// ---------------- Profil ----------------
-function Profile({ data, act }) {
+// ---------------- Moi : compte et réglages ----------------
+function Me({ data, open }) {
+  const p = data.profile; const b = data.billing; const v = data.verification;
+  const logout = async () => { try { localStorage.removeItem('hmz_snap'); } catch {} await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/connexion'; };
+  const V = { verified: ['Vérifié', 'mint'], pending: ['En cours', 'orange'], rejected: ['À corriger', 'red'], none: ['À faire', 'orange'] }[v?.status || 'none'];
+  const plan = b ? `${centsFr(b.priceCents)} / mois${b.inTrial ? ` · offert jusqu’au ${dayFr(b.trialEndsAt)}` : ''}` : '';
+  const vh = p.vehicles[0];
+  const Row = ({ k, ic, t, val, pill }) => (
+    <button type="button" className="dv-row" onClick={() => open(k)}>
+      <span className="dv-row-ico"><Ico n={ic} /></span>
+      <span className="dv-row-t"><b>{t}</b>{val && <small>{val}</small>}</span>
+      {pill && <span className={`dv-pill ${pill[1]}`}>{pill[0]}</span>}
+      <Ico n="chev" />
+    </button>
+  );
+  return (
+    <>
+      <section className="dv-card dv-profile">
+        <span className="dv-avatar big">{(p.firstName || '?')[0].toUpperCase()}{(p.lastName || '')[0]?.toUpperCase()}</span>
+        <div><b>{p.firstName} {p.lastName}</b><small>{p.company.kind === 'taxi' ? 'Taxi' : 'Chauffeur VTC'}{p.city ? ` · ${p.city}` : ''}</small><span className={`dv-pill ${V[1]}`}>{V[0]}</span></div>
+      </section>
+
+      <h2 className="dv-h2">Mon compte</h2>
+      <div className="dv-card dv-list">
+        <Row k="abonnement" ic="card" t="Abonnement" val={plan} pill={b?.founder ? ['Prix de lancement', 'mint'] : null} />
+        <Row k="verif" ic="shield" t="Vérification du compte" val={v?.missing ? `${v.missing} pièce${v.missing > 1 ? 's' : ''} à envoyer` : 'Pièces envoyées'} pill={V} />
+        <Row k="parrainage" ic="gift" t="Parrainage" val={b?.code ? `Mon code : ${b.code}` : ''} />
+      </div>
+
+      <h2 className="dv-h2">Mon activité</h2>
+      <div className="dv-card dv-list">
+        <Row k="identite" ic="user" t="Identité" val={[p.phone, p.email].filter(Boolean).join(' · ')} />
+        <Row k="entreprise" ic="building" t="Entreprise" val={p.company.siret ? `SIRET ${p.company.siret}` : 'SIRET à renseigner'} />
+        <Row k="activite" ic="id" t="Carte pro et activité" val={p.vtcCard ? `Carte ${p.vtcCard}` : 'Numéro de carte à renseigner'} />
+        <Row k="vehicules" ic="car" t="Véhicules" val={vh ? `${vh.brand} ${vh.model} · ${vh.plate}` : 'Aucun véhicule'} />
+        <Row k="tarifs" ic="euro" t="Mes tarifs" val={`${String(p.rates.perKm).replace('.', ',')} €/km · minimum ${p.rates.minimum} €`} />
+        <Row k="rentabilite" ic="chart" t="Rentabilité des courses" val={`Objectif ${p.rates.targetHourly} €/h net`} />
+      </div>
+
+      <h2 className="dv-h2">Outils</h2>
+      <div className="dv-card dv-list">
+        <Row k="qr" ic="qr" t="Mon QR code et ma carte NFC" />
+        <Row k="suivi" ic="chart" t="Suivi du véhicule" val={data.car?.odometer != null ? `${data.car.odometer.toLocaleString('fr-FR')} km au compteur` : 'Kilomètres, entretien, papiers'} />
+        <Row k="alertes" ic="bell" t="Alertes et rappels" val="Trains, vols, concerts, matchs" />
+        <Row k="client" ic="screen" t="Mode client et objectif" val={`Objectif ${p.goal} € par jour`} />
+        <Row k="hotels" ic="hotel" t="Hôtels et établissements" val={`${(data.partners || []).filter((x) => x.status === 'accepted').length} partenaire(s)`} />
+        <Row k="equipe" ic="team" t="Équipe et flotte" />
+        <Row k="voiture" ic="link" t="Écran de la voiture" val="Relier ma voiture" />
+      </div>
+
+      <button type="button" className="dv-logout" onClick={logout}><Ico n="out" />Se déconnecter</button>
+      <p className="dv-muted small" style={{ textAlign: 'center' }}>{p.email}</p>
+    </>
+  );
+}
+
+function ProfileForm({ section, data, act, close }) {
   const [p, setP] = useState(() => JSON.parse(JSON.stringify(data.profile)));
-  const [saved, setSaved] = useState(false);
-  const up = (fn) => { setSaved(false); setP((x) => fn(JSON.parse(JSON.stringify(x)))); };
+  const [busy, setBusy] = useState(false);
+  const up = (fn) => setP((x) => fn(JSON.parse(JSON.stringify(x))));
   const set = (k, v) => up((x) => { x[k] = v; return x; });
   const setC = (k, v) => up((x) => { x.company[k] = v; return x; });
   const setR = (k, v) => up((x) => { x.rates[k] = v; return x; });
   const setV = (i, k, v) => up((x) => { x.vehicles[i][k] = v; return x; });
-  const save = async () => { if (await act({ action: 'profile', profile: p })) setSaved(true); };
-  const logout = async () => { try { localStorage.removeItem('hmz_snap'); } catch {} await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/connexion'; };
-  const inp = { height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', minWidth: 0, fontSize: 15 };
+  const save = async (e) => { e.preventDefault(); setBusy(true); const ok = await act({ action: 'profile', profile: p }); setBusy(false); if (ok) close(); };
+  const inp = { height: 48, borderRadius: 14, border: '1px solid #232a32', background: '#0b0f13', color: 'var(--text)', padding: '0 12px', minWidth: 0, fontSize: 16 };
+  const taxi = p.company.kind === 'taxi';
   return (
-    <form className="col" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <BillingCard b={data.billing} />
-      <VerifyCard v={data.verification} reload={() => act({ action: 'noop' })} />
-      <ReferralCard b={data.billing} act={act} />
-      <div className="section-title">Mon profil</div>
-
-      <div className="card col">
-        <div className="label">Identité</div>
+    <form className="col dv-form" onSubmit={save}>
+      {section === 'identite' && <>
         <div className="row">
-          <label className="field grow">Prénom<input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} /></label>
-          <label className="field grow">Nom<input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} /></label>
+          <label className="field grow">Prénom<input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="given-name" /></label>
+          <label className="field grow">Nom<input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name" /></label>
         </div>
-        <div className="row">
-          <label className="field grow">Téléphone<input type="tel" value={p.phone} onChange={(e) => set('phone', e.target.value)} /></label>
-          <label className="field grow">Ville<input value={p.city} onChange={(e) => set('city', e.target.value)} placeholder="Lille" /></label>
-        </div>
-        <div className="muted small">E-mail du compte : {p.email}</div>
-      </div>
-
-      <div className="card col">
-        <div className="label">Entreprise (bons de commande et factures)</div>
+        <label className="field">Téléphone<input type="tel" value={p.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" /></label>
+        <label className="field">Ville<input value={p.city} onChange={(e) => set('city', e.target.value)} placeholder="Lille" /></label>
+        <p className="dv-muted small">E-mail du compte : {p.email}</p>
+      </>}
+      {section === 'entreprise' && <>
         <label className="field">Nom commercial ou raison sociale<input value={p.company.name} onChange={(e) => setC('name', e.target.value)} placeholder="ex. HMZ Drive" /></label>
         <div className="seg"><button type="button" className={p.company.status === 'micro' ? 'on' : ''} onClick={() => setC('status', 'micro')}>Micro-entreprise</button><button type="button" className={p.company.status === 'societe' ? 'on' : ''} onClick={() => setC('status', 'societe')}>Société</button></div>
         <label className="field">SIRET<input inputMode="numeric" value={p.company.siret} onChange={(e) => setC('siret', e.target.value)} /></label>
-        <label className="field">Adresse<input value={p.company.address} onChange={(e) => setC('address', e.target.value)} /></label>
-        <div className="seg"><button type="button" className={p.company.vat === 'franchise' ? 'on' : ''} onClick={() => setC('vat', 'franchise')}>Sans TVA (franchise)</button><button type="button" className={p.company.vat === 'assujetti' ? 'on' : ''} onClick={() => setC('vat', 'assujetti')}>Avec TVA (10 %)</button></div>
+        <label className="field">Adresse<input value={p.company.address} onChange={(e) => setC('address', e.target.value)} autoComplete="street-address" /></label>
+        <div className="seg"><button type="button" className={p.company.vat === 'franchise' ? 'on' : ''} onClick={() => setC('vat', 'franchise')}>Sans TVA</button><button type="button" className={p.company.vat === 'assujetti' ? 'on' : ''} onClick={() => setC('vat', 'assujetti')}>Avec TVA (10 %)</button></div>
         {p.company.vat === 'assujetti' && <label className="field">N° de TVA intracommunautaire<input value={p.company.vatNumber} onChange={(e) => setC('vatNumber', e.target.value)} /></label>}
-      </div>
-
-      <div className="card col">
-        <div className="label">Mon activité</div>
-        <div className="seg"><button type="button" className={p.company.kind !== 'taxi' ? 'on' : ''} onClick={() => setC('kind', 'vtc')}>Chauffeur VTC</button><button type="button" className={p.company.kind === 'taxi' ? 'on' : ''} onClick={() => setC('kind', 'taxi')}>Taxi</button></div>
-        <label className="field">N° de carte professionnelle {p.company.kind === 'taxi' ? 'taxi' : 'VTC'}<input value={p.vtcCard} onChange={(e) => set('vtcCard', e.target.value)} /></label>
-        {p.company.kind === 'taxi' ? <>
-          <div className="row">
-            <label className="field grow">N° d'autorisation de stationnement (ADS)<input value={p.company.ads} onChange={(e) => setC('ads', e.target.value)} /></label>
-            <label className="field grow">Commune de rattachement<input value={p.company.adsCommune} onChange={(e) => setC('adsCommune', e.target.value)} /></label>
-          </div>
-          <label className="field">Adresse pour les réclamations (affichée sur la note)<input value={p.company.claimAddress} onChange={(e) => setC('claimAddress', e.target.value)} placeholder="ex. DDPP du Nord, adresse de la préfecture" /></label>
-          <div className="muted small">Taxi : le prix affiché aux clients est une estimation au tarif préfectoral, le taximètre fait foi. À la fin de la course, entre le montant du compteur.</div>
-        </> : <label className="field">N° d'inscription au registre VTC (EVTC)<input value={p.evtc} onChange={(e) => set('evtc', e.target.value)} /></label>}
+        <p className="dv-muted small">Ces informations apparaissent sur tes bons de commande, notes et factures.</p>
+      </>}
+      {section === 'activite' && <>
+        <div className="seg"><button type="button" className={!taxi ? 'on' : ''} onClick={() => setC('kind', 'vtc')}>Chauffeur VTC</button><button type="button" className={taxi ? 'on' : ''} onClick={() => setC('kind', 'taxi')}>Taxi</button></div>
+        <label className="field">N° de carte professionnelle {taxi ? 'taxi' : 'VTC'}<input value={p.vtcCard} onChange={(e) => set('vtcCard', e.target.value)} /></label>
+        {taxi ? <>
+          <label className="field">N° d’autorisation de stationnement (ADS)<input value={p.company.ads} onChange={(e) => setC('ads', e.target.value)} /></label>
+          <label className="field">Commune de rattachement<input value={p.company.adsCommune} onChange={(e) => setC('adsCommune', e.target.value)} /></label>
+          <label className="field">Adresse pour les réclamations<input value={p.company.claimAddress} onChange={(e) => setC('claimAddress', e.target.value)} placeholder="ex. DDPP du Nord" /></label>
+        </> : <label className="field">N° d’inscription au registre VTC<input value={p.evtc} onChange={(e) => set('evtc', e.target.value)} /></label>}
         <label className="field">Assurance (compagnie et n° de contrat)<input value={p.insurance} onChange={(e) => set('insurance', e.target.value)} /></label>
-      </div>
-
-      <div className="card col">
-        <div className="label">Véhicules</div>
+      </>}
+      {section === 'vehicules' && <>
         {p.vehicles.map((v, i) => (
-          <div key={v.id || i} className="col" style={{ gap: 6, paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
+          <div key={v.id || i} className="dv-card col">
             <div className="row">
               <label className="field grow">Marque<input value={v.brand} onChange={(e) => setV(i, 'brand', e.target.value)} placeholder="Toyota" /></label>
               <label className="field grow">Modèle<input value={v.model} onChange={(e) => setV(i, 'model', e.target.value)} placeholder="Prius" /></label>
             </div>
             <div className="row">
-              <label className="field grow">Immatriculation<input value={v.plate} onChange={(e) => setV(i, 'plate', e.target.value)} placeholder="AB-123-CD" /></label>
+              <label className="field grow">Immatriculation<input value={v.plate} onChange={(e) => setV(i, 'plate', e.target.value.toUpperCase())} placeholder="AB-123-CD" /></label>
               <label className="field grow">Couleur<input value={v.color} onChange={(e) => setV(i, 'color', e.target.value)} /></label>
             </div>
             <div className="row">
               <label className="field grow">Places passagers<input inputMode="numeric" value={v.seats} onChange={(e) => setV(i, 'seats', e.target.value)} /></label>
-              <label className="field grow">Énergie<select value={v.energy || ''} onChange={(e) => setV(i, 'energy', e.target.value)}><option value="">—</option><option>Hybride</option><option>Électrique</option><option>Essence</option><option>Diesel</option></select></label>
+              <label className="field grow">Énergie<select value={v.energy || ''} onChange={(e) => setV(i, 'energy', e.target.value)}><option value="">Choisir</option><option>Hybride</option><option>Électrique</option><option>Essence</option><option>Diesel</option></select></label>
             </div>
-            <button type="button" className="btn danger small" onClick={() => up((x) => { x.vehicles.splice(i, 1); return x; })}>Retirer ce véhicule</button>
+            <button type="button" className="btn ghost small" onClick={() => up((x) => { x.vehicles.splice(i, 1); return x; })}>Retirer ce véhicule</button>
           </div>
         ))}
-        <button type="button" className="btn ghost small" onClick={() => up((x) => { x.vehicles.push({ brand: '', model: '', plate: '', color: '', seats: 4, energy: '' }); return x; })}>+ Ajouter un véhicule</button>
-      </div>
-
-      <div className="card col">
-        <div className="label">{p.company.kind === 'taxi' ? 'Tarif préfectoral (pour les estimations)' : 'Tarifs (indicatifs pour le client)'}</div>
+        <button type="button" className="btn full" onClick={() => up((x) => { x.vehicles.push({ brand: '', model: '', plate: '', color: '', seats: 4, energy: '' }); return x; })}><Ico n="plus" />Ajouter un véhicule</button>
+      </>}
+      {section === 'tarifs' && <>
+        <p className="dv-muted small">{taxi ? 'Ton tarif préfectoral, pour les estimations. Le taximètre fait foi.' : 'Le client voit le prix calculé avec ces tarifs avant de réserver.'}</p>
         <div className="row">
-          <label className="field grow">Prise en charge<input inputMode="decimal" value={p.rates.pickup} onChange={(e) => setR('pickup', e.target.value)} /></label>
-          <label className="field grow">€ / km<input inputMode="decimal" value={p.rates.perKm} onChange={(e) => setR('perKm', e.target.value)} /></label>
-          <label className="field grow">Minimum<input inputMode="decimal" value={p.rates.minimum} onChange={(e) => setR('minimum', e.target.value)} /></label>
+          <label className="field grow">Prise en charge (€)<input inputMode="decimal" value={p.rates.pickup} onChange={(e) => setR('pickup', e.target.value)} /></label>
+          <label className="field grow">Prix au km (€)<input inputMode="decimal" value={p.rates.perKm} onChange={(e) => setR('perKm', e.target.value)} /></label>
         </div>
         <div className="row">
-          <label className="field grow">Majoration nuit 22 h–6 h (%)<input inputMode="numeric" value={p.rates.nightPct} onChange={(e) => setR('nightPct', e.target.value)} /></label>
-          {p.company.kind === 'taxi'
-            ? <label className="field grow">Supplément réservation (€)<input inputMode="decimal" value={p.rates.bookingFee} onChange={(e) => setR('bookingFee', e.target.value)} /></label>
-            : <label className="field grow">Majoration dimanche (%)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>}
+          <label className="field grow">Course minimum (€)<input inputMode="decimal" value={p.rates.minimum} onChange={(e) => setR('minimum', e.target.value)} /></label>
+          <label className="field grow">Nuit 22 h–6 h (+ %)<input inputMode="numeric" value={p.rates.nightPct} onChange={(e) => setR('nightPct', e.target.value)} /></label>
         </div>
-        <label className="field">Frais si le client annule moins de 2 h avant (€, 0 = gratuit)<input inputMode="decimal" value={p.rates.cancelFee} onChange={(e) => setR('cancelFee', e.target.value)} /></label>
-        <div className="small muted">Forfaits (ex. « Lille → Lesquin »). Le prix estimé les applique tout seul quand le trajet correspond.</div>
-        {p.rates.fixed.map((f, i) => (
-          <div key={i} className="row">
-            <input className="grow" style={inp} value={f.label} placeholder="Trajet" onChange={(e) => up((x) => { x.rates.fixed[i].label = e.target.value; return x; })} />
-            <input style={{ ...inp, width: 80 }} inputMode="decimal" value={f.price} placeholder="€" onChange={(e) => up((x) => { x.rates.fixed[i].price = e.target.value; return x; })} />
-            <button type="button" className="btn danger small" onClick={() => up((x) => { x.rates.fixed.splice(i, 1); return x; })}>×</button>
-          </div>
-        ))}
-        <button type="button" className="btn ghost small" onClick={() => up((x) => { x.rates.fixed.push({ label: '', price: '' }); return x; })}>+ Ajouter un forfait</button>
-        {p.company.kind === 'taxi'
-          ? ((Number(p.rates.pickup) > 4.48 || Number(p.rates.perKm) > 1.3 || Number(p.rates.nightPct) > 50) && <div className="warn">Plafonds nationaux 2026 : 4,48 € de prise en charge, 1,30 €/km, nuit +50 % maximum. Entre le tarif de ton arrêté préfectoral.</div>)
-          : ((Number(p.rates.perKm) < 1.5 || Number(p.rates.minimum) < 12) && <div className="warn">Tarif conseillé HMZ : 1,50 €/km et 12 € minimum. C'est toi qui décides.</div>)}
-      </div>
-
-      <div className="card col">
-        <div className="label">Rentabilité des courses</div>
+        {taxi ? <label className="field">Supplément réservation (€)<input inputMode="decimal" value={p.rates.bookingFee} onChange={(e) => setR('bookingFee', e.target.value)} /></label>
+          : <label className="field">Dimanche (+ %)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>}
+        <label className="field">Frais d’annulation à moins de 2 h (€, 0 = gratuit)<input inputMode="decimal" value={p.rates.cancelFee} onChange={(e) => setR('cancelFee', e.target.value)} /></label>
+        <div className="dv-card col">
+          <b>Forfaits</b>
+          <p className="dv-muted small">Ex. « Lille → Lesquin ». Appliqués automatiquement quand le trajet correspond.</p>
+          {p.rates.fixed.map((f, i) => (
+            <div key={i} className="row">
+              <input className="grow" style={inp} value={f.label} placeholder="Trajet" onChange={(e) => up((x) => { x.rates.fixed[i].label = e.target.value; return x; })} />
+              <input style={{ ...inp, width: 88 }} inputMode="decimal" value={f.price} placeholder="€" onChange={(e) => up((x) => { x.rates.fixed[i].price = e.target.value; return x; })} />
+              <button type="button" className="dv-iconbtn" onClick={() => up((x) => { x.rates.fixed.splice(i, 1); return x; })} aria-label="Retirer">×</button>
+            </div>
+          ))}
+          <button type="button" className="btn ghost small" onClick={() => up((x) => { x.rates.fixed.push({ label: '', price: '' }); return x; })}><Ico n="plus" />Ajouter un forfait</button>
+        </div>
+        {taxi
+          ? ((Number(p.rates.pickup) > 4.48 || Number(p.rates.perKm) > 1.3 || Number(p.rates.nightPct) > 50) && <div className="warn">Plafonds nationaux 2026 : 4,48 € de prise en charge, 1,30 €/km, nuit +50 % maximum.</div>)
+          : ((Number(p.rates.perKm) < 1.5 || Number(p.rates.minimum) < 12) && <div className="warn">Tarif conseillé : 1,50 €/km et 12 € minimum. C’est toi qui décides.</div>)}
+      </>}
+      {section === 'rentabilite' && <>
+        <p className="dv-muted small">Sert à dire si une demande est rentable avant de l’accepter.</p>
         <div className="row">
           <label className="field grow">Coût au km (€)<input inputMode="decimal" value={p.rates.costPerKm} onChange={(e) => setR('costPerKm', e.target.value)} /></label>
           <label className="field grow">Objectif (€/h net)<input inputMode="decimal" value={p.rates.targetHourly} onChange={(e) => setR('targetHourly', e.target.value)} /></label>
         </div>
         <label className="check"><input type="checkbox" checked={p.rates.countReturn} onChange={(e) => setR('countReturn', e.target.checked)} />Compter le retour à vide</label>
         <label className="check"><input type="checkbox" checked={p.rates.notesAlways} onChange={(e) => setR('notesAlways', e.target.checked)} />Faire une note même sous 25 €</label>
-      </div>
-
-      <div className="card col">
-        <div className="label">Mode client et objectif</div>
+      </>}
+      {section === 'client' && <>
+        <p className="dv-muted small">Ce que voit ton passager sur l’écran de la voiture.</p>
         <div className="row">
           <label className="field grow">Wi-Fi : nom<input value={p.wifiName} onChange={(e) => set('wifiName', e.target.value)} /></label>
-          <label className="field grow">Wi-Fi : mot de passe<input value={p.wifiCode} onChange={(e) => set('wifiCode', e.target.value)} /></label>
+          <label className="field grow">Mot de passe<input value={p.wifiCode} onChange={(e) => set('wifiCode', e.target.value)} /></label>
         </div>
-        <label className="field">Lien pour laisser un avis Google<input type="url" value={p.googleReview} onChange={(e) => set('googleReview', e.target.value)} placeholder="https://g.page/r/…" /></label>
+        <label className="field">Lien pour un avis Google<input type="url" value={p.googleReview} onChange={(e) => set('googleReview', e.target.value)} placeholder="https://g.page/r/…" /></label>
         <label className="field">Objectif du jour (€)<input inputMode="numeric" value={p.goal} onChange={(e) => set('goal', e.target.value)} /></label>
-      </div>
+      </>}
+      <div className="dv-savebar"><button className="btn main big full" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button></div>
+    </form>
+  );
+}
 
-      <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer mon profil'}</button>
-
-      <VehicleCard data={data} act={act} />
-
-      <AlertsCard data={data} act={act} />
-
+function HotelsSheet({ data, act }) {
+  return (
+    <div className="col">
       <JoinHotel act={act} />
-
-      <Team data={data} act={act} />
-
-      <div className="card col">
-        <div className="label">Mes hôtels et entreprises partenaires</div>
-        {(data.partners || []).length === 0 && <div className="muted small">Un hôtel peut t'inviter avec ton lien de réservation. Tu recevras alors ses courses.</div>}
+      <div className="dv-card dv-list">
+        {(data.partners || []).length === 0 && <p className="dv-empty">Un hôtel peut t’inviter avec ton lien ou te donner son code. Tu recevras alors ses courses.</p>}
         {(data.partners || []).map((x) => (
-          <div key={x.id} className="row" style={{ gap: 8 }}>
-            <div className="grow"><div style={{ fontWeight: 600 }}>{x.name}</div><div className="muted small">{x.status === 'accepted' ? 'Partenaire' : 'Invitation reçue'}</div></div>
+          <div key={x.id} className="dv-row static">
+            <span className="dv-row-t"><b>{x.name}</b><small>{x.status === 'accepted' ? 'Partenaire' : 'Invitation reçue'}</small></span>
             {x.status !== 'accepted' && <button type="button" className="btn main small" onClick={() => act({ action: 'partner', partnerId: x.id, accept: true })}>Accepter</button>}
-            <button type="button" className="btn danger small" onClick={() => act({ action: 'partner', partnerId: x.id, accept: false })}>{x.status === 'accepted' ? 'Quitter' : 'Refuser'}</button>
+            <button type="button" className="btn small" onClick={() => act({ action: 'partner', partnerId: x.id, accept: false })}>{x.status === 'accepted' ? 'Quitter' : 'Refuser'}</button>
           </div>
         ))}
       </div>
+    </div>
+  );
+}
 
-      <div className="card col">
-        <div className="label">Relier ma voiture</div>
-        <div className="muted small">Sur l'écran de la voiture, touche « Relier mon téléphone » : un code à 6 chiffres et un QR code s'affichent. Scanne le QR code avec ton téléphone, ou entre le code ici. Une seule fois : la voiture reste reliée.</div>
-        <a className="btn main full" href="/relier">Entrer le code de la voiture</a>
-        <details><summary className="muted small">Liaison manuelle (ancienne méthode)</summary>
-          <div className="muted small">Adresse <b>{typeof window !== 'undefined' ? location.host : ''}</b> et code :</div>
-          <div className="num" style={{ fontSize: 26, letterSpacing: 4 }}>{data.profile.carKey}</div>
-        </details>
-        <button type="button" className="btn ghost small" onClick={() => act({ action: 'carkey' })}>Changer le code (déconnecte l'ancienne voiture)</button>
-        <a className="btn small" href="/voiture">Ouvrir l'écran voiture dans ce navigateur</a>
-      </div>
-      <button type="button" className="btn danger full" onClick={logout}>Se déconnecter</button>
-    </form>
+function CarLinkSheet({ data, act }) {
+  return (
+    <div className="col">
+      <p className="dv-muted">Sur l’écran de la voiture, touche « Relier mon téléphone » : un code à 6 chiffres et un QR code s’affichent. Scanne le QR code, ou entre le code. Une seule fois : la voiture reste reliée.</p>
+      <a className="btn main big full" href="/relier">Entrer le code de la voiture</a>
+      <a className="btn full" href="/voiture">Ouvrir l’écran voiture dans ce navigateur</a>
+      <details className="dv-card"><summary className="dv-muted small">Liaison manuelle (ancienne méthode)</summary>
+        <p className="dv-muted small">Adresse <b>{typeof window !== 'undefined' ? location.host : ''}</b> et code :</p>
+        <div className="num" style={{ fontSize: 26, letterSpacing: 4 }}>{data.profile.carKey}</div>
+        <button type="button" className="btn ghost small" onClick={() => act({ action: 'carkey' })}>Changer le code (déconnecte l’ancienne voiture)</button>
+      </details>
+    </div>
   );
 }

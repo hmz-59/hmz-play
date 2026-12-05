@@ -413,3 +413,33 @@
 .pm-pack-list li { display: block; }
 .pm-hero-txt.left .pm-fine, .pm-wl .pm-fine { text-align: left; }
 .pm-tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---- téléphone aux vraies proportions ---- */
+.pm-phone { width: 320px; }
+.pm-phone-screen { aspect-ratio: 9 / 19.5; }
+.pm-tabbar { margin-top: auto; display: grid; grid-template-columns: repeat(5, 1fr); padding: 10px 0 2px; border-top: 1px solid rgba(255,255,255,.07); font-size: 10px; color: #7d8792; text-align: center; }
+.pm-tabbar span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pm-tabbar i { width: 18px; height: 18px; border-radius: 6px; border: 1.6px solid currentColor; }
+.pm-tabbar .on { color: var(--accent); }
+.pm-home { width: 110px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.7); margin: 8px auto 0; }
+.pm-hero-phone .pm-phone { transform: rotate(-2deg); }
+
+/* ---- avantages qui sautent aux yeux ---- */
+.pm-perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; width: 100%; max-width: 760px; text-align: left; }
+.pm-hero-txt.left .pm-perks { max-width: 640px; }
+.pm-perk { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 20px; text-decoration: none; color: var(--text); border: 1px solid transparent; background: linear-gradient(180deg, #11181c, #0b0f12) padding-box, linear-gradient(150deg, rgba(46,230,168,.7), rgba(255,255,255,.05) 50%, rgba(46,230,168,.35)) border-box; transition: transform .2s; }
+.pm-perk:hover { transform: translateY(-2px); }
+.pm-perk > span:last-child { display: flex; flex-direction: column; gap: 3px; }
+.pm-perk b { font-weight: 600; font-size: 16px; }
+.pm-perk b em { font-style: normal; font-size: 11px; font-weight: 700; color: #ffd08a; background: rgba(255,159,10,.15); border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+.pm-perk small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.pm-perk-nfc { flex: none; width: 64px; height: 42px; border-radius: 8px; background: linear-gradient(135deg, #2ee6a8, #1bb886); color: #06140f; display: flex; align-items: flex-end; justify-content: flex-end; padding: 5px 7px; transform: rotate(-8deg); box-shadow: 0 10px 20px -8px rgba(46,230,168,.6); }
+.pm-perk-nfc b { font-size: 10px; font-weight: 800; }
+.pm-perk-box { flex: none; width: 64px; height: 42px; border-radius: 10px; background: linear-gradient(160deg, #2a3138, #0b0e11); box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset; display: flex; align-items: flex-end; justify-content: flex-end; padding: 7px; }
+.pm-perk-box i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.pm-packlink { color: var(--text) !important; }
+.pm-packlink em { font-style: normal; font-size: 10px; font-weight: 700; color: #ffd08a; background: rgba(255,159,10,.15); border-radius: 999px; padding: 2px 7px; margin-left: 4px; vertical-align: 1px; }
+@media (max-width: 1100px) { .pm-links { gap: 20px; } }
+.pm-ph-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pm-ph-stats div { background: #12171c; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.pm-ph-stats small { font-size: 10px; color: var(--muted); }
+.pm-ph-stats b { font-family: "Inter Tight", sans-serif; font-weight: 500; font-size: 17px; }

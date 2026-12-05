@@ -60,6 +60,8 @@ export function Phone({ children }) {
       <div className="pm-phone-screen">
         <div className="pm-status"><b>9:41</b><span className="pm-island" /><span className="pm-st-ico"><i /><i /><i /><em /></span></div>
         {children}
+        <div className="pm-tabbar"><span className="on"><i />Accueil</span><span><i />Courses</span><span><i />Clients</span><span><i />Argent</span><span><i />Moi</span></div>
+        <div className="pm-home" />
       </div>
     </div>
   );
@@ -69,6 +71,7 @@ export function BookingMock() {
   return (
     <Phone>
       <div className="pm-ph-title">Réservations</div>
+      <div className="pm-ph-stats"><div><small>Aujourd’hui</small><b>185 €</b></div><div><small>Courses</small><b>7</b></div><div><small>Objectif</small><b>74 %</b></div></div>
       <div className="pm-req hot">
         <div className="pm-req-top"><span>Hôtel, accueil</span><b>38 €</b></div>
         <div className="pm-req-route"><i /> Place de la Gare<br /><i className="b" /> Aéroport Lille-Lesquin</div>

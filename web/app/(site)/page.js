@@ -28,6 +28,10 @@ export default function Home() {
             <a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place à {LAUNCH_PRICE} €</a>
             <a className="pm-btn line" href="/chauffeurs">Voir comment ça marche</a>
           </div>
+          <div className="pm-perks">
+            <a href="/tarifs" className="pm-perk"><span className="pm-perk-nfc"><b>NFC</b></span><span><b>Carte NFC offerte</b><small>À votre inscription. Vos clients l’approchent de leur téléphone et vous réservent.</small></span></a>
+            <a href="#pack" className="pm-perk"><span className="pm-perk-box"><i /></span><span><b>Pack voiture <em>Bientôt</em></b><small>Boîtier CarPlay et tablette client. Inscrivez-vous sur la liste.</small></span></a>
+          </div>
           <p className="pm-fine">Premier mois offert. Prix réservé aux {LAUNCH_SEATS} premiers chauffeurs, ensuite {PRICE_MONTH} € par mois.</p>
           <Seats className="pm-seats" />
         </div>
