@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { serviceClient } from './supa';
+import { notifyUser } from './push';
 import { mailAccepted, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
 import { vehicleSnapshot, vehicleAct } from './vehicle';
@@ -372,14 +373,23 @@ export async function act(ctx, a) {
       const b = must(await svc.from('bookings').select('*').eq('id', a.id).maybeSingle());
       const mineOrFleet = b && (b.driver_id === uid || (m.role === 'owner' && b.company_id === m.company_id));
       if (!mineOrFleet) throw new Error('Réservation introuvable');
-      if (b.status !== 'pending') throw new Error('On ne peut confier qu’une demande pas encore acceptée');
+      if (!['pending', 'accepted'].includes(b.status)) throw new Error('On ne peut plus confier une course déjà commencée');
+      if (a.toDriverId === uid) throw new Error('Choisis un autre chauffeur');
       const to = a.toDriverId;
       const sameFleet = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('company_id', m.company_id).eq('active', true)).length > 0;
       const col = must(await svc.from('colleagues').select('status').or(`and(requester_id.eq.${uid},addressee_id.eq.${to}),and(requester_id.eq.${to},addressee_id.eq.${uid})`).eq('status', 'accepted')).length > 0;
       if (!sameFleet && !col) throw new Error('Ce chauffeur n’est ni dans ta flotte ni dans tes collègues');
       const tm = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('active', true).limit(1))[0];
       const tp = must(await svc.from('profiles').select('first_name').eq('id', to).single());
-      must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id }).eq('id', b.id));
+      if (!tm) throw new Error('Ce chauffeur n’a plus de compte actif');
+      if (b.status === 'accepted') {
+        // course déjà confirmée : le nouveau chauffeur reçoit son propre bon de commande (obligatoire pour lui)
+        must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id, status: 'pending' }).eq('id', b.id));
+        must(await svc.from('bookings').update({ status: 'accepted' }).eq('id', b.id));
+      } else must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id }).eq('id', b.id));
+      const me = must(await svc.from('profiles').select('first_name').eq('id', uid).single());
+      const at = new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      await notifyUser(to, { title: `${me.first_name} te confie une course`, body: `${at} · ${b.from_address} → ${b.to_address}`, url: '/app', tag: `suivi-${b.id}` }).catch(() => {});
       await svc.from('booking_events').insert({ booking_id: b.id, type: 'transferred', by_user: uid, data: { from: uid, to } });
       await svc.from('booking_messages').insert({ booking_id: b.id, sender: 'system', body: `Votre demande est confiée à ${tp.first_name}, chauffeur de confiance.` });
       break;

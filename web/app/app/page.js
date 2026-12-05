@@ -490,16 +490,29 @@ function Bookings({ data, act, openDoc }) {
             <>
               <div className="dv-actions">
                 {b.status === 'accepted' && <button className="btn main grow" onClick={() => go(b)}>Je pars le chercher</button>}
+                {b.status === 'accepted' && (() => {
+                  const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => x.id !== data.profile.id && arr.findIndex((y) => y.id === x.id) === i);
+                  return mates.length > 0 && (
+                    <select className="btn ghost small" value="" aria-label="Confier à un collègue" onChange={(e) => e.target.value && window.confirm('Confier cette course ? Le client et le collègue sont prévenus.') && act({ action: 'transfer', id: b.id, toDriverId: e.target.value })}>
+                      <option value="">Un imprévu ? Confier</option>
+                      {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </select>
+                  );
+                })()}
                 {b.status === 'enroute' && <button className="btn main grow" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>}
                 {b.status !== 'arrived' && b.phone && <a className="btn grow" href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
               </div>
               {b.status === 'arrived' && (
                 <>
                   <label className="field">{data.profile.company.kind === 'taxi' ? 'Montant au taximètre (€)' : 'Prix final (€)'}<input id={`final-${b.id}`} inputMode="decimal" defaultValue={b.price ?? ''} /></label>
-                  <div className="dv-muted small">Course terminée, payée en :</div>
-                  <div className="dv-actions">
-                    {[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow small" onClick={() => act({ action: 'done', id: b.id, payment: k, price: (document.getElementById(`final-${b.id}`)?.value || '').replace(',', '.') })}>{l}</button>)}
-                  </div>
+                  {b.payMode && b.payMode !== 'driver' ? (
+                    <button className="btn main full" onClick={() => act({ action: 'done', id: b.id, price: (document.getElementById(`final-${b.id}`)?.value || '').replace(',', '.') })}>Course terminée (sur la facture du mois de {b.partner?.name || 'l’établissement'})</button>
+                  ) : <>
+                    <div className="dv-muted small">Course terminée, payée en :</div>
+                    <div className="dv-actions">
+                      {[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow small" onClick={() => act({ action: 'done', id: b.id, payment: k, price: (document.getElementById(`final-${b.id}`)?.value || '').replace(',', '.') })}>{l}</button>)}
+                    </div>
+                  </>}
                 </>
               )}
               <a className="btn ghost small full" href={`/bon?id=${b.id}`}>Bon de commande {b.bon?.num}</a>

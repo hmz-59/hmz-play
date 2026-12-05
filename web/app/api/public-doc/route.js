@@ -24,6 +24,7 @@ export async function GET(req) {
       vatRate: Number(d.vat_rate), totalHT: Number(d.total_ht), tva: Number(d.total_tva), totalTTC: Number(d.total_ttc),
       serviceDate: d.service_date, dueDays: d.due_days, pro: Boolean(d.buyer?.siret || d.partner_id), note: d.note || '',
       status: d.status === 'paid' ? 'payée' : 'à encaisser', paidAt: d.paid_at ? parisDate(d.paid_at) : null, validDays: 30,
+      verifyUrl: ['note', 'facture', 'avoir'].includes(d.type) ? `${new URL(req.url).origin}/note/${d.id}` : null,
     },
   });
 }

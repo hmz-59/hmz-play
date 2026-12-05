@@ -78,6 +78,12 @@ export default function DocView({ x, sel, back = true }) {
             {x.fromDevis && <div>Selon devis {x.fromDevis}.</div>}
           </> : <div>Devis gratuit. Bon pour accord : date et signature du client, précédées de la mention « Bon pour accord ».</div>}
         </div>
+        {x.verifyUrl && (
+          <div style={{ marginTop: 18, padding: 12, border: '1px solid #c9d1db', borderRadius: 10, fontSize: 12, color: '#3d4652', lineHeight: 1.5 }}>
+            <b style={{ color: '#07090b' }}>Document authentique.</b> Émis automatiquement à la fin d’une course réellement effectuée, numéroté et non modifiable.
+            Pour vérifier qu’il n’a pas été retouché, ouvrez : <span style={{ wordBreak: 'break-all', color: '#07090b' }}>{x.verifyUrl}</span>
+          </div>
+        )}
       </div>
     </div>
   );

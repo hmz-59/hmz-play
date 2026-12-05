@@ -53,7 +53,7 @@ export async function partnerSnapshot(uid, user) {
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
     partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing,
-      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, defaultPay: p.default_pay || 'driver' },
+      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled) },
     report: partnerReport(bookings, reviews, who, month), lastReport: partnerReport(bookings, reviews, who, prev),
     isAdmin: pm.is_admin, today: today(), teamCount: team.length, inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),
@@ -83,7 +83,7 @@ export async function partnerAct(uid, user, a) {
       must(await svc.from('partners').update({
         name: clean(a.name, 100) || 'Mon établissement', siret: clean(a.siret, 20) || null, address: clean(a.address, 200) || null,
         billing_email: clean(a.billingEmail, 120) || null, monthly_billing: a.monthly !== false, kind: KINDS.includes(a.kind) ? a.kind : 'hotel',
-        qr_enabled: a.qrEnabled !== false, network_fallback: a.network !== false, default_pay: PAY_MODES.includes(a.defaultPay) ? a.defaultPay : 'driver',
+        qr_enabled: a.qrEnabled !== false, network_fallback: a.network !== false, account_enabled: Boolean(a.account),
       }).eq('id', P));
       break;
     }
@@ -138,7 +138,7 @@ export async function createPartnerBooking(P, uid, a, via) {
   if (!accepted.length && !p.network_fallback) throw new Error(via === 'guest' ? 'Service momentanément indisponible, adressez-vous à l’accueil' : 'Ajoute d’abord un chauffeur (il doit accepter ton invitation)');
   const chosen = via === 'desk' && a.driverId ? accepted.find((x) => x.driver_id === a.driverId) : null;
   if (via === 'desk' && a.driverId && !chosen) throw new Error('Ce chauffeur n’a pas encore accepté');
-  const pay = via === 'guest' ? 'driver' : (PAY_MODES.includes(a.pay) ? a.pay : p.default_pay || 'driver');
+  const pay = via === 'desk' && p.account_enabled && a.pay === 'account' ? 'account' : 'driver';  // par défaut, le client paie son chauffeur
   const row = {
     partner_id: P, source: 'partner', status: 'pending', booked_by: uid || null, booked_via: via, pay_mode: pay,
     from_address: clean(a.from, 200) || p.address || '', to_address: clean(a.to, 200), guest_name: clean(a.guest, 80) || null, guest_phone: clean(a.phone, 30) || null,

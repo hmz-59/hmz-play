@@ -53,6 +53,7 @@ export default function Suivi({ params }) {
           </div>
         )}
         {s.pos && <a className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} href={`https://www.google.com/maps/search/?api=1&query=${s.pos.lat},${s.pos.lon}`} target="_blank" rel="noreferrer">Voir où est mon chauffeur</a>}
+        {s.status === 'done' && s.payMode === 'driver' && <Receipt id={id} />}
         {s.status === 'done' && !s.reviewed && <Review id={id} onDone={() => setS({ ...s, reviewed: true })} />}
         {s.status === 'done' && d?.googleReview && <a className="btn big full" style={{ background: '#07090b', color: '#f4f6f8' }} href={d.googleReview} target="_blank" rel="noreferrer">★ Laisser un avis Google</a>}
         {['pending', 'accepted', 'enroute'].includes(s.status) && <ClientTools id={id} lang="fr" onCancelled={() => setS({ ...s, status: 'cancelled' })} />}
@@ -91,3 +92,22 @@ function Review({ id, onDone }) {
   );
 }
 
+
+// Reçu / note de frais à la demande : créé une seule fois, à partir de la vraie course.
+function Receipt({ id }) {
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true); setErr('');
+    const r = await fetch('/api/receipt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (r?.ok && j.url) location.href = j.url; else setErr(j.error || 'Réessayez dans un instant');
+  };
+  return (
+    <>
+      <button type="button" className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={go} disabled={busy}>{busy ? '…' : 'Mon reçu (note de frais)'}</button>
+      {err && <div className="small" style={{ color: '#c0392b' }}>{err}</div>}
+    </>
+  );
+}
