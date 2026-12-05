@@ -203,6 +203,7 @@ function QrTab({ data }) {
     <>
       <style>{`@media print { body * { visibility: hidden; } #affiche, #affiche * { visibility: visible; } #affiche { position: fixed; inset: 0; margin: auto; width: 100mm; } }`}</style>
       <div className="section-title">Vos clients commandent seuls</div>
+      {!data.partner.address && <div className="card" style={{ color: 'var(--orange)' }}>Renseignez l’adresse de l’établissement dans « Réglages » : elle sert de point de départ quand le client scanne.</div>}
       <div className="muted small">Posez ce QR code à la réception, dans les chambres, sur les tables. Le client scanne, commande, et vous êtes prévenu. Rien à faire de votre côté.</div>
       <div id="affiche" className="col" style={{ background: '#fff', color: '#07090b', borderRadius: 18, padding: 20, alignItems: 'center', textAlign: 'center', gap: 8 }}>
         <div style={{ fontSize: 13, letterSpacing: 0.5, color: '#3d4652' }}>{data.partner.name}</div>

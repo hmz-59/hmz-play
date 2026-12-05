@@ -8,10 +8,14 @@ export const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUP
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 export const configured = Boolean(URL && ANON && SERVICE);
 
+// Jamais de cache Next.js sur la base : chaque lecture doit être fraîche (statut d'une course, offres…).
+const fresh = (input, init = {}) => fetch(input, { ...init, cache: 'no-store' });
+
 // Client de l'utilisateur connecté (cookies) : les règles RLS s'appliquent.
 export function userClient() {
   const store = cookies();
   return createServerClient(URL, ANON, {
+    global: { fetch: fresh },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => { try { list.forEach(({ name, value, options }) => store.set(name, value, options)); } catch {} },
@@ -22,6 +26,6 @@ export function userClient() {
 // Client serveur (clé secrète) : uniquement côté serveur, toujours avec des filtres explicites.
 let svc;
 export function serviceClient() {
-  if (!svc) svc = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!svc) svc = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: fresh } });
   return svc;
 }
