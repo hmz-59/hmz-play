@@ -2,7 +2,7 @@ import { ClientMock, QrCard } from '@/components/site/Mocks';
 import { Final, Faq } from '@/components/site/Chrome';
 import Icon from '@/components/site/Icons';
 
-export const metadata = { title: 'Particuliers : réservez votre chauffeur' };
+export const metadata = { title: 'Particuliers : réservez votre chauffeur', description: 'Scannez le QR code de votre chauffeur et réservez-le en direct. Prix connu à l’avance, paiement à bord, sans appli à installer.', alternates: { canonical: '/particuliers' } };
 
 const STEPS = [
   ['Scannez le QR code', 'Dans la voiture, sur la carte de votre chauffeur ou par son lien. L’appareil photo du téléphone suffit.'],

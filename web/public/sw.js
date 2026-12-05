@@ -17,3 +17,22 @@ self.addEventListener('notificationclick', (e) => {
 });
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+// Hors connexion : l'appli s'ouvre même sans réseau (dernière version connue), les fichiers fixes se chargent instantanément.
+const CACHE = 'hmz-v1';
+const SHELL = ['/app'];
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))));
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return; // jamais de données en cache
+  if (url.pathname.startsWith('/_next/static/') || /\.(woff2?|png|svg|ico)$/.test(url.pathname)) {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })));
+    return;
+  }
+  if (req.mode === 'navigate' && (url.pathname === '/app' || url.pathname.startsWith('/app'))) {
+    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/app', copy)); } return res; }).catch(() => caches.match('/app')));
+  }
+});

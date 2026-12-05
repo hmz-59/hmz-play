@@ -26,24 +26,41 @@ export default function DriverApp() {
   const busy = useRef(false);
   const seq = useRef(0);
   const keep = (j) => { setData(j); try { localStorage.setItem('hmz_snap', JSON.stringify({ at: Date.now(), j })); } catch {} };
+  useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   useEffect(() => {
     try { const c = JSON.parse(localStorage.getItem('hmz_snap') || 'null'); if (c && Date.now() - c.at < 864e5) setData((d) => d || c.j); } catch {}
   }, []);
-  const load = useCallback(async () => {
+  const lastFull = useRef(0);
+  const load = useCallback(async (full) => {
     if (busy.current) return;
+    const wantFull = full || Date.now() - lastFull.current > 60000;
     busy.current = true; const n = ++seq.current;
-    const r = await fetch('/api/driver', { cache: 'no-store' }).catch(() => null);
+    const r = await fetch(wantFull ? '/api/driver' : '/api/driver?light=1', { cache: 'no-store' }).catch(() => null);
     busy.current = false;
     if (!r) return setErr('Pas de connexion');
     if (r.status === 401) { try { localStorage.removeItem('hmz_snap'); } catch {} location.href = '/connexion'; return; }
     const j = await r.json().catch(() => null);
-    if (j && n === seq.current) { setErr(''); keep(j); }
+    if (!j || n !== seq.current || j.error) return;
+    setErr('');
+    if (!j.light) { lastFull.current = Date.now(); keep(j); return; }
+    // mise à jour légère : on remplace les courses en cours ; si une course a disparu (terminée ailleurs, annulée), on recharge tout
+    let missing = false;
+    setData((d) => {
+      if (!d) return d;
+      const fresh = new Map(j.bookings.map((b) => [b.id, b]));
+      missing = d.bookings.some((b) => OPEN.includes(b.status) && !fresh.has(b.id));
+      const rest = d.bookings.filter((b) => !fresh.has(b.id) && !OPEN.includes(b.status));
+      const next = { ...d, day: j.day, today: j.today, bookings: [...j.bookings, ...rest] };
+      try { localStorage.setItem('hmz_snap', JSON.stringify({ at: Date.now(), j: next })); } catch {}
+      return next;
+    });
+    if (missing) { lastFull.current = 0; }
   }, []);
-  // mise à jour toutes les 10 s seulement quand l'appli est à l'écran, et tout de suite quand on y revient
+  // mise à jour toutes les 10 s seulement quand l'appli est à l'écran, complète toutes les minutes et au retour
   useEffect(() => {
-    load();
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10000);
-    const back = () => { if (document.visibilityState === 'visible') load(); };
+    load(true);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(false); }, 10000);
+    const back = () => { if (document.visibilityState === 'visible') load(true); };
     document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); window.addEventListener('online', back);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); window.removeEventListener('online', back); };
   }, [load]);
@@ -54,10 +71,10 @@ export default function DriverApp() {
     if (quick && body.id) setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id === body.id ? { ...b, status: quick } : b)) } : d));
     seq.current++;
     const r = await post(body).catch(() => null);
-    if (!r) { setErr('Pas de connexion'); if (quick) load(); return false; }
+    if (!r) { setErr('Pas de connexion'); if (quick) load(true); return false; }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { setErr(j.error || 'Erreur'); if (quick) load(); return false; }
-    setErr(''); keep(j); return true;
+    if (!r.ok) { setErr(j.error || 'Erreur'); if (quick) load(true); return false; }
+    setErr(''); lastFull.current = Date.now(); keep(j); return true;
   }, [load]);
 
   // live position shared with the client while "en route"
@@ -213,7 +230,7 @@ function useSetup(data) {
     ['verif', 'Vérification du compte', v?.status === 'verified' || v?.status === 'pending', 'shield'],
     ['alertes', 'Notifications sur ce téléphone', push === 'on', 'bell'],
   ];
-  if (b?.stripeReady) steps.unshift(['abonnement', 'Activer mon mois offert', !b.locked, 'card']);
+  if (b?.stripeReady) steps.unshift(['abonnement', 'Activer mon essai gratuit', !b.locked, 'card']);
   return steps;
 }
 
@@ -874,11 +891,11 @@ function ActivateCard({ b }) {
   const fresh = !b.hasPayment && b.status === 'trial';
   return (
     <div className="card hi col" style={{ gap: 10 }}>
-      <div className="label" style={{ color: 'var(--accent)' }}>{fresh ? 'Active ton mois offert' : 'Paiement à mettre à jour'}</div>
+      <div className="label" style={{ color: 'var(--accent)' }}>{fresh ? 'Active ton essai gratuit' : 'Paiement à mettre à jour'}</div>
       <div style={{ fontSize: 20, fontWeight: 700 }}>{fresh ? '0 € aujourd’hui. Puis ' + centsFr(b.priceCents) + ' par mois.' : 'Ton abonnement est en pause.'}</div>
-      <div className="muted small">{fresh ? 'Enregistre ta carte ou ton IBAN pour commencer. Rien n’est prélevé pendant 30 jours, et tu peux arrêter avant sans rien payer.' : 'Le dernier prélèvement n’est pas passé. Mets à jour ta carte ou ton IBAN pour accepter de nouvelles courses.'}</div>
+      <div className="muted small">{fresh ? `Enregistre ta carte ou ton IBAN pour commencer. Rien n’est prélevé pendant ${b.invited ? 30 : 14} jours, et tu peux arrêter avant sans rien payer.` : 'Le dernier prélèvement n’est pas passé. Mets à jour ta carte ou ton IBAN pour accepter de nouvelles courses.'}</div>
       {b.founder && <div className="small" style={{ color: 'var(--accent)' }}>Tu fais partie des 100 premiers : {centsFr(b.priceCents)} par mois, garanti tant que tu restes abonné.</div>}
-      <button type="button" className="btn main big full" disabled={busy} onClick={async () => { setBusy(true); await billingGo(b.hasPayment ? 'portal' : 'checkout', setMsg); setBusy(false); }}>{busy ? '…' : fresh ? 'Activer mon mois offert' : 'Mettre à jour mon paiement'}</button>
+      <button type="button" className="btn main big full" disabled={busy} onClick={async () => { setBusy(true); await billingGo(b.hasPayment ? 'portal' : 'checkout', setMsg); setBusy(false); }}>{busy ? '…' : fresh ? `Activer mes ${b.invited ? 30 : 14} jours gratuits` : 'Mettre à jour mon paiement'}</button>
       {msg && <div className="warn">{msg}</div>}
     </div>
   );
@@ -891,7 +908,7 @@ function BillingCard({ b }) {
   const run = async (a) => { setBusy(true); await billingGo(a, setMsg); setBusy(false); };
   const state = b.hasPayment
     ? (b.status === 'past_due' ? 'Paiement refusé : mets à jour ta carte ou ton IBAN.' : b.inTrial ? `Paiement enregistré. Premier prélèvement le ${dayFr(b.trialEndsAt)}.` : `Abonnement actif${b.periodEnd ? `, prochain prélèvement le ${dayFr(b.periodEnd)}` : ''}.`)
-    : b.inTrial ? `Mois offert jusqu’au ${dayFr(b.trialEndsAt)} (${b.daysLeft} jour${b.daysLeft > 1 ? 's' : ''}).`
+    : b.inTrial ? `Essai gratuit jusqu’au ${dayFr(b.trialEndsAt)} (${b.daysLeft} jour${b.daysLeft > 1 ? 's' : ''}).`
     : b.status === 'active' ? 'Abonnement actif.' : 'Mois offert terminé.';
   return (
     <div className="card col">
@@ -906,8 +923,8 @@ function BillingCard({ b }) {
         ? (b.hasPayment
           ? <button type="button" className="btn full" disabled={busy} onClick={() => run('portal')}>Gérer mon paiement ou arrêter</button>
           : <button type="button" className="btn main full" disabled={busy} onClick={() => run('checkout')}>{busy ? '…' : 'Ajouter ma carte ou mon IBAN'}</button>)
-        : <div className="muted small">Le paiement en ligne arrive bientôt. Profite de ton mois offert.</div>}
-      {!b.hasPayment && b.stripeReady && <div className="muted small">0 € aujourd’hui : rien n’est prélevé avant la fin de ton mois offert. Tu peux arrêter à tout moment.</div>}
+        : <div className="muted small">Le paiement en ligne arrive bientôt. Profite de ton essai gratuit.</div>}
+      {!b.hasPayment && b.stripeReady && <div className="muted small">0 € aujourd’hui : rien n’est prélevé avant la fin de ton essai. Tu peux arrêter à tout moment.</div>}
       <div className="muted small">Code promo ? Tu peux le saisir sur la page de paiement.</div>
       {msg && <div className="warn">{msg}</div>}
     </div>
@@ -919,12 +936,12 @@ function ReferralCard({ b, act }) {
   const [copied, setCopied] = useState(false);
   if (!b?.code) return null;
   const link = `${typeof window !== 'undefined' ? location.origin : ''}/?ref=${b.code}`;
-  const text = `Je t’invite sur HMZ Pro, l’appli des chauffeurs VTC et taxis sans commission. Premier mois offert avec mon code ${b.code} : ${link}`;
+  const text = `Je t’invite sur HMZ Pro, l’appli des chauffeurs VTC et taxis sans commission. 30 jours d’essai au lieu de 14 avec mon code ${b.code} : ${link}`;
   const share = () => { if (navigator.share) navigator.share({ title: 'HMZ Pro', text }).catch(() => {}); else { navigator.clipboard?.writeText(text); setCopied(true); } };
   return (
     <div className="card col">
       <div className="label">Parrainage</div>
-      <div className="small">Un collègue s’inscrit avec ton code et paie son premier mois : ton mois suivant est offert. Sans limite.</div>
+      <div className="small">Ton collègue a 30 jours d’essai au lieu de 14 avec ton code. Quand il paie son premier mois, ton mois suivant est offert. Sans limite.</div>
       <div className="row" style={{ background: '#0d1115', borderRadius: 14, padding: '10px 14px', justifyContent: 'space-between' }}>
         <div className="num" style={{ fontSize: 28, letterSpacing: 4 }}>{b.code}</div>
         <button type="button" className="btn small" onClick={() => { navigator.clipboard?.writeText(b.code); setCopied(true); }}>{copied ? 'Copié ✓' : 'Copier'}</button>

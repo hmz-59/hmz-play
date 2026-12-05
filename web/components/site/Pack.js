@@ -17,7 +17,7 @@ export default function Pack() {
             <ul className="pm-pack-list">
               <li><b>Le boîtier.</b> Il se branche sur le CarPlay de votre voiture et affiche l’appli sur l’écran d’origine. Sans rien démonter.</li>
               <li><b>La tablette client.</b> À l’arrière, pour vos passagers : accueil à leur nom, heure d’arrivée, et réservation du retour en un geste.</li>
-              <li><b>La carte NFC.</b> Offerte à chaque chauffeur inscrit : vos clients l’approchent de leur téléphone et vous réservent.</li>
+              <li><b>La carte NFC.</b> Offerte à chaque chauffeur dès son premier mois payé : vos clients l’approchent de leur téléphone et vous réservent.</li>
             </ul>
             <p className="pm-muted">Inscrivez-vous sur la liste : vous serez prévenu en premier, avec un prix réservé.</p>
           </div>

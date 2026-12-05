@@ -47,6 +47,8 @@ export async function POST(req) {
       const { data } = await svc.from('subscriptions').select('company_id').eq('stripe_customer', o.customer).maybeSingle();
       if (data) {
         await svc.from('subscriptions').update({ status: 'active' }).eq('company_id', data.company_id);
+        // premier paiement : la carte NFC offerte part à l'envoi
+        await svc.from('subscriptions').update({ nfc_status: 'to_send' }).eq('company_id', data.company_id).eq('nfc_status', 'none');
         await rewardReferrer(data.company_id);
       }
     } else if (ev.type === 'invoice.payment_failed') {

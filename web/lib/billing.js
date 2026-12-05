@@ -18,6 +18,8 @@ export async function billingFor(companyId) {
   const { data: s } = await svc.from('subscriptions').select('*').eq('company_id', companyId).maybeSingle();
   if (!s) return null;
   const { data: kids } = await svc.from('subscriptions').select('referral_rewarded').eq('referred_by', companyId);
+  const { data: owner } = await svc.from('company_members').select('user_id').eq('company_id', companyId).eq('role', 'owner').maybeSingle();
+  const { data: viaHotel } = owner ? await svc.from('partner_drivers').select('partner_id').eq('driver_id', owner.user_id).eq('via_invite', true).limit(1) : { data: [] };
   const trialEnd = s.trial_ends_at ? new Date(s.trial_ends_at).getTime() : 0;
   const inTrial = s.status === 'trial' && trialEnd > Date.now();
   const paying = s.status === 'active' || Boolean(s.stripe_subscription && ['trial', 'active'].includes(s.status));
@@ -35,6 +37,8 @@ export async function billingFor(companyId) {
     referred: (kids || []).length,
     rewarded: (kids || []).filter((k) => k.referral_rewarded).length,
     freeMonths: s.free_months,
+    invited: Boolean(s.referred_by) || Boolean(viaHotel?.length),
+    nfc: s.nfc_status,
     stripeReady,
     // carte ou IBAN exigés : tant qu'aucun moyen de paiement n'est enregistré, pas de nouvelles courses
     // (un statut « Payé » posé à la main dans l'admin débloque toujours)

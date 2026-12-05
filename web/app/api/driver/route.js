@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { snapshot, act } from '@/lib/db';
+import { snapshot, liveSnapshot, act } from '@/lib/db';
 import { authDriver, unauthorized, notConfigured } from '@/lib/auth';
 import { configured } from '@/lib/supa';
 import { limit, sameOrigin, forbidden } from '@/lib/guard';
@@ -10,7 +10,8 @@ export async function GET(req) {
   if (!configured) return notConfigured();
   const ctx = await authDriver(req);
   if (!ctx) return unauthorized();
-  try { return NextResponse.json(await snapshot(ctx)); }
+  const light = new URL(req.url).searchParams.get('light') === '1' && !ctx.car;
+  try { return NextResponse.json(light ? await liveSnapshot(ctx) : await snapshot(ctx)); }
   catch (e) { return NextResponse.json({ error: e.message }, { status: 500 }); }
 }
 

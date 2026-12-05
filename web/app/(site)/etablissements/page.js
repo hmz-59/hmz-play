@@ -3,7 +3,7 @@ import Icon from '@/components/site/Icons';
 const ICONS = ['gift', 'users', 'bell', 'list'];
 import { Final, Faq } from '@/components/site/Chrome';
 
-export const metadata = { title: 'Hôtels, résidences et entreprises' };
+export const metadata = { title: 'Hôtels, résidences et entreprises', description: 'Commandez vos chauffeurs VTC et taxis de confiance en un clic, sans appels ni SMS. Gratuit pour les établissements.', alternates: { canonical: '/etablissements' } };
 
 const STEPS = [
   ['Vous créez votre accès', 'Gratuit, en deux minutes. Vous recevez un code à donner à vos chauffeurs habituels.'],

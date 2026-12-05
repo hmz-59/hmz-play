@@ -7,7 +7,7 @@ import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
-// action "checkout" : enregistre la carte ou l'IBAN, premier prélèvement à la fin du mois offert.
+// action "checkout" : enregistre la carte ou l'IBAN, premier prélèvement à la fin de l'essai.
 // action "portal" : le chauffeur gère ou arrête son abonnement.
 export async function POST(req) {
   if (!sameOrigin(req)) return forbidden();
@@ -16,7 +16,7 @@ export async function POST(req) {
   const ctx = await authDriver(req);
   if (!ctx || ctx.car) return unauthorized();
   const st = stripeClient();
-  if (!st) return NextResponse.json({ error: 'Le paiement en ligne arrive très bientôt. Ton mois offert continue en attendant.' }, { status: 503 });
+  if (!st) return NextResponse.json({ error: 'Le paiement en ligne arrive très bientôt. Ton essai gratuit continue en attendant.' }, { status: 503 });
   const { action } = await req.json().catch(() => ({}));
   const origin = new URL(req.url).origin;
   const svc = serviceClient();
@@ -35,11 +35,14 @@ export async function POST(req) {
       return NextResponse.json({ url: ses.url });
     }
     if (s.stripe_subscription && s.status !== 'cancelled') return NextResponse.json({ error: 'Ton abonnement est déjà en place' }, { status: 400 });
-    // mois offert : 30 jours à partir de l'enregistrement du paiement (plus les mois gagnés en parrainage).
-    // Pas de nouveau mois offert pour un compte qui a déjà eu un abonnement.
+    // essai : 14 jours à partir de l'enregistrement du paiement, 30 jours si invité par un hôtel ou parrainé
+    // (plus les mois gagnés en parrainage). Pas de nouvel essai pour un compte qui a déjà eu un abonnement.
+    const { data: set } = await svc.from('billing_settings').select('trial_days, trial_days_invited').eq('id', 1).maybeSingle();
+    const { data: viaHotel } = await svc.from('partner_drivers').select('partner_id').eq('driver_id', ctx.uid).eq('via_invite', true).limit(1);
+    const days = s.referred_by || viaHotel?.length ? (set?.trial_days_invited || 30) : (set?.trial_days || 14);
     const now = Date.now() / 1000;
     const saved = s.trial_ends_at ? Math.floor(new Date(s.trial_ends_at).getTime() / 1000) : 0;
-    const trialEnd = s.stripe_subscription ? (saved > now + 49 * 3600 ? saved : undefined) : Math.max(saved, Math.floor(now + 30 * 86400));
+    const trialEnd = s.stripe_subscription ? (saved > now + 49 * 3600 ? saved : undefined) : Math.max(saved, Math.floor(now + days * 86400));
     const ses = await st.checkout.sessions.create({
       mode: 'subscription',
       customer,

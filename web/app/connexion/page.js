@@ -58,7 +58,7 @@ export default function Connexion() {
       {sent && <div className="warn">Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.</div>}
       <button className="btn main big full" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button>
       {mode === 'signup' && type === 'hotel' && <div className="muted small">Gratuit. Vous invitez vos chauffeurs et vous commandez pour vos clients.</div>}
-      {mode === 'signup' && type === 'driver' && <div className="card small">Premier mois offert : 0 € aujourd’hui. Sans engagement.</div>}
+      {mode === 'signup' && type === 'driver' && <div className="card small">14 jours offerts (30 si un hôtel ou un collègue t’invite) : 0 € aujourd’hui. Sans engagement.</div>}
       {mode === 'signup' && type === 'driver' && f.hotelCode && <div className="card small">Invité par un hôtel partenaire (code {f.hotelCode}) : tu seras directement dans sa liste de chauffeurs.</div>}
       {mode === 'signup' && type === 'driver' && <div className="muted small">Ensuite, tu complètes ton profil : entreprise, carte VTC, véhicule et tarifs. Ils servent aux bons de commande et aux factures.</div>}
     </form>

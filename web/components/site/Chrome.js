@@ -39,7 +39,7 @@ export function Footer() {
   );
 }
 
-export function Final({ title = 'Vos clients, en direct.', cta = 'Essayer un mois offert', href = '/connexion?mode=signup' }) {
+export function Final({ title = 'Vos clients, en direct.', cta = 'Essayer 14 jours gratuits', href = '/connexion?mode=signup' }) {
   return (
     <section className="pm-final">
       <div className="pm-in pm-center-col"><h2>{title}</h2><a className="pm-btn mint" href={href}>{cta}</a></div>

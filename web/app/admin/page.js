@@ -90,7 +90,7 @@ export default function Admin() {
         <div className="ad-in ad-row">
           <div><b className="ad-title">Tableau de bord</b><span className="ad-live"><i />En direct, mis à jour {ago(data.updated)}</span></div>
           <nav className="ad-tabs">
-            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['nfc', `Cartes NFC (${data.nfc.filter((n) => n.status === 'to_send').length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
           </nav>
         </div>
       </header>
@@ -225,6 +225,19 @@ export default function Admin() {
                 <button className={v.status === 'verified' ? 'on' : ''} onClick={() => act({ action: 'verify', driverId: v.driverId, status: 'verified' })}>Valider le chauffeur</button>
                 <button className={v.status === 'rejected' ? 'on' : ''} onClick={() => { const note = prompt('Message au chauffeur', 'Des pièces sont à corriger'); if (note !== null) act({ action: 'verify', driverId: v.driverId, status: 'rejected', note }); }}>Demander des corrections</button>
               </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'nfc' && (
+        <div className="ad-in ad-col">
+          <p className="ad-muted">Une carte NFC est offerte à chaque chauffeur après son premier paiement. Ceux qui attendent la leur :</p>
+          {data.nfc.length === 0 && <p className="ad-empty">Aucune carte à envoyer pour l’instant.</p>}
+          {data.nfc.map((n) => (
+            <div key={n.companyId} className="ad-panel ad-line big">
+              <span><b>{n.name}</b><small>{[n.address || 'Adresse non renseignée', n.phone, n.email].filter(Boolean).join(' · ')}</small></span>
+              <div className="ad-chips"><button className={n.status === 'sent' ? 'on' : ''} onClick={() => act({ action: 'nfc', companyId: n.companyId, sent: n.status !== 'sent' })}>{n.status === 'sent' ? `Envoyée le ${d(n.sentAt)}` : 'Marquer envoyée'}</button></div>
             </div>
           ))}
         </div>

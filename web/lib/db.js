@@ -55,6 +55,15 @@ export async function joinHotel(uid, code) {
   if (!p) throw new Error('Code hôtel invalide');
   const n = must(await svc.from('partner_drivers').select('driver_id').eq('partner_id', p.id)).length;
   must(await svc.from('partner_drivers').upsert({ partner_id: p.id, driver_id: uid, position: n + 1, status: 'accepted', via_invite: true }, { onConflict: 'partner_id,driver_id' }));
+  // invité par un établissement : essai porté à 30 jours (tant que le paiement n'est pas en place)
+  const mem = must(await svc.from('company_members').select('company_id').eq('user_id', uid).eq('role', 'owner').maybeSingle());
+  if (mem) {
+    const sub = must(await svc.from('subscriptions').select('started_at, trial_ends_at, stripe_subscription').eq('company_id', mem.company_id).maybeSingle());
+    if (sub && !sub.stripe_subscription) {
+      const end = new Date(Math.max(new Date(sub.trial_ends_at || 0).getTime(), new Date(sub.started_at).getTime() + 30 * 864e5)).toISOString();
+      await svc.from('subscriptions').update({ trial_ends_at: end }).eq('company_id', mem.company_id);
+    }
+  }
   return p;
 }
 
@@ -99,21 +108,7 @@ export async function snapshot({ sb, uid, user }) {
   const numById = Object.fromEntries(docs.map((d) => [d.id, d.number]));
   for (const d of docs) if (d.booking_id) (byBooking[d.booking_id] ||= {})[d.type] = d.number;
 
-  const list = bookings.map((b) => ({
-    id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
-    from: b.from_address, to: b.to_address, name: b.guest_name || 'Client', phone: b.guest_phone || '', email: b.guest_email || '',
-    passengers: b.passengers, flight: b.flight_number || '', note: b.note || '', weekly: b.weekly || Boolean(b.recurrence_id),
-    lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'no_show' ? 'cancelled' : b.status,
-    price: b.price_final ?? b.price_estimate ?? null, payment: b.payment_method,
-    bon: byBooking[b.id]?.bon ? { num: byBooking[b.id].bon } : null,
-    noteNum: byBooking[b.id]?.note || byBooking[b.id]?.facture || null,
-    createdAt: b.created_at, answeredAt: b.accepted_at, doneAt: b.done_at,
-    km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
-    detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
-    partner: b.partner_id ? { id: b.partner_id, name: partnerName[b.partner_id] || 'Hôtel' } : null, room: b.room || '',
-    offer: b._offer ? { expiresAt: b._offer.expires_at } : null,
-    messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
-  }));
+  const list = bookings.map((b) => mapBooking(b, byBooking, msgBy, partnerName));
 
   const docsOut = docs.filter((d) => d.type !== 'bon').map((d) => ({
     id: d.id, num: d.number, type: d.type, date: parisDate(d.issued_at), seller: d.seller,
@@ -205,6 +200,58 @@ export async function snapshot({ sb, uid, user }) {
   };
 }
 
+
+// Version légère pour l'actualisation toutes les 10 s : seulement les courses en cours et la journée.
+// Le reste (factures, clients, véhicule, abonnement…) est rechargé à l'ouverture et toutes les minutes.
+export async function liveSnapshot({ sb, uid, user }) {
+  const m = await ensureDriver(uid, user);
+  const svcx = serviceClient();
+  await svcx.rpc('advance_offers');
+  pushOffers().catch(() => {});
+  const since = startOfParisDay();
+  const [bookings, quick, offers] = await Promise.all([
+    sb.from('bookings').select('*').eq('driver_id', uid).or(`status.in.(pending,accepted,enroute,arrived),done_at.gte.${new Date(Date.now() - 864e5).toISOString()}`).order('pickup_at', { ascending: false }).limit(100).then(must),
+    sb.from('quick_rides').select('*').eq('driver_id', uid).gte('at', since).order('at').then(must),
+    svcx.from('booking_offers').select('booking_id, expires_at').eq('driver_id', uid).eq('status', 'offered').then(must),
+  ]);
+  const offerBookings = offers.length ? must(await svcx.from('bookings').select('*').in('id', offers.map((o) => o.booking_id))) : [];
+  for (const ob of offerBookings) { ob._offer = offers.find((o) => o.booking_id === ob.id); bookings.unshift(ob); }
+  const ids = bookings.map((b) => b.id);
+  const pids = [...new Set(bookings.map((b) => b.partner_id).filter(Boolean))];
+  const [msgs, docs, partners] = await Promise.all([
+    ids.length ? svcx.from('booking_messages').select('*').in('booking_id', ids).order('created_at').then(must) : [],
+    ids.length ? svcx.from('documents').select('id, number, type, booking_id').in('booking_id', ids).then(must) : [],
+    pids.length ? svcx.from('partners').select('id, name').in('id', pids).then(must) : [],
+  ]);
+  const msgBy = {};
+  for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.body, at: x.created_at, read: Boolean(x.read_at) });
+  const byBooking = {};
+  for (const d of docs) (byBooking[d.booking_id] ||= {})[d.type] = d.number;
+  const partnerName = Object.fromEntries(partners.map((x) => [x.id, x.name]));
+  const list = bookings.map((b) => mapBooking(b, byBooking, msgBy, partnerName));
+  const doneToday = list.filter((b) => b.status === 'done' && b.doneAt && b.doneAt >= since && b.price);
+  const rides = [...quick.map((r) => ({ at: r.at, amount: Number(r.amount), from: r.source })), ...doneToday.map((b) => ({ at: b.doneAt, amount: Number(b.price), from: 'resa' }))];
+  return { light: true, today: today(), bookings: list, day: { total: rides.reduce((a, r) => a + r.amount, 0), count: rides.length, rides } };
+}
+
+function mapBooking(b, byBooking, msgBy, partnerName) {
+  return {
+    id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
+    from: b.from_address, to: b.to_address, name: b.guest_name || 'Client', phone: b.guest_phone || '', email: b.guest_email || '',
+    passengers: b.passengers, flight: b.flight_number || '', note: b.note || '', weekly: b.weekly || Boolean(b.recurrence_id),
+    lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'no_show' ? 'cancelled' : b.status,
+    price: b.price_final ?? b.price_estimate ?? null, payment: b.payment_method,
+    bon: byBooking[b.id]?.bon ? { num: byBooking[b.id].bon } : null,
+    noteNum: byBooking[b.id]?.note || byBooking[b.id]?.facture || null,
+    createdAt: b.created_at, answeredAt: b.accepted_at, doneAt: b.done_at,
+    km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
+    detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
+    partner: b.partner_id ? { id: b.partner_id, name: partnerName[b.partner_id] || 'Hôtel' } : null, room: b.room || '',
+    offer: b._offer ? { expiresAt: b._offer.expires_at } : null,
+    messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
+  };
+}
+
 // ---------- actions ----------
 const PAY = ['cash', 'card', 'transfer', 'other'];
 
@@ -250,7 +297,7 @@ export async function act(ctx, a) {
   // mois offert terminé sans paiement : plus de nouvelles courses acceptées (les courses en cours continuent)
   if (['accept', 'offer'].includes(a.action) && (a.action !== 'offer' || a.accept)) {
     const bill = await billingFor(m.company_id).catch(() => null);
-    if (bill?.locked) throw new Error('Ton mois offert est terminé : ajoute ton moyen de paiement dans Profil pour accepter des courses.');
+    if (bill?.locked) throw new Error('Ton essai gratuit est terminé : ajoute ton moyen de paiement (Moi, puis Abonnement) pour accepter des courses.');
   }
   switch (a.action) {
     case 'joinHotel': await joinHotel(uid, a.code); break;

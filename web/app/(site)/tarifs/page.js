@@ -2,18 +2,18 @@ import { Final, Faq } from '@/components/site/Chrome';
 import { Seats } from '@/components/site/Live';
 import { PRICE_MONTH, LAUNCH_PRICE, LAUNCH_SEATS } from '@/lib/brand';
 
-export const metadata = { title: 'Tarifs et parrainage' };
+export const metadata = { title: 'Tarifs et parrainage', description: '19 € par mois à vie pour les 100 premiers chauffeurs, puis 39 €. Zéro commission, gratuit pour les établissements, parrainage sans limite.', alternates: { canonical: '/tarifs' } };
 
 const REF = [
   ['Vous partagez votre code', 'Dans l’appli, votre code de parrainage est prêt à envoyer par WhatsApp ou SMS à un collègue chauffeur.'],
-  ['Il s’inscrit avec votre code', 'Il a son mois offert, comme tout nouveau chauffeur.'],
+  ['Il s’inscrit avec votre code', 'Grâce à vous, il a 30 jours d’essai au lieu de 14.'],
   ['Il paie son premier mois', 'Le jour où il paie, votre prochain prélèvement saute.'],
 ];
 
 const FAQ = [
-  ['Quand suis-je prélevé ?', `Rien pendant le mois offert. Ensuite, ${LAUNCH_PRICE} € chaque mois à la même date, par carte ou prélèvement bancaire.`],
-  ['Comment j’arrête ?', 'Depuis l’appli, en un clic, à tout moment. Si vous arrêtez pendant le mois offert, vous ne payez rien.'],
-  ['Pourquoi demander ma carte pour un mois offert ?', 'Pour que votre abonnement continue sans coupure à la fin du mois. Rien n’est prélevé avant, et vous pouvez arrêter avant sans rien payer.'],
+  ['Quand suis-je prélevé ?', `Rien pendant l’essai gratuit (14 jours, ou 30 si vous avez été invité). Ensuite, ${LAUNCH_PRICE} € chaque mois à la même date, par carte ou prélèvement bancaire.`],
+  ['Comment j’arrête ?', 'Depuis l’appli, en un clic, à tout moment. Si vous arrêtez pendant l’essai, vous ne payez rien.'],
+  ['Pourquoi demander ma carte pour un essai gratuit ?', 'Pour que votre abonnement continue sans coupure à la fin de l’essai. Rien n’est prélevé avant, et vous pouvez arrêter avant sans rien payer.'],
   ['J’ai un code promo.', 'Vous le saisissez sur la page de paiement, au moment d’enregistrer votre carte ou votre IBAN.'],
   ['Le prix de lancement est garanti ?', `Oui, ${LAUNCH_PRICE} € par mois tant que vous restez abonné, même quand le prix normal s’applique aux nouveaux.`],
   ['Les mois offerts par le parrainage sont limités ?', 'Non. Chaque chauffeur parrainé qui paie son premier mois vous offre un mois de plus. Le parrainage doit concerner une autre personne : un compte payé avec la même carte ou le même IBAN que le vôtre ne compte pas.'],
@@ -26,7 +26,7 @@ export default function Tarifs() {
         <div className="pm-in pm-hero-txt">
           <Seats />
           <h1>{LAUNCH_PRICE} € par mois. Pour les {LAUNCH_SEATS} premiers.</h1>
-          <p>Ce prix est garanti tant que vous restez abonné. Après les {LAUNCH_SEATS} premières inscriptions, l’abonnement passe à {PRICE_MONTH} € par mois. Le premier mois est offert à tout le monde.</p>
+          <p>Ce prix est garanti tant que vous restez abonné. Après les {LAUNCH_SEATS} premières inscriptions, l’abonnement passe à {PRICE_MONTH} € par mois. Les 14 premiers jours sont offerts, et 30 si un hôtel ou un collègue vous invite.</p>
         </div>
       </section>
 
@@ -38,8 +38,8 @@ export default function Tarifs() {
             <div className="pm-price"><b>{LAUNCH_PRICE} €</b><span>par mois <s>{PRICE_MONTH} €</s></span></div>
             <p>Réservé aux {LAUNCH_SEATS} premiers inscrits. Une fois les places parties, c’est {PRICE_MONTH} €.</p>
             <ul>
-              <li>Premier mois offert</li>
-              <li>Carte NFC de réservation offerte</li>
+              <li>14 jours offerts, 30 si vous êtes invité</li>
+              <li>Carte NFC de réservation offerte dès le premier mois payé</li>
               <li>Réservations directes illimitées</li>
               <li>Papiers automatiques taxi et VTC</li>
               <li>Alertes trains, vols et événements</li>
@@ -74,7 +74,7 @@ export default function Tarifs() {
           <ol className="pm-steps">{REF.map(([t, d], i) => <li key={t} data-reveal><span className="pm-step-n">{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}</ol>
           <div className="pm-example">
             <b>Exemple</b>
-            <p>Vous invitez Karim et Yanis en janvier. Ils profitent de leur mois offert, puis paient leur premier mois en février. Vos prélèvements de mars et d’avril sont offerts.</p>
+            <p>Vous invitez Karim et Yanis en janvier. Ils ont 30 jours d’essai grâce à votre code, puis paient leur premier mois en février. Vos prélèvements de mars et d’avril sont offerts.</p>
           </div>
         </div>
       </section>

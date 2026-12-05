@@ -29,7 +29,7 @@ export async function GET() {
   const [members, profiles, companies, subs, bookings, partners, devices, pushes] = await Promise.all([
     svc.from('company_members').select('company_id, user_id, role, slug, city, joined_at').eq('active', true),
     svc.from('profiles').select('id, first_name, last_name, email, phone, role, created_at'),
-    svc.from('companies').select('id, name, siret'),
+    svc.from('companies').select('id, name, siret, address'),
     svc.from('subscriptions').select('*'),
     svc.from('bookings').select('driver_id, status, source, price_final, price_estimate, created_at, partner_id').gte('created_at', since),
     svc.from('partners').select('id, name, kind, created_at'),
@@ -103,6 +103,11 @@ export async function GET() {
       cars: devices.filter((x) => x.last_seen && now - new Date(x.last_seen) < 7 * DAY).length, push: new Set(pushes.map((x) => x.user_id)).size,
     },
     funnel: [['Inscrits', ownerSubs.length], ['Paiement enregistré', ownerSubs.filter(withCard).length + pastDue.length], ['Payants', active.length]],
+    nfc: ownerSubs.filter((s) => s.nfc_status && s.nfc_status !== 'none').map((s) => {
+      const c = companies.find((x) => x.id === s.company_id) || {};
+      const d = drivers.find((x) => x.companyId === s.company_id && x.role === 'owner') || {};
+      return { companyId: s.company_id, name: d.name || c.name, phone: d.phone, email: d.email, address: c.address || '', status: s.nfc_status, sentAt: s.nfc_sent_at };
+    }),
     waitlist: wl || [],
     verifications: verifications.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)), mfaOn: Boolean(me.mfaOn),
     signups, rides, soon, referrers: Object.values(parents).sort((x, y) => y.paid - x.paid || y.invited - x.invited), feed, updated: new Date().toISOString(),
@@ -119,6 +124,9 @@ export async function POST(req) {
   if (me.mfa) return mfaNeeded();
   await logSecurity('admin', ipOf(req), JSON.stringify({ by: me?.email, ...a }).slice(0, 200));
   const svc = serviceClient();
+  if (a.action === 'nfc' && a.companyId) {
+    await svc.from('subscriptions').update({ nfc_status: a.sent ? 'sent' : 'to_send', nfc_sent_at: a.sent ? new Date().toISOString() : null }).eq('company_id', a.companyId);
+  }
   if (a.action === 'doc' && a.id) {
     await svc.from('driver_documents').update({ status: a.ok ? 'ok' : 'rejected', reason: a.ok ? null : String(a.reason || 'Pièce illisible ou non conforme').slice(0, 200), reviewed_at: new Date().toISOString(), reviewed_by: me.id }).eq('id', a.id);
   }
