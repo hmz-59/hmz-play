@@ -20,21 +20,43 @@ export default function DriverApp() {
 
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
 
-  const load = useCallback(async () => {
-    const r = await fetch('/api/driver', { cache: 'no-store' }).catch(() => null);
-    if (!r) return setErr('Pas de connexion');
-    if (r.status === 401) { location.href = '/connexion'; return; }
-    setErr(''); setData(await r.json());
+  // Affichage instantané : la dernière version connue s'affiche tout de suite, puis se met à jour.
+  const busy = useRef(false);
+  const seq = useRef(0);
+  const keep = (j) => { setData(j); try { localStorage.setItem('hmz_snap', JSON.stringify({ at: Date.now(), j })); } catch {} };
+  useEffect(() => {
+    try { const c = JSON.parse(localStorage.getItem('hmz_snap') || 'null'); if (c && Date.now() - c.at < 864e5) setData((d) => d || c.j); } catch {}
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
+  const load = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true; const n = ++seq.current;
+    const r = await fetch('/api/driver', { cache: 'no-store' }).catch(() => null);
+    busy.current = false;
+    if (!r) return setErr('Pas de connexion');
+    if (r.status === 401) { try { localStorage.removeItem('hmz_snap'); } catch {} location.href = '/connexion'; return; }
+    const j = await r.json().catch(() => null);
+    if (j && n === seq.current) { setErr(''); keep(j); }
+  }, []);
+  // mise à jour toutes les 10 s seulement quand l'appli est à l'écran, et tout de suite quand on y revient
+  useEffect(() => {
+    load();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 10000);
+    const back = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); window.addEventListener('online', back);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); window.removeEventListener('online', back); };
+  }, [load]);
 
   const act = useCallback(async (body) => {
+    // réponse immédiate à l'écran pour les gestes courants, confirmée ensuite par le serveur
+    const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
+    if (quick && body.id) setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id === body.id ? { ...b, status: quick } : b)) } : d));
+    seq.current++;
     const r = await post(body).catch(() => null);
-    if (!r) { setErr('Pas de connexion'); return false; }
-    const j = await r.json();
-    if (!r.ok) { setErr(j.error || 'Erreur'); return false; }
-    setErr(''); setData(j); return true;
-  }, []);
+    if (!r) { setErr('Pas de connexion'); if (quick) load(); return false; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setErr(j.error || 'Erreur'); if (quick) load(); return false; }
+    setErr(''); keep(j); return true;
+  }, [load]);
 
   // live position shared with the client while "en route"
   const enrouteId = data?.bookings.find((b) => b.status === 'enroute')?.id;
@@ -50,7 +72,11 @@ export default function DriverApp() {
     return () => navigator.geolocation.clearWatch(watch.current);
   }, [enrouteId]);
 
-  if (!data) return <div className="wrap" style={{ padding: 24 }}><div className="muted">{err || 'Chargement…'}</div></div>;
+  if (!data) return (
+    <div className="wrap" style={{ padding: 18 }}>
+      {err ? <div className="muted">{err}</div> : <div className="col skel"><i style={{ height: 40, width: '55%' }} /><i style={{ height: 120 }} /><i style={{ height: 180 }} /><i style={{ height: 90 }} /></div>}
+    </div>
+  );
   const pending = data.bookings.filter((b) => b.status === 'pending');
   const unread = data.bookings.reduce((s, b) => s + (b.unread || 0), 0);
   const p = data.profile;
@@ -874,7 +900,7 @@ function Profile({ data, act }) {
   const setR = (k, v) => up((x) => { x.rates[k] = v; return x; });
   const setV = (i, k, v) => up((x) => { x.vehicles[i][k] = v; return x; });
   const save = async () => { if (await act({ action: 'profile', profile: p })) setSaved(true); };
-  const logout = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/connexion'; };
+  const logout = async () => { try { localStorage.removeItem('hmz_snap'); } catch {} await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/connexion'; };
   const inp = { height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', minWidth: 0, fontSize: 15 };
   return (
     <form className="col" onSubmit={(e) => { e.preventDefault(); save(); }}>

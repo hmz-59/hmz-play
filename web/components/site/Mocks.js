@@ -1,40 +1,68 @@
 // Visuels de l'appli utilisés sur le site (dessinés en HTML, pas des captures).
 
+const DockIcon = ({ c, d }) => <span className="pm-app" style={{ background: c }}><svg viewBox="0 0 24 24"><path d={d} /></svg></span>;
+const ICO = {
+  nav: 'M12 2l7 19-7-4-7 4z',
+  phone: 'M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z',
+  music: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3z',
+  msg: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z',
+};
+
 export function CarScreen() {
   return (
-    <div className="pm-screen" aria-hidden="true">
-      <div className="pm-glass">
-        <aside className="pm-dock">
-          <span className="pm-time">14:32</span>
-          <span className="pm-app a1" /><span className="pm-app a2" /><span className="pm-app a3" /><span className="pm-app a4" />
-        </aside>
-        <div className="pm-map">
-          <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
-            <rect width="600" height="400" fill="#11161c" />
-            <g stroke="#1b232c" strokeWidth="14" fill="none"><path d="M-10 120 L620 150" /><path d="M-10 300 L620 270" /><path d="M150 -10 L190 410" /><path d="M420 -10 L380 410" /></g>
-            <g stroke="#171e26" strokeWidth="6" fill="none"><path d="M0 210 L600 205" /><path d="M290 0 L300 400" /></g>
-            <path id="pm-route" className="pm-route" d="M176 400 L168 290 L300 284 L296 140 L408 136 L414 40" stroke="#2ee6a8" strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
-            <circle r="11" fill="#2ee6a8" stroke="#07090b" strokeWidth="4"><animateMotion dur="14s" repeatCount="indefinite" keyPoints="0;0.55;0.55" keyTimes="0;0.85;1" calcMode="linear"><mpath href="#pm-route" /></animateMotion></circle>
-          </svg>
-          <div className="pm-turn"><b>300 m</b><span>Rue Faidherbe</span></div>
-        </div>
-        <div className="pm-side">
-          <div className="pm-card"><small>Aujourd’hui</small><b className="pm-count">185 €</b><span>7 courses, 142 km</span></div>
-          <div className="pm-card pm-new">
-            <small>Nouvelle réservation</small>
-            <b className="pm-sm">Hôtel, accueil</b>
-            <span>07:30, Aéroport Lesquin</span>
-            <div className="pm-btns"><i>Accepter</i><i className="no">Refuser</i></div>
+    <div className="pm-dash" aria-hidden="true">
+      <div className="pm-screen">
+        <div className="pm-glass">
+          <aside className="pm-dock">
+            <span className="pm-time">14:32</span>
+            <DockIcon c="#2ee6a8" d={ICO.nav} />
+            <DockIcon c="#34c759" d={ICO.phone} />
+            <DockIcon c="#ff375f" d={ICO.music} />
+            <DockIcon c="#0a84ff" d={ICO.msg} />
+            <span className="pm-sig"><i /><i /><i /><i /></span>
+          </aside>
+          <div className="pm-map">
+            <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+              <rect width="600" height="400" fill="#0f1419" />
+              <path d="M-20 330 C 120 300, 220 360, 360 320 S 560 300, 640 340 L640 420 L-20 420Z" fill="#0d2230" />
+              <g fill="#131a21">{[[20,20,110,80],[200,20,70,90],[320,30,60,80],[450,10,130,100],[20,170,110,90],[210,170,60,90],[330,165,50,95],[440,170,140,80]].map(([x,y,w,h],i) => <rect key={i} x={x} y={y} width={w} height={h} rx="6" />)}</g>
+              <rect x="210" y="170" width="60" height="90" rx="6" fill="#12241c" />
+              <g stroke="#1c252e" strokeWidth="16" fill="none" strokeLinecap="round"><path d="M-10 140 L620 150" /><path d="M-10 290 L620 278" /><path d="M160 -10 L178 410" /><path d="M410 -10 L398 410" /></g>
+              <g stroke="#182029" strokeWidth="7" fill="none"><path d="M0 215 L600 210" /><path d="M300 0 L306 400" /><path d="M60 0 L80 400" /><path d="M520 0 L515 400" /></g>
+              <path id="pm-route" className="pm-route" d="M176 400 L170 284 L303 280 L300 146 L404 142 L408 40" stroke="#2ee6a8" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+              <circle cx="408" cy="40" r="9" fill="#07090b" stroke="#2ee6a8" strokeWidth="4" />
+              <circle r="12" fill="#2ee6a8" stroke="#07090b" strokeWidth="4"><animateMotion dur="14s" repeatCount="indefinite" keyPoints="0;0.55;0.55" keyTimes="0;0.85;1" calcMode="linear"><mpath href="#pm-route" /></animateMotion></circle>
+            </svg>
+            <div className="pm-turn"><svg viewBox="0 0 24 24"><path d="M5 20V11a4 4 0 0 1 4-4h8M13 3l4 4-4 4" /></svg><div><b>300 m</b><span>Rue Faidherbe</span></div></div>
+            <div className="pm-eta"><b>14:41</b><span>9 min · 3,2 km</span></div>
           </div>
-          <div className="pm-card"><small>Lille-Europe</small><span className="pm-w">3 TGV à 15:00</span></div>
+          <div className="pm-side">
+            <div className="pm-card"><small>Aujourd’hui</small><b className="pm-count">185 €</b><span>7 courses, 142 km</span></div>
+            <div className="pm-card pm-new">
+              <small>Nouvelle réservation</small>
+              <b className="pm-sm">Hôtel, accueil</b>
+              <span>07:30, Aéroport Lesquin</span>
+              <div className="pm-btns"><i>Accepter</i><i className="no">Refuser</i></div>
+            </div>
+            <div className="pm-card"><small>Lille-Europe</small><span className="pm-w">3 TGV à 15:00</span></div>
+          </div>
         </div>
       </div>
+      <div className="pm-vents"><i /><i /></div>
     </div>
   );
 }
 
 export function Phone({ children }) {
-  return <div className="pm-phone"><div className="pm-notch" />{children}</div>;
+  return (
+    <div className="pm-phone">
+      <i className="pm-btn-side a" /><i className="pm-btn-side b" /><i className="pm-btn-side c" />
+      <div className="pm-phone-screen">
+        <div className="pm-status"><b>9:41</b><span className="pm-island" /><span className="pm-st-ico"><i /><i /><i /><em /></span></div>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export function BookingMock() {

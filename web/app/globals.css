@@ -80,3 +80,8 @@ button { font-family: inherit; cursor: pointer; }
 .seg { border-radius: 999px; }
 .seg button { border-radius: 999px; }
 details > summary { cursor: pointer; }
+.skel i { display: block; border-radius: 18px; background: linear-gradient(90deg, #11161b 0%, #1a2128 50%, #11161b 100%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+@keyframes skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel i { animation: none; } }
+html { scroll-behavior: smooth; }
+button, a, .btn { touch-action: manipulation; }

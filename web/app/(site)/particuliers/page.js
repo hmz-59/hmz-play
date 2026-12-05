@@ -18,7 +18,7 @@ const WHY = [
 ];
 
 const FAQ = [
-  ['Je dois créer un compte ?', 'Non. Vous pouvez réserver sans compte. Un compte vous permet seulement de retrouver vos chauffeurs sur un autre téléphone.'],
+  ['Je dois créer un compte ?', 'Ce n’est pas obligatoire pour réserver. Votre espace client gratuit garde vos chauffeurs, vos trajets et vos notes, sur tous vos appareils.'],
   ['Comment je paie ?', 'Directement au chauffeur, à bord : espèces, carte ou virement selon ce qu’il accepte.'],
   ['Je peux annuler ?', 'Oui, depuis le lien de suivi. Votre chauffeur peut prévoir des frais en cas d’annulation tardive : ils sont indiqués avant de réserver.'],
   ['Mes données sont protégées ?', 'Elles servent uniquement à votre course et ne sont transmises qu’à votre chauffeur.'],
@@ -32,7 +32,8 @@ export default function Particuliers() {
           <div className="pm-hero-txt left">
             <h1>Votre chauffeur, en un scan.</h1>
             <p>Un QR code dans la voiture, et vous réservez votre chauffeur habituel quand vous voulez. Prix connu à l’avance, paiement à bord.</p>
-            <div className="pm-ctas"><a className="pm-btn mint" href="/client">Retrouver mes chauffeurs</a><a className="pm-btn line" href="#comment">Comment ça marche</a></div>
+            <div className="pm-ctas"><a className="pm-btn mint" href="/client">Créer mon espace client</a><a className="pm-btn line" href="#comment">Comment ça marche</a></div>
+            <p className="pm-fine">Gratuit. Vous réservez en direct et vous payez votre chauffeur à bord.</p>
           </div>
           <div className="pm-hero-phone pm-duo-vis"><QrCard /><ClientMock /></div>
         </div>

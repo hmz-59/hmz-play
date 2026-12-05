@@ -1,6 +1,7 @@
 import { CarScreen, BookingMock, DocMock, AlertsMock, CarMock, QrCard } from '@/components/site/Mocks';
 import { Final } from '@/components/site/Chrome';
 import { Seats } from '@/components/site/Live';
+import Pack from '@/components/site/Pack';
 import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
 
 const STEPS = [
@@ -88,11 +89,13 @@ export default function Home() {
           </div>
           <div className="pm-copy">
             <p>Les {LAUNCH_SEATS} premiers chauffeurs inscrits gardent ce prix tant qu’ils restent abonnés. Ensuite, l’abonnement passe à {PRICE_MONTH} € par mois pour tout le monde.</p>
-            <p>Le premier mois est offert : vous essayez avec vos vrais clients avant de payer quoi que ce soit.</p>
+            <p>Le premier mois est offert : vous essayez avec vos vrais clients avant de payer quoi que ce soit. Et votre carte NFC de réservation vous est offerte.</p>
             <a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place</a>
           </div>
         </div>
       </section>
+
+      <Pack />
 
       <Final title="Votre prochaine course peut être la vôtre à 100 %." cta={`Prendre ma place à ${LAUNCH_PRICE} €`} />
     </>

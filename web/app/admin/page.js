@@ -90,7 +90,7 @@ export default function Admin() {
         <div className="ad-in ad-row">
           <div><b className="ad-title">Tableau de bord</b><span className="ad-live"><i />En direct, mis à jour {ago(data.updated)}</span></div>
           <nav className="ad-tabs">
-            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
           </nav>
         </div>
       </header>
@@ -227,6 +227,24 @@ export default function Admin() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'pack' && (
+        <div className="ad-in ad-col">
+          <div className="ad-kpis">
+            <Kpi label="Inscrits" value={data.waitlist.length} tone="mint" />
+            <Kpi label="Pack complet" value={data.waitlist.filter((w) => w.product === 'pack').length} />
+            <Kpi label="Boîtier seul" value={data.waitlist.filter((w) => w.product === 'boitier').length} />
+            <Kpi label="Tablette seule" value={data.waitlist.filter((w) => w.product === 'tablette').length} />
+            <Kpi label="Ont déjà CarPlay" value={data.waitlist.filter((w) => w.has_carplay === 'oui').length} />
+          </div>
+          <section className="ad-panel">
+            <h3>Liste d’attente</h3>
+            {data.waitlist.length === 0 ? <p className="ad-empty">Personne pour l’instant.</p> : data.waitlist.map((w, i) => (
+              <div key={i} className="ad-line"><span>{w.name} <small>{[w.email, w.phone, w.city].filter(Boolean).join(' · ')}</small></span><span className="ad-muted">{w.car || '—'}{w.has_carplay ? ` · CarPlay : ${w.has_carplay.replace('_', ' ')}` : ''}</span><b>{{ pack: 'Pack', boitier: 'Boîtier', tablette: 'Tablette' }[w.product]}</b></div>
+            ))}
+          </section>
         </div>
       )}
 

@@ -39,12 +39,14 @@ export default function Tarifs() {
             <p>Réservé aux {LAUNCH_SEATS} premiers inscrits. Une fois les places parties, c’est {PRICE_MONTH} €.</p>
             <ul>
               <li>Premier mois offert</li>
+              <li>Carte NFC de réservation offerte</li>
               <li>Réservations directes illimitées</li>
               <li>Papiers automatiques taxi et VTC</li>
               <li>Alertes trains, vols et événements</li>
               <li>Suivi du véhicule et récaps</li>
               <li>Aucune commission sur vos courses</li>
             </ul>
+            <p className="pm-fine" style={{ textAlign: 'left', marginTop: 0 }}>Pack voiture (boîtier CarPlay et tablette client) : bientôt, <a className="pm-link" href="/#pack">liste d’attente</a>.</p>
             <a className="pm-btn mint full" href="/connexion?mode=signup">Prendre ma place</a>
             <p className="pm-fine">Carte ou IBAN demandé à l’inscription, 0 € aujourd’hui. Sans engagement.</p>
           </div>

@@ -33,7 +33,7 @@ export default function Chauffeurs() {
             <h1>Fixez votre prix. Gardez tout.</h1>
             <p>Vos clients réservent en direct, au tarif que vous avez choisi au kilomètre. Pas de commission : la course est payée à bord, à vous.</p>
             <div className="pm-ctas"><a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place à {LAUNCH_PRICE} €</a><a className="pm-btn line" href="#prix">Faire le calcul</a></div>
-            <p className="pm-fine">Premier mois offert. Prix réservé aux {LAUNCH_SEATS} premiers, ensuite {PRICE_MONTH} €.</p>
+            <p className="pm-fine">Premier mois offert, carte NFC offerte. Prix réservé aux {LAUNCH_SEATS} premiers, ensuite {PRICE_MONTH} €.</p>
             <Seats />
           </div>
           <div className="pm-hero-phone"><BookingMock /></div>
