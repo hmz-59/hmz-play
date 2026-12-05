@@ -73,3 +73,13 @@
 .ad-pill.cancelled { color: var(--muted); }
 @media (max-width: 860px) { .ad-hero, .ad-grid2 { grid-template-columns: 1fr; } .ad-funnel > div { grid-template-columns: 110px 1fr 32px; } }
 @media (prefers-reduced-motion: reduce) { .ad-live i { animation: none; } }
+.ad-warnbox { margin-top: 16px; display: flex; flex-direction: column; gap: 14px; border-color: rgba(255,159,10,.35); }
+.ad-mfa { display: flex; gap: 10px; flex-wrap: wrap; }
+.ad-mfa input { height: 48px; border-radius: 14px; border: 1px solid var(--hair); background: #0d1115; color: var(--text); padding: 0 14px; font-size: 20px; letter-spacing: 6px; width: 200px; }
+.ad-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ad-doc { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--hair); border-radius: 16px; padding: 10px; }
+.ad-doc a { display: block; height: 120px; border-radius: 10px; overflow: hidden; background: #12171c; }
+.ad-doc img { width: 100%; height: 100%; object-fit: cover; }
+.ad-file { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--muted); font-weight: 600; }
+.ad-doc b { font-size: 13px; text-transform: capitalize; }
+.ad-doc small { color: var(--muted); font-size: 11px; }

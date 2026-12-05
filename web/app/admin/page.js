@@ -41,17 +41,41 @@ export default function Admin() {
   const [tab, setTab] = useState('vue');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
+  const [mfa, setMfa] = useState('');
+  const [enroll, setEnroll] = useState(null);
+  const [code, setCode] = useState('');
+  const [mfaErr, setMfaErr] = useState('');
+  const mfaPost = async (body) => {
+    setMfaErr('');
+    const r = await fetch('/api/admin/mfa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : { error: 'Pas de connexion' };
+    if (!r?.ok) { setMfaErr(j.error || 'Erreur'); return null; }
+    return j;
+  };
+  const verifyCode = async (e) => { e.preventDefault(); if (await mfaPost({ action: 'verify', code, factorId: enroll?.factorId })) { setCode(''); setEnroll(null); load(); } };
+  const act = async (body) => {
+    const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.ok) setData(await r.json());
+  };
   const load = useCallback(async () => {
     const r = await fetch('/api/admin', { cache: 'no-store' }).catch(() => null);
     if (!r) return setErr('Pas de connexion');
-    if (r.status === 401) return setErr('Réservé à l’administrateur. Connecte-toi avec ton compte admin.');
-    setErr(''); setData(await r.json());
+    if (r.status === 401) { const j = await r.json().catch(() => ({})); if (j.mfa) { setMfa('verify'); return; } return setErr('Réservé à l’administrateur. Connecte-toi avec ton compte admin.'); }
+    setErr(''); setMfa(''); setData(await r.json());
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
   const set = async (companyId, status, install) => {
     const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sub', companyId, status, install }) });
     if (r.ok) setData(await r.json());
   };
+  const codeForm = (
+    <form onSubmit={verifyCode} className="ad-mfa">
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="Code à 6 chiffres" />
+      <button className="btn main">Valider</button>
+      {mfaErr && <div className="ad-err">{mfaErr}</div>}
+    </form>
+  );
+  if (mfa === 'verify') return <div className="ad"><div className="ad-in ad-col" style={{ maxWidth: 440, paddingTop: 80 }}><b className="ad-title">Double authentification</b><p className="ad-muted">Entre le code affiché dans ton application d’authentification.</p>{codeForm}</div></div>;
   if (!data) return <div className="ad"><div className="ad-in" style={{ paddingTop: 60 }}>{err || 'Chargement…'}{err && <div><a className="btn small" href="/connexion?next=/admin" style={{ marginTop: 12 }}>Se connecter</a></div>}</div></div>;
   const t = data.totals;
   const owners = data.drivers.filter((x) => x.role === 'owner');
@@ -66,11 +90,27 @@ export default function Admin() {
         <div className="ad-in ad-row">
           <div><b className="ad-title">Tableau de bord</b><span className="ad-live"><i />En direct, mis à jour {ago(data.updated)}</span></div>
           <nav className="ad-tabs">
-            {[['vue', 'Vue d’ensemble'], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
           </nav>
         </div>
       </header>
       {err && <div className="ad-in ad-err">{err}</div>}
+
+      {data && !data.mfaOn && (
+        <div className="ad-in"><div className="ad-panel ad-warnbox">
+          <b>Protège ton accès admin avec la double authentification.</b>
+          {!enroll ? <button className="btn main small" onClick={async () => { const j = await mfaPost({ action: 'enroll' }); if (j) setEnroll(j); }}>Activer</button> : (
+            <div className="ad-row" style={{ alignItems: 'flex-start' }}>
+              <img src={enroll.qr} alt="QR code à scanner" width={180} height={180} style={{ background: '#fff', borderRadius: 12, padding: 8 }} />
+              <div className="ad-col" style={{ paddingTop: 0, flex: 1 }}>
+                <span className="ad-muted">Scanne ce QR code avec Google Authenticator ou une appli équivalente, puis entre le code affiché. Clé manuelle : <code>{enroll.secret}</code></span>
+                {codeForm}
+              </div>
+            </div>
+          )}
+          {mfaErr && !enroll && <div className="ad-err">{mfaErr}</div>}
+        </div></div>
+      )}
 
       {tab === 'vue' && (
         <div className="ad-in ad-col">
@@ -157,6 +197,34 @@ export default function Admin() {
                   </div>
                 </div>
               )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'verif' && (
+        <div className="ad-in ad-col">
+          {data.verifications.length === 0 && <p className="ad-empty">Aucune pièce envoyée pour l’instant.</p>}
+          {data.verifications.map((v) => (
+            <div key={v.driverId} className="ad-panel ad-driver">
+              <div className="ad-row"><div className="ad-who"><b>{v.name}</b><span>{v.email}</span></div><span className={`ad-pill ${v.status === 'verified' ? 'active' : v.status === 'rejected' ? 'past_due' : 'trial'}`}>{{ verified: 'Vérifié', rejected: 'À corriger', pending: 'À vérifier', none: 'Rien envoyé' }[v.status]}</span></div>
+              <div className="ad-docs">
+                {v.docs.map((x) => (
+                  <div key={x.id} className="ad-doc">
+                    <a href={x.url || '#'} target="_blank" rel="noreferrer noopener">{x.mime.startsWith('image/') && x.url && !x.mime.includes('heic') ? <img src={x.url} alt={x.kind} /> : <span className="ad-file">{x.mime === 'application/pdf' ? 'PDF' : 'Ouvrir'}</span>}</a>
+                    <b>{x.kind.replace(/_/g, ' ')}</b>
+                    <small>{x.expires ? `valable jusqu’au ${d(x.expires)} · ` : ''}envoyé {ago(x.at)}</small>
+                    <div className="ad-chips">
+                      <button className={x.status === 'ok' ? 'on' : ''} onClick={() => act({ action: 'doc', id: x.id, ok: true })}>Valide</button>
+                      <button className={x.status === 'rejected' ? 'on' : ''} onClick={() => { const reason = prompt('Pourquoi ? (vu par le chauffeur)', 'Photo floue ou incomplète'); if (reason !== null) act({ action: 'doc', id: x.id, ok: false, reason }); }}>Refuser</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="ad-chips">
+                <button className={v.status === 'verified' ? 'on' : ''} onClick={() => act({ action: 'verify', driverId: v.driverId, status: 'verified' })}>Valider le chauffeur</button>
+                <button className={v.status === 'rejected' ? 'on' : ''} onClick={() => { const note = prompt('Message au chauffeur', 'Des pièces sont à corriger'); if (note !== null) act({ action: 'verify', driverId: v.driverId, status: 'rejected', note }); }}>Demander des corrections</button>
+              </div>
             </div>
           ))}
         </div>

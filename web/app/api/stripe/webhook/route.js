@@ -34,6 +34,9 @@ export async function POST(req) {
   try { ev = st.webhooks.constructEvent(await req.text(), req.headers.get('stripe-signature'), secret); }
   catch { return NextResponse.json({ error: 'Signature invalide' }, { status: 400 }); }
   const svc = serviceClient();
+  // déjà traité (Stripe renvoie parfois le même message) : on ne refait rien
+  const { error: dup } = await svc.from('stripe_events').insert({ id: ev.id, type: ev.type });
+  if (dup) return NextResponse.json({ received: true, duplicate: true });
   const o = ev.data.object;
   try {
     if (ev.type === 'checkout.session.completed' && o.subscription) {
@@ -50,6 +53,7 @@ export async function POST(req) {
       await svc.from('subscriptions').update({ status: 'past_due' }).eq('stripe_customer', o.customer);
     }
   } catch (e) {
+    await svc.from('stripe_events').delete().eq('id', ev.id); // Stripe réessaiera
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
   return NextResponse.json({ received: true });

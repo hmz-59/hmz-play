@@ -1,21 +1,29 @@
 import { NextResponse } from 'next/server';
 import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
-import { sameOrigin, forbidden } from '@/lib/guard';
+import { logSecurity, ipOf, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
+// Admin : rôle « admin » + double authentification si elle est activée sur le compte.
 async function admin() {
-  const { data: { user } } = await userClient().auth.getUser();
+  const sb = userClient();
+  const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
   const { data } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle();
-  return data?.role === 'admin' ? user : null;
+  if (data?.role !== 'admin') return null;
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') return { mfa: true };
+  return { ...user, mfaOn: aal?.nextLevel === 'aal2' };
 }
+const mfaNeeded = () => NextResponse.json({ error: 'Code de double authentification requis', mfa: 'verify' }, { status: 401 });
 
 // Tableau de bord du propriétaire du produit : chauffeurs, abonnements, hôtels, activité.
 export async function GET() {
   if (!configured) return notConfigured();
-  if (!(await admin())) return unauthorized();
+  const me = await admin();
+  if (!me) return unauthorized();
+  if (me.mfa) return mfaNeeded();
   const svc = serviceClient();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const [members, profiles, companies, subs, bookings, partners, devices, pushes] = await Promise.all([
@@ -54,6 +62,19 @@ export async function GET() {
   const mrrNext = trialCard.reduce((a, s) => a + s.price_cents, 0) / 100;
   const decided = active.length + cancelled.length + pastDue.length;
   const { data: sec } = await svc.from('security_events').select('kind, at').gte('at', new Date(now - DAY).toISOString()).limit(2000);
+  const [{ data: vdocs }, { data: vstate }] = await Promise.all([
+    svc.from('driver_documents').select('*').order('uploaded_at', { ascending: false }).limit(500),
+    svc.from('driver_verification').select('*'),
+  ]);
+  const toCheck = [...new Set((vdocs || []).map((x) => x.driver_id))];
+  const verifications = await Promise.all(toCheck.map(async (id) => {
+    const docs = (vdocs || []).filter((x) => x.driver_id === id);
+    const signed = await Promise.all(docs.map(async (x) => ({ id: x.id, kind: x.kind, status: x.status, reason: x.reason, expires: x.expires_on, at: x.uploaded_at, mime: x.mime,
+      url: (await svc.storage.from('driver-docs').createSignedUrl(x.path, 300)).data?.signedUrl || null })));
+    const p = profiles.find((y) => y.id === id) || {};
+    const vs = (vstate || []).find((y) => y.driver_id === id);
+    return { driverId: id, name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email, email: p.email, status: vs?.status || 'pending', note: vs?.note || '', docs: signed };
+  }));
   const settings = (await svc.from('billing_settings').select('*').eq('id', 1).maybeSingle()).data || { launch_seats: 100 };
   const founders = subs.filter((s) => s.founder).length;
   const referred = subs.filter((s) => s.referred_by);
@@ -81,6 +102,7 @@ export async function GET() {
       cars: devices.filter((x) => x.last_seen && now - new Date(x.last_seen) < 7 * DAY).length, push: new Set(pushes.map((x) => x.user_id)).size,
     },
     funnel: [['Inscrits', ownerSubs.length], ['Paiement enregistré', ownerSubs.filter(withCard).length + pastDue.length], ['Payants', active.length]],
+    verifications: verifications.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)), mfaOn: Boolean(me.mfaOn),
     signups, rides, soon, referrers: Object.values(parents).sort((x, y) => y.paid - x.paid || y.invited - x.invited), feed, updated: new Date().toISOString(),
     drivers, partners: partners.map((x) => ({ ...x, bookings30: bookings.filter((b) => b.partner_id === x.id).length })),
   });
@@ -89,8 +111,18 @@ export async function GET() {
 export async function POST(req) {
   if (!sameOrigin(req)) return forbidden();
   if (!configured) return notConfigured();
-  if (!(await admin())) return unauthorized();
   const a = await req.json().catch(() => ({}));
+  const me = await admin();
+  if (!me) return unauthorized();
+  if (me.mfa) return mfaNeeded();
+  await logSecurity('admin', ipOf(req), JSON.stringify({ by: me?.email, ...a }).slice(0, 200));
+  const svc = serviceClient();
+  if (a.action === 'doc' && a.id) {
+    await svc.from('driver_documents').update({ status: a.ok ? 'ok' : 'rejected', reason: a.ok ? null : String(a.reason || 'Pièce illisible ou non conforme').slice(0, 200), reviewed_at: new Date().toISOString(), reviewed_by: me.id }).eq('id', a.id);
+  }
+  if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {
+    await svc.from('driver_verification').upsert({ driver_id: a.driverId, status: a.status, note: a.status === 'rejected' ? String(a.note || 'Des pièces sont à corriger').slice(0, 300) : null, verified_at: a.status === 'verified' ? new Date().toISOString() : null, verified_by: a.status === 'verified' ? me.id : null, updated_at: new Date().toISOString() });
+  }
   if (a.action === 'sub' && ['trial', 'active', 'past_due', 'cancelled'].includes(a.status)) {
     await serviceClient().from('subscriptions').upsert({ company_id: a.companyId, status: a.status, ...(a.install !== undefined ? { install_paid: Boolean(a.install) } : {}) });
   }

@@ -92,7 +92,7 @@ function Book({ data, act, done }) {
           <label className="field">Consignes (facultatif)<input value={f.note} onChange={set('note')} placeholder="Bagages, siège enfant…" /></label>
           <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
             <option value="">Ma liste dans l'ordre (le 1er dispo prend la course)</option>
-            {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}</option>)}
+            {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
           </select></label>
         </div>
       </div>
@@ -167,7 +167,7 @@ function Drivers({ data, act }) {
         <div key={d.id} className="card row" style={{ gap: 10 }}>
           <div className="num" style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--chip)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</div>
           <div className="grow" style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>{d.name}</div>
+            <div style={{ fontWeight: 600 }}>{d.name} {d.verified ? <span className="badge" style={{ background: 'rgba(46,230,168,.15)', color: 'var(--accent)' }}>Vérifié</span> : <span className="badge" style={{ color: 'var(--orange)' }}>Non vérifié</span>}</div>
             <div className="muted small">{d.status === 'accepted' ? [d.car, d.seats ? `${d.seats} places` : '', d.city].filter(Boolean).join(' · ') : 'Invitation envoyée, en attente'}</div>
           </div>
           <button className="btn small" disabled={i === 0} onClick={() => act({ action: 'move', driverId: d.id, dir: 'up' })} aria-label="Monter">↑</button>

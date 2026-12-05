@@ -33,14 +33,15 @@ export async function partnerSnapshot(uid, user) {
     svc.from('partner_members').select('user_id, is_admin').eq('partner_id', pm.partner_id).then(must),
   ]);
   const ids = [...new Set([...links.map((l) => l.driver_id), ...bookings.map((b) => b.driver_id).filter(Boolean)])];
-  const [profiles, members, vehicles] = ids.length ? await Promise.all([
+  const [profiles, members, vehicles, checks] = ids.length ? await Promise.all([
     svc.from('profiles').select('id, first_name, last_name, phone').in('id', ids).then(must),
     svc.from('company_members').select('user_id, slug, city').in('user_id', ids).then(must),
     svc.from('vehicles').select('driver_id, brand, model, color, seats').in('driver_id', ids).then(must),
-  ]) : [[], [], []];
+    svc.from('driver_verification').select('driver_id, status').in('driver_id', ids).then(must),
+  ]) : [[], [], [], []];
   const who = (id) => {
     const pr = profiles.find((x) => x.id === id); const v = vehicles.find((x) => x.driver_id === id); const m = members.find((x) => x.user_id === id);
-    return pr ? { id, name: `${pr.first_name} ${pr.last_name}`.trim(), phone: pr.phone || '', slug: m?.slug, city: m?.city || '', car: v ? `${v.brand} ${v.model}${v.color ? ` ${v.color}` : ''}` : '', seats: v?.seats || null } : { id, name: 'Chauffeur' };
+    return pr ? { id, name: `${pr.first_name} ${pr.last_name}`.trim(), phone: pr.phone || '', slug: m?.slug, city: m?.city || '', car: v ? `${v.brand} ${v.model}${v.color ? ` ${v.color}` : ''}` : '', seats: v?.seats || null, verified: checks.some((c) => c.driver_id === id && c.status === 'verified') } : { id, name: 'Chauffeur' };
   };
   const offers = bookings.length ? must(await svc.from('booking_offers').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];

@@ -1,4 +1,4 @@
-import { CarScreen, BookingMock, DocMock, AlertsMock, CarMock } from '@/components/site/Mocks';
+import { CarScreen, BookingMock, DocMock, AlertsMock, CarMock, QrCard } from '@/components/site/Mocks';
 import { Final } from '@/components/site/Chrome';
 import { Seats } from '@/components/site/Live';
 import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
@@ -50,6 +50,18 @@ export default function Home() {
               <div className="pm-show-vis"><M /></div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="pm-sec">
+        <div className="pm-in pm-split pm-qr-sec">
+          <div className="pm-qr-vis" data-reveal><QrCard /></div>
+          <div className="pm-copy">
+            <h2>Un QR code dans la voiture. Des clients qui reviennent.</h2>
+            <p>Chaque client qui monte peut scanner votre QR code ou toucher votre carte NFC. La prochaine fois, il vous réserve directement, au lieu de repasser par une plateforme.</p>
+            <p>Pour lui, pas d’appli à installer : il voit le prix, réserve, suit votre arrivée et paie à bord.</p>
+            <a className="pm-link" href="/particuliers">Voir côté client</a>
+          </div>
         </div>
       </section>
 

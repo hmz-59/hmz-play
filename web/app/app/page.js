@@ -764,6 +764,56 @@ function ReferralCard({ b, act }) {
   );
 }
 
+// ---------------- Vérification du compte ----------------
+const VSTATE = { none: ['À faire', 'var(--orange)'], pending: ['En cours de vérification', 'var(--orange)'], verified: ['Compte vérifié', 'var(--accent)'], rejected: ['À corriger', 'var(--red)'] };
+const DSTATE = { pending: ['Envoyé, en attente', 'var(--muted)'], ok: ['Validé', 'var(--accent)'], rejected: ['Refusé', 'var(--red)'] };
+
+function VerifyCard({ v, reload }) {
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [exp, setExp] = useState({});
+  if (!v) return null;
+  const send = async (kind, file) => {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { setMsg('Fichier trop lourd (8 Mo maximum)'); return; }
+    setBusy(kind); setMsg('');
+    const fd = new FormData(); fd.append('kind', kind); fd.append('file', file); if (exp[kind]) fd.append('expires', exp[kind]);
+    const r = await fetch('/api/documents', { method: 'POST', body: fd }).catch(() => null);
+    setBusy('');
+    if (!r) return setMsg('Pas de connexion');
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return setMsg(j.error || 'Erreur'); 
+    reload();
+  };
+  const [st, color] = VSTATE[v.status] || VSTATE.none;
+  return (
+    <div className={`card col${v.status === 'verified' ? '' : ' hi'}`}>
+      <div className="row"><div className="label grow">Vérification de mon compte</div><span className="small" style={{ color, fontWeight: 700 }}>{st}</span></div>
+      {v.status !== 'verified' && <div className="muted small">Les hôtels et établissements ne travaillent qu’avec des chauffeurs vérifiés. Envoie une photo nette de chaque pièce. Elles restent privées : seule l’équipe {''}HMZ Pro les voit.</div>}
+      {v.note && <div className="warn">{v.note}</div>}
+      {v.list.map((d) => {
+        const ds = d.doc ? DSTATE[d.doc.status] : null;
+        return (
+          <div key={d.kind} className="col" style={{ gap: 6, padding: '10px 0', borderTop: '1px solid #1c2229' }}>
+            <div className="row"><div className="grow" style={{ fontWeight: 600, fontSize: 14 }}>{d.label}</div>{ds && <span className="small" style={{ color: ds[1], fontWeight: 600 }}>{ds[0]}</span>}</div>
+            {d.doc?.status === 'rejected' && d.doc.reason && <div className="small" style={{ color: 'var(--red)' }}>{d.doc.reason}</div>}
+            {d.doc?.status !== 'ok' && (
+              <div className="row">
+                {d.expires && <input type="date" aria-label="Valable jusqu’au" title="Valable jusqu’au" value={exp[d.kind] || ''} onChange={(e) => setExp({ ...exp, [d.kind]: e.target.value })} style={{ height: 40, borderRadius: 12, border: '1px solid #232a32', background: '#0b0f13', color: 'var(--text)', padding: '0 8px', fontSize: 14 }} />}
+                <label className={`btn small${d.doc ? '' : ' main'}`} style={{ cursor: 'pointer' }}>
+                  {busy === d.kind ? 'Envoi…' : d.doc ? 'Remplacer' : 'Envoyer'}
+                  <input type="file" accept="image/*,application/pdf" capture={d.kind.startsWith('photo') ? 'environment' : undefined} hidden onChange={(e) => send(d.kind, e.target.files?.[0])} />
+                </label>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {msg && <div className="warn">{msg}</div>}
+    </div>
+  );
+}
+
 function JoinHotel({ act }) {
   const [code, setCode] = useState('');
   const [ok, setOk] = useState(false);
@@ -829,6 +879,7 @@ function Profile({ data, act }) {
   return (
     <form className="col" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <BillingCard b={data.billing} />
+      <VerifyCard v={data.verification} reload={() => act({ action: 'noop' })} />
       <ReferralCard b={data.billing} act={act} />
       <div className="section-title">Mon profil</div>
 

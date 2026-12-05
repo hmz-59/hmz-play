@@ -4,6 +4,7 @@ import { mailAccepted, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
 import { vehicleSnapshot, vehicleAct } from './vehicle';
 import { billingFor } from './billing';
+import { verificationOf } from './docs';
 
 // ---------- helpers ----------
 const TZ = 'Europe/Paris';
@@ -189,9 +190,9 @@ export async function snapshot({ sb, uid, user }) {
     const spent = exp.filter((e) => e.spent_on.startsWith(mo)).reduce((a, e) => a + Number(e.amount), 0);
     return { month: mo, invoiced, directNoDoc, quick, total: invoiced + directNoDoc + quick, spent };
   });
-  const [car, billing] = await Promise.all([vehicleSnapshot(uid).catch(() => null), billingFor(m.company_id).catch(() => null)]);
+  const [car, billing, verification] = await Promise.all([vehicleSnapshot(uid).catch(() => null), billingFor(m.company_id).catch(() => null), verificationOf(uid, co.kind).catch(() => null)]);
   return {
-    team, revenue, car, billing,
+    team, revenue, car, billing, verification,
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status })),
     profile, persistent: true, today: today(),
@@ -460,6 +461,7 @@ export async function act(ctx, a) {
       }
       break;
     }
+    case 'noop': break;
     default: throw new Error('Action inconnue');
   }
 }

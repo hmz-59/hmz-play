@@ -3,7 +3,7 @@ import { usePathname } from 'next/navigation';
 import { BRAND, LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
 import { Seats } from './Live';
 
-const LINKS = [['/chauffeurs', 'Chauffeurs'], ['/etablissements', 'Établissements'], ['/tarifs', 'Tarifs et parrainage']];
+const LINKS = [['/chauffeurs', 'Chauffeurs'], ['/etablissements', 'Établissements'], ['/particuliers', 'Particuliers'], ['/tarifs', 'Tarifs']];
 
 export function Nav() {
   const path = usePathname();
@@ -30,7 +30,7 @@ export function Footer() {
     <footer className="pm-foot">
       <div className="pm-in pm-foot-in">
         <div className="pm-foot-brand"><span className="pm-logo"><span className="pm-mark" />{BRAND}</span><p>L’appli des chauffeurs VTC et taxis qui travaillent en direct. Faite à Lille.</p></div>
-        <div className="pm-foot-col"><b>Produit</b><a href="/chauffeurs">Chauffeurs</a><a href="/etablissements">Établissements</a><a href="/tarifs">Tarifs et parrainage</a></div>
+        <div className="pm-foot-col"><b>Produit</b><a href="/chauffeurs">Chauffeurs</a><a href="/etablissements">Établissements</a><a href="/particuliers">Particuliers</a><a href="/tarifs">Tarifs et parrainage</a></div>
         <div className="pm-foot-col"><b>Compte</b><a href="/connexion">Se connecter</a><a href="/connexion?mode=signup">Créer un compte</a><a href="/client">Espace client</a></div>
       </div>
       <div className="pm-in pm-foot-legal">© {new Date().getFullYear()} {BRAND}</div>
