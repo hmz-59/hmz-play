@@ -327,29 +327,42 @@ function Requests({ data, act }) {
   const fresh = data.requests.filter((r) => r.status === 'new');
   const done = data.requests.filter((r) => r.status === 'done').slice(0, 15);
   const at = (iso) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  const Item = ({ r }) => (
-    <div className="card col" style={{ gap: 6, opacity: r.status === 'done' ? 0.6 : 1 }}>
-      <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{r.kind === 'service' ? `Service : ${r.service}${r.price ? ` · ${euros(r.price)}` : ''}` : 'Demande'}{r.room ? ` · ${r.room}` : ''}{r.guest ? ` · ${r.guest}` : ''}</div>
-          <div>{r.body}</div>
-          {r.original && <div className="muted small">Écrit par le client{r.lang ? ` (${r.lang.toUpperCase()})` : ''} : {r.original}</div>}
-          <div className="muted small">{at(r.at)}</div>
-        </div>
-        {r.status === 'new'
-          ? <button className="btn main small" onClick={() => act({ action: 'requestDone', id: r.id }, '/api/concierge/admin')}>Fait ✓</button>
-          : <button className="btn small" onClick={() => act({ action: 'requestUndo', id: r.id }, '/api/concierge/admin')}>Rouvrir</button>}
-      </div>
-    </div>
-  );
   return (
     <>
       <div className="section-title">Demandes des clients</div>
       {!fresh.length && <div className="muted small">Aucune demande en attente. Quand un client demande quelque chose au concierge, ça arrive ici, traduit en français, et vous êtes prévenu.</div>}
-      {fresh.map((r) => <Item key={r.id} r={r} />)}
+      {fresh.map((r) => <RequestItem key={r.id} r={r} act={act} at={at} />)}
       {done.length > 0 && <button type="button" className="bk-link" onClick={() => setOld(!old)}>{old ? 'Masquer' : 'Voir'} les demandes traitées</button>}
-      {old && done.map((r) => <Item key={r.id} r={r} />)}
+      {old && done.map((r) => <RequestItem key={r.id} r={r} act={act} at={at} />)}
     </>
+  );
+}
+
+function RequestItem({ r, act, at }) {
+  const [reply, setReply] = useState('');
+  const [fiche, setFiche] = useState(true);
+  return (
+    <div className="card col" style={{ gap: 6, opacity: r.status === 'done' ? 0.6 : 1 }}>
+      <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>{r.kind === 'service' ? `Service : ${r.service}${r.price ? ` · ${euros(r.price)}` : ''}` : r.kind === 'question' ? 'Question sans réponse dans votre fiche' : 'Demande'}{r.room ? ` · ${r.room}` : ''}{r.guest ? ` · ${r.guest}` : ''}</div>
+          <div>{r.body}</div>
+          {r.original && <div className="muted small">Écrit par le client{r.lang ? ` (${r.lang.toUpperCase()})` : ''} : {r.original}</div>}
+          <div className="muted small">{at(r.at)}</div>
+        </div>
+        {r.status === 'new' && (r.kind !== 'question' || !r.canReply) && <button className="btn main small" onClick={() => act({ action: 'requestDone', id: r.id, reply }, '/api/concierge/admin')}>Fait ✓</button>}
+        {r.status !== 'new' && <button className="btn small" onClick={() => act({ action: 'requestUndo', id: r.id }, '/api/concierge/admin')}>Rouvrir</button>}
+      </div>
+      {r.status === 'new' && r.canReply && (
+        <div className="col" style={{ gap: 6 }}>
+          <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder={r.kind === 'question' ? 'Votre réponse au client' : 'Un mot pour le client (facultatif) : « C’est en route »'} aria-label="Réponse au client" />
+          {r.kind === 'question' && <label className="check small"><input type="checkbox" checked={fiche} onChange={(e) => setFiche(e.target.checked)} />Ajouter à la fiche : le concierge saura répondre la prochaine fois</label>}
+          {r.kind === 'question' && <button className="btn main small" disabled={!reply.trim()} onClick={() => act({ action: 'requestDone', id: r.id, reply, addToFiche: fiche }, '/api/concierge/admin')}>Répondre</button>}
+          <div className="muted small">Le client reçoit votre réponse dans le concierge, traduite dans sa langue.</div>
+        </div>
+      )}
+      {r.reply && <div className="muted small">Votre réponse : {r.reply}</div>}
+    </div>
   );
 }
 
@@ -359,18 +372,21 @@ function ConciergeSettings({ data, act }) {
   const [f, setF] = useState({ on: c.on, info: c.info, services: c.services.length ? c.services : [], website: c.website, googleReview: c.googleReview });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const set = (k) => (e) => { setMsg(''); setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }); };
-  const setSvc = (i, k, v) => setF({ ...f, services: f.services.map((x, j) => (j === i ? { ...x, [k]: v } : x)) });
+  const [dirty, setDirty] = useState(false);
+  // la fiche peut s'enrichir depuis les réponses aux questions : on la reprend tant que rien n'est en cours de modification
+  useEffect(() => { if (!dirty) setF((v) => ({ ...v, info: c.info })); }, [c.info, dirty]);
+  const set = (k) => (e) => { setMsg(''); setDirty(true); setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }); };
+  const setSvc = (i, k, v) => { setDirty(true); return setF({ ...f, services: f.services.map((x, j) => (j === i ? { ...x, [k]: v } : x)) }); };
   if (!data.isAdmin) return null;
   const prepare = async () => {
     setBusy(true); setMsg('');
     const r = await fetch('/api/concierge/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'prepare', website: f.website }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (r?.ok && j.draft) { setF((v) => ({ ...v, info: j.draft.info, services: j.draft.services.length ? j.draft.services : v.services })); setMsg('Fiche préparée. Relisez, complétez ce qui manque, puis enregistrez.'); }
+    if (r?.ok && j.draft) { setDirty(true); setF((v) => ({ ...v, info: j.draft.info, services: j.draft.services.length ? j.draft.services : v.services })); setMsg('Fiche préparée. Relisez, complétez ce qui manque, puis enregistrez.'); }
     else setMsg(j.error || 'Réessayez dans un instant');
   };
-  const save = async (e) => { e.preventDefault(); if (await act({ action: 'save', ...f }, '/api/concierge/admin')) setMsg('Enregistré ✓'); };
+  const save = async (e) => { e.preventDefault(); if (await act({ action: 'save', ...f }, '/api/concierge/admin')) { setMsg('Enregistré ✓'); setDirty(false); } };
   return (
     <form className="col" onSubmit={save}>
       <div className="section-title">Votre concierge</div>

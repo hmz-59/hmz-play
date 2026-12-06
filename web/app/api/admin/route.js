@@ -75,6 +75,7 @@ export async function GET() {
     const vs = (vstate || []).find((y) => y.driver_id === id);
     return { driverId: id, name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email, email: p.email, status: vs?.status || 'pending', note: vs?.note || '', docs: signed };
   }));
+  const { data: survey } = await svc.from('survey_answers').select('*').order('created_at', { ascending: false }).limit(500);
   const { data: wl } = await svc.from('waitlist').select('product, name, email, phone, city, car, has_carplay, created_at').order('created_at', { ascending: false }).limit(1000);
   const settings = (await svc.from('billing_settings').select('*').eq('id', 1).maybeSingle()).data || { launch_seats: 100 };
   const founders = subs.filter((s) => s.founder).length;
@@ -109,6 +110,7 @@ export async function GET() {
       return { companyId: s.company_id, name: d.name || c.name, phone: d.phone, email: d.email, address: c.address || '', status: s.nfc_status, sentAt: s.nfc_sent_at };
     }),
     waitlist: wl || [],
+    survey: survey || [],
     verifications: verifications.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)), mfaOn: Boolean(me.mfaOn),
     signups, rides, soon, referrers: Object.values(parents).sort((x, y) => y.paid - x.paid || y.invited - x.invited), feed, updated: new Date().toISOString(),
     drivers, partners: partners.map((x) => ({ ...x, bookings30: bookings.filter((b) => b.partner_id === x.id).length })),

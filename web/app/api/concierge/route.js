@@ -39,7 +39,17 @@ export async function POST(req) {
   const history = (Array.isArray(b.history) ? b.history : []).slice(-14)
     .map((m) => ({ role: m?.role === 'concierge' ? 'concierge' : 'client', text: clean(m?.text, 800) })).filter((m) => m.text);
   if (!history.length || history[history.length - 1].role !== 'client') return NextResponse.json({ error: 'Message vide' }, { status: 400 });
-  const res = await conciergeTurn(p, history, { room: clean(b.room, 20) }).catch(() => null);
+  const res = await conciergeTurn(p, history, { room: clean(b.room, 20), token: clean(b.token, 64) }).catch(() => null);
   if (!res) return NextResponse.json({ error: 'Réessayez dans un instant' }, { status: 502 });
   return NextResponse.json(res);
+}
+
+// Le client voit la réponse de la réception à ses demandes (par sa session, sans compte).
+export async function GET(req) {
+  { const r = await limit(req, 'cc-status', 120, 600); if (r) return r; }
+  if (!configured) return notConfigured();
+  const token = clean(new URL(req.url).searchParams.get('token'), 64);
+  if (token.length < 20) return NextResponse.json({ requests: [] });
+  const { data } = await serviceClient().from('guest_requests').select('id, status, reply, reply_translated').eq('guest_token', token).order('created_at').limit(30);
+  return NextResponse.json({ requests: (data || []).map((r) => ({ id: r.id, done: r.status === 'done', reply: r.reply_translated || r.reply || '' })) });
 }

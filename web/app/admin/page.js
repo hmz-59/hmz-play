@@ -90,7 +90,7 @@ export default function Admin() {
         <div className="ad-in ad-row">
           <div><b className="ad-title">Tableau de bord</b><span className="ad-live"><i />En direct, mis à jour {ago(data.updated)}</span></div>
           <nav className="ad-tabs">
-            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['nfc', `Cartes NFC (${data.nfc.filter((n) => n.status === 'to_send').length})`], ['parrainage', 'Parrainage']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['nfc', `Cartes NFC (${data.nfc.filter((n) => n.status === 'to_send').length})`], ['parrainage', 'Parrainage'], ['enquete', `Enquête (${data.survey.length})`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
           </nav>
         </div>
       </header>
@@ -260,6 +260,33 @@ export default function Admin() {
           </section>
         </div>
       )}
+
+      {tab === 'enquete' && (() => {
+        const S = data.survey, n = S.length || 1;
+        const HOWL = { taxi: 'Taxi', vtc: 'VTC habituel', appli: 'Appli (Uber…)', plateforme: 'Plateforme transferts', client: 'Le client seul', autre: 'Autre' }, PAINL = { dispo: 'Pas de voiture', attente: 'Attente', prix: 'Prix', langue: 'Langue', nuit: 'Réception débordée', suivi: 'Pas de suivi', aucun: 'Aucun' };
+        const count = (k, v) => S.filter((x) => (Array.isArray(x.answers[k]) ? x.answers[k].includes(v) : x.answers[k] === v)).length;
+        return (
+          <div className="ad-in ad-col">
+            <div className="ad-kpis">
+              <Kpi label="Réponses" value={S.length} tone="mint" />
+              <Kpi label="Prêts à tester" value={count('test', 'oui')} sub={`+ ${count('test', 'peutetre')} peut-être`} />
+              <Kpi label="Ont déjà un outil payant" value={count('tool', 'payant')} />
+              <Kpi label="Plus de 10 voitures / sem." value={count('volume', '11-30') + count('volume', '30+')} />
+            </div>
+            <div className="ad-grid2">
+              <section className="ad-panel"><h3>Comment ils commandent aujourd’hui</h3>{Object.entries(HOWL).map(([k, l]) => <div key={k} className="ad-line"><span>{l}</span><b>{count('how', k)} <small>{Math.round(count('how', k) / n * 100)} %</small></b></div>)}</section>
+              <section className="ad-panel"><h3>Ce qui leur pose problème</h3>{Object.entries(PAINL).map(([k, l]) => <div key={k} className="ad-line"><span>{l}</span><b>{count('pains', k)} <small>{Math.round(count('pains', k) / n * 100)} %</small></b></div>)}</section>
+            </div>
+            <section className="ad-panel">
+              <h3>Toutes les réponses</h3>
+              <p className="ad-muted">Lien à envoyer : {typeof location !== 'undefined' ? location.origin : ''}/enquete (ajoute ?s=nom pour savoir d’où vient la réponse)</p>
+              {S.length === 0 ? <p className="ad-empty">Aucune réponse pour l’instant.</p> : S.map((x) => (
+                <div key={x.id} className="ad-line"><span><b>{x.name}</b> <small>{[x.city, x.rooms && `${x.rooms} ch.`, x.contact, x.source].filter(Boolean).join(' · ')}</small><br /><small>{(x.answers.how || []).map((h) => HOWL[h]).join(', ')}{x.answers.volume ? ` · ${x.answers.volume} / sem.` : ''}{x.answers.pains?.length ? ` · ${x.answers.pains.map((p) => PAINL[p]).join(', ')}` : ''}{x.answers.toolName ? ` · outil : ${x.answers.toolName}` : ''}{x.answers.comment ? ` · « ${x.answers.comment} »` : ''}</small></span><b>{{ oui: 'Prêt à tester', peutetre: 'Peut-être', non: 'Non' }[x.answers.test] || '—'}</b></div>
+              ))}
+            </section>
+          </div>
+        );
+      })()}
 
       {tab === 'hotels' && (
         <div className="ad-in ad-col">

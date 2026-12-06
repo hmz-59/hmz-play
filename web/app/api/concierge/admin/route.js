@@ -3,7 +3,7 @@ import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
 import { clean } from '@/lib/db';
 import { aiOn } from '@/lib/ai';
-import { siteText, prepareFiche, cleanServices } from '@/lib/concierge';
+import { siteText, prepareFiche, cleanServices, answerRequest } from '@/lib/concierge';
 import { partnerSnapshot } from '@/lib/partner';
 import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
@@ -46,9 +46,10 @@ export async function POST(req) {
         break;
       }
       case 'requestDone':
+        await answerRequest(P, Number(a.id), a.reply, Boolean(a.addToFiche));
+        break;
       case 'requestUndo':
-        await svc.from('guest_requests').update(a.action === 'requestDone' ? { status: 'done', done_at: new Date().toISOString() } : { status: 'new', done_at: null })
-          .eq('id', Number(a.id)).eq('partner_id', P);
+        await svc.from('guest_requests').update({ status: 'new', done_at: null }).eq('id', Number(a.id)).eq('partner_id', P);
         break;
       default: throw new Error('Action inconnue');
     }
