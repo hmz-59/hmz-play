@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
 import Chat from '@/components/Chat';
 import { ClientTools } from '../../r/[slug]/Booking';
 import InstallApp, { rememberBooking } from '@/components/InstallApp';
@@ -7,7 +8,8 @@ import InstallApp, { rememberBooking } from '@/components/InstallApp';
 const LABEL = { pending: 'Demande envoyée', accepted: 'Course confirmée', enroute: 'Votre chauffeur arrive', arrived: 'Votre chauffeur est là', done: 'Course terminée', refused: 'Indisponible', cancelled: 'Annulée' };
 
 // Suivi d'une course depuis le lien reçu par e-mail : statut, position du chauffeur, messages.
-export default function Suivi({ params }) {
+export default function Suivi() {
+  const params = useParams();
   const id = params.id;
   const [s, setS] = useState(null);
   const [msgs, setMsgs] = useState([]);

@@ -12,8 +12,8 @@ export const configured = Boolean(URL && ANON && SERVICE);
 const fresh = (input, init = {}) => fetch(input, { ...init, cache: 'no-store' });
 
 // Client de l'utilisateur connecté (cookies) : les règles RLS s'appliquent.
-export function userClient() {
-  const store = cookies();
+export async function userClient() {
+  const store = await cookies();
   return createServerClient(URL, ANON, {
     global: { fetch: fresh },
     cookies: {

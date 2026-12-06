@@ -12,7 +12,7 @@ export async function POST(req) {
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));
   { const r = await limit(req, 'login-mail', 8, 900, clean(b.email, 120).toLowerCase()); if (r) return r; }
-  const sb = userClient();
+  const sb = await userClient();
   const { data, error } = await sb.auth.signInWithPassword({ email: clean(b.email, 120).toLowerCase(), password: String(b.password || '') });
   if (error) {
     const msg = /confirm/i.test(error.message) ? 'Confirme d’abord ton e-mail (lien reçu à l’inscription)' : 'E-mail ou mot de passe incorrect';

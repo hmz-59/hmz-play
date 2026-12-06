@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
 import Address from '../../r/[slug]/Address';
 
 // Page ouverte par le QR code / la carte NFC posés dans l'établissement : le client commande sa voiture seul.
@@ -13,7 +14,8 @@ const paris = (ms) => {
   return { date: d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }), time: d.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) };
 };
 
-export default function Etablissement({ params }) {
+export default function Etablissement() {
+  const params = useParams();
   const code = params.code;
   const [p, setP] = useState(null);
   const [lang, setLang] = useState('fr');

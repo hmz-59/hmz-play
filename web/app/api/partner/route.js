@@ -7,7 +7,7 @@ import { limit, sameOrigin, forbidden } from '@/lib/guard';
 export const dynamic = 'force-dynamic';
 
 async function me() {
-  const { data: { user } } = await userClient().auth.getUser();
+  const { data: { user } } = (await userClient()).auth.getUser();
   return user;
 }
 

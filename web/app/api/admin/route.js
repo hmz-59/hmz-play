@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 // Admin : rôle « admin » + double authentification si elle est activée sur le compte.
 async function admin() {
-  const sb = userClient();
+  const sb = await userClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
   const { data } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle();

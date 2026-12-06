@@ -35,7 +35,7 @@ export async function POST(req) {
   const q = await quote(d, { ...b, date, time }).catch(() => null);
   if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon });
   // client connecté (appli client) : la résa est rattachée à son compte
-  try { const { data: { user } } = await userClient().auth.getUser(); if (user && user.id !== row.driver_id) row.client_id = user.id; } catch {}
+  try { const { data: { user } } = (await userClient()).auth.getUser(); if (user && user.id !== row.driver_id) row.client_id = user.id; } catch {}
   const { data, error } = await serviceClient().from('bookings').insert(row).select('*').single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   await pushNewBooking(data).catch(() => {});

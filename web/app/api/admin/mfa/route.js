@@ -11,7 +11,7 @@ export async function POST(req) {
   if (!configured) return notConfigured();
   if (!sameOrigin(req)) return forbidden();
   { const r = await limit(req, 'mfa', 10, 900); if (r) return r; }
-  const sb = userClient();
+  const sb = await userClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return unauthorized();
   const { data: p } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle();

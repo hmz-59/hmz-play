@@ -13,7 +13,7 @@ export async function authDriver(req) {
     await svc.from('devices').update({ last_seen: new Date().toISOString() }).eq('id', data.id);
     return { sb: svc, uid: data.driver_id, car: true };
   }
-  const sb = userClient();
+  const sb = await userClient();
   const { data: { user } } = await sb.auth.getUser();
   return user ? { sb, uid: user.id, user } : null;
 }

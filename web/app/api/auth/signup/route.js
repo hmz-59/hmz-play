@@ -17,7 +17,7 @@ export async function POST(req) {
   const email = clean(b.email, 120).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: 'Adresse e-mail invalide' }, { status: 400 });
   if (String(b.password || '').length < 8) return NextResponse.json({ error: 'Mot de passe : 8 caractères minimum' }, { status: 400 });
-  const sb = userClient();
+  const sb = await userClient();
   const { data, error } = await sb.auth.signUp({
     email, password: String(b.password),
     options: {

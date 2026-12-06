@@ -25,7 +25,7 @@ export async function POST(req) {
     if (!data) return NextResponse.json({ error: 'Introuvable' }, { status: 404 });
     row.booking_id = data.id;
   } else {
-    const { data: { user } } = await userClient().auth.getUser();
+    const { data: { user } } = (await userClient()).auth.getUser();
     if (!user) return NextResponse.json({ error: 'Connecte-toi' }, { status: 401 });
     row.user_id = user.id;
   }

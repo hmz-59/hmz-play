@@ -2,6 +2,6 @@ import { NextResponse } from 'next/server';
 import { userClient } from '@/lib/supa';
 
 export async function POST() {
-  await userClient().auth.signOut();
+  (await userClient()).auth.signOut();
   return NextResponse.json({ ok: true });
 }
