@@ -5,6 +5,6 @@ import { userClient } from '@/lib/supa';
 export async function GET(req) {
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
-  if (code) (await userClient()).auth.exchangeCodeForSession(code);
+  if (code) await (await userClient()).auth.exchangeCodeForSession(code);
   return NextResponse.redirect(new URL(url.searchParams.get('next') || '/app?tab=profil', url.origin));
 }
