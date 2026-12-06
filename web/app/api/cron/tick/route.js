@@ -114,6 +114,7 @@ export async function POST(req) {
     .gte('created_at', new Date(now - 6 * 36e5).toISOString());
   for (const b of waiting || []) {
     const age = (now - Date.parse(b.created_at)) / 60e3;
+    if (age >= 45 && await once(b.driver_id, `nudge-client-wait:${b.id}`)) stats.nudges += await notifyBooking(b.id, { title: 'Votre chauffeur n’a pas encore répondu', body: 'Il a été relancé. Si c’est urgent, vous pouvez annuler sans frais et réserver un autre chauffeur.', url: `/suivi/${b.id}` }).catch(() => 0);
     for (const o of [10, 30]) if (age >= o) await nudge(b.driver_id, `nudge-req:${b.id}:${o}`, { title: `${b.guest_name || 'Un client'} attend ta réponse`, body: `Course du ${new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' })} · accepte ou refuse pour qu'il ne reste pas sans voiture`, url: '/app?tab=resa', tag: `req-${b.id}` });
   }
   // b) course d'établissement toujours sans chauffeur à moins de 30 min du départ : l'accueil est prévenu

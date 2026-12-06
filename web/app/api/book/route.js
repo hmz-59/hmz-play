@@ -4,13 +4,14 @@ import { serviceClient, userClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
 import { quote } from '@/lib/quote';
 import { pushNewBooking } from '@/lib/notify';
-import { limit } from '@/lib/guard';
+import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 const SRC = { qr: 'qr', nfc: 'nfc', client: 'client_app', lien: 'link' };
 
 // Un client réserve (QR, carte NFC, lien, « Mes chauffeurs »). Pas de paiement : il règle à bord.
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
   { const r = await limit(req, 'book', 15, 3600); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));

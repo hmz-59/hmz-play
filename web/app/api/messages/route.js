@@ -3,7 +3,7 @@ import { serviceClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
 import { pushMessage } from '@/lib/notify';
-import { limit } from '@/lib/guard';
+import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 const okId = (id) => /^[0-9a-f-]{36}$/.test(id || '');
@@ -30,6 +30,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
   { const r = await limit(req, 'msg', 60, 3600); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));

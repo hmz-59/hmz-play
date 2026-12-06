@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { serviceClient, userClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
 import { vapidKeys } from '@/lib/push';
-import { limit } from '@/lib/guard';
+import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +13,7 @@ export async function GET() {
 
 // Abonnement aux notifications : chauffeur / hôtel connecté, ou client pour sa course (lien secret).
 export async function POST(req) {
+  if (!sameOrigin(req)) return forbidden();
   { const r = await limit(req, 'push', 30, 600); if (r) return r; }
   if (!configured) return notConfigured();
   const b = await req.json().catch(() => ({}));

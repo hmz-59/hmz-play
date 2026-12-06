@@ -44,7 +44,7 @@ export default function Hotel() {
       </header>
       {err && <div style={{ margin: '0 16px', color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       <main className="col grow" style={{ padding: '8px 16px 16px' }}>
-        {tab === 'book' && <Book data={data} act={act} done={() => setTab('rides')} />}
+        {tab === 'book' && <Book data={data} act={act} done={() => setTab('rides')} go={setTab} />}
         {tab === 'rides' && <Rides data={data} act={act} />}
         {tab === 'report' && <Report data={data} />}
         {tab === 'qr' && <QrTab data={data} />}
@@ -60,54 +60,97 @@ export default function Hotel() {
   );
 }
 
-function Book({ data, act, done }) {
+// Réserver pour un client en 3 étapes : où, quand, pour qui. Un geste par étape, rien d'obligatoire en trop.
+const pad = (n) => String(n).padStart(2, '0');
+const inMinutes = (m) => { const d = new Date(Date.now() + m * 60e3); const p = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d); const g = (t) => p.find((x) => x.type === t).value; const mm = Math.ceil(Number(g('minute')) / 5) * 5; const h = Number(g('hour')) + (mm === 60 ? 1 : 0); return { date: `${g('year')}-${g('month')}-${g('day')}`, time: `${pad(h % 24)}:${pad(mm % 60)}` }; };
+const DEST = ['Gare Lille Flandres, Lille', 'Gare Lille Europe, Lille', 'Aéroport de Lille-Lesquin'];
+
+function Book({ data, act, done, go }) {
   const ok = data.drivers.filter((d) => d.status === 'accepted');
   const [f, setF] = useState({ from: data.partner.address || '', to: '', date: todayStr(), time: '', guest: '', phone: '', room: '', flight: '', passengers: 1, note: '', driverId: '', pay: 'driver' });
+  const [when, setWhen] = useState('');
+  const [editFrom, setEditFrom] = useState(!data.partner.address);
+  const [more, setMore] = useState(false);
   const [geo, setGeo] = useState({ from: null, to: null });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   if (!ok.length && !data.partner.network) return (
-    <div className="card col">
+    <div className="card col" style={{ gap: 12 }}>
       <div className="section-title">Bienvenue</div>
-      <div className="muted">Commencez par ajouter vos chauffeurs dans l'onglet « Chauffeurs ». Collez leur lien de réservation, ils acceptent votre invitation, et vous pouvez réserver.</div>
+      <div className="muted">Pour réserver, il vous faut au moins un chauffeur. Invitez ceux avec qui vous travaillez déjà, ou activez le réseau de chauffeurs vérifiés.</div>
+      <button type="button" className="btn main full" onClick={() => go('settings')}>Ajouter un chauffeur</button>
     </div>
   );
+  // destinations déjà utilisées par l'établissement en premier
+  const recent = [...new Set(data.bookings.map((b) => b.to).filter(Boolean))].slice(0, 3);
+  const chips = [...new Set([...recent, ...DEST])].slice(0, 4);
+  const pickWhen = (k) => { setWhen(k); if (k === 'now') setF((v) => ({ ...v, ...inMinutes(15) })); if (k === '30') setF((v) => ({ ...v, ...inMinutes(30) })); if (k === 'later') setF((v) => ({ ...v, date: todayStr(), time: '' })); };
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
     const ok2 = await act({ action: 'book', ...f, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon });
     setBusy(false); if (ok2) done();
   };
+  const ready = f.from && f.to && f.date && f.time && f.guest && f.phone;
   return (
-    <form className="col" onSubmit={submit}>
-      <div className="section-title">Réserver pour un client</div>
-      <div className="light-page" style={{ borderRadius: 18, padding: 14 }}>
-        <div className="col">
-          <Address required label="Départ" value={f.from} placeholder="Adresse de l'hôtel" onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
-          <Address required label="Arrivée" value={f.to} placeholder="Gare, aéroport, adresse…" onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
-          <div className="row">
-            <label className="field grow">Jour<input required type="date" min={todayStr()} value={f.date} onChange={set('date')} /></label>
-            <label className="field grow">Heure<input required type="time" value={f.time} onChange={set('time')} /></label>
-          </div>
-          <div className="row">
-            <label className="field grow">Nom du client<input value={f.guest} onChange={set('guest')} /></label>
-            <label className="field" style={{ width: 100 }}>{REF[data.partner.kind] || 'Réf.'}<input value={f.room} onChange={set('room')} /></label>
-          </div>
-          <div className="row">
-            <label className="field grow">Téléphone du client<input type="tel" value={f.phone} onChange={set('phone')} /></label>
-            <label className="field" style={{ width: 100 }}>Passagers<select value={f.passengers} onChange={set('passengers')}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}</select></label>
-          </div>
-          <label className="field">Vol ou train (facultatif)<input value={f.flight} onChange={set('flight')} placeholder="AF1234" /></label>
-          <label className="field">Consignes (facultatif)<input value={f.note} onChange={set('note')} placeholder="Bagages, siège enfant…" /></label>
-          {data.partner.account && <label className="check"><input type="checkbox" checked={f.pay === 'account'} onChange={(e) => setF({ ...f, pay: e.target.checked ? 'account' : 'driver' })} />C’est nous qui payons cette course</label>}
-          {f.pay === 'account' && <div className="muted small">Le chauffeur ne demande rien au client. La facture arrive directement dans votre espace (onglet Bilan) le 1er du mois. Vous réglez le chauffeur, il confirme avoir reçu le paiement et la facture passe à « réglée ».</div>}
-          <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
-            <option value="">{ok.length ? 'Ma liste dans l’ordre (le 1er dispo prend la course)' : 'Réseau de chauffeurs vérifiés'}</option>
-            {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
-          </select></label>
+    <form className="col bk" onSubmit={submit}>
+      <div className="section-title">Commander une voiture</div>
+
+      <section className="bk-step">
+        <div className="bk-n">1</div>
+        <div className="bk-body">
+          <div className="bk-q">Où va votre client ?</div>
+          <Address required label="Destination" value={f.to} placeholder="Gare, aéroport, adresse…" onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
+          <div className="bk-chips">{chips.map((c) => <button key={c} type="button" className={f.to === c ? 'on' : ''} onClick={() => { setF((v) => ({ ...v, to: c })); setGeo((g) => ({ ...g, to: null })); }}>{c.split(',')[0]}</button>)}</div>
+          {editFrom
+            ? <Address required label="Départ" value={f.from} placeholder="Adresse de prise en charge" onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
+            : <div className="muted small">Départ : {f.from} · <button type="button" className="bk-link" onClick={() => setEditFrom(true)}>changer</button></div>}
         </div>
-      </div>
-      <button className="btn main big full" disabled={busy}>{busy ? '…' : 'Réserver'}</button>
-      <div className="muted small">Le chauffeur confirme dans sa voiture. Sans réponse en 5 minutes, la course passe au suivant de votre liste{data.partner.network ? ', puis aux chauffeurs vérifiés du réseau : votre client n’attend jamais' : ''}.</div>
+      </section>
+
+      <section className="bk-step">
+        <div className="bk-n">2</div>
+        <div className="bk-body">
+          <div className="bk-q">Quand ?</div>
+          <div className="seg">{[['now', 'Dès que possible'], ['30', 'Dans 30 min'], ['later', 'Plus tard']].map(([k, l]) => <button key={k} type="button" className={when === k ? 'on' : ''} onClick={() => pickWhen(k)}>{l}</button>)}</div>
+          {when === 'later' && (
+            <div className="row">
+              <label className="field grow">Jour<input required type="date" min={todayStr()} value={f.date} onChange={set('date')} /></label>
+              <label className="field grow">Heure<input required type="time" value={f.time} onChange={set('time')} /></label>
+            </div>
+          )}
+          {when && when !== 'later' && <div className="muted small">Prise en charge vers {f.time}.</div>}
+        </div>
+      </section>
+
+      <section className="bk-step">
+        <div className="bk-n">3</div>
+        <div className="bk-body">
+          <div className="bk-q">Pour qui ?</div>
+          <div className="row">
+            <label className="field grow">Nom du client<input required value={f.guest} onChange={set('guest')} autoComplete="off" /></label>
+            <label className="field" style={{ width: 96 }}>{REF[data.partner.kind] || 'Réf.'}<input value={f.room} onChange={set('room')} /></label>
+          </div>
+          <div className="row">
+            <label className="field grow">Son téléphone<input required type="tel" value={f.phone} onChange={set('phone')} placeholder="Pour que le chauffeur le joigne" /></label>
+            <label className="field" style={{ width: 96 }}>Passagers<select value={f.passengers} onChange={set('passengers')}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}</select></label>
+          </div>
+          {data.partner.account && <label className="check"><input type="checkbox" checked={f.pay === 'account'} onChange={(e) => setF({ ...f, pay: e.target.checked ? 'account' : 'driver' })} />C’est nous qui payons cette course</label>}
+          {f.pay === 'account' && <div className="muted small">Le chauffeur ne demande rien au client. La facture arrive dans votre onglet Bilan le 1er du mois ; elle passe à « réglée » quand le chauffeur confirme votre paiement.</div>}
+          {!more ? <button type="button" className="bk-link" onClick={() => setMore(true)}>+ Vol ou train, consignes, chauffeur précis</button> : (
+            <>
+              <label className="field">Vol ou train (facultatif)<input value={f.flight} onChange={set('flight')} placeholder="AF1234" /></label>
+              <label className="field">Consignes (facultatif)<input value={f.note} onChange={set('note')} placeholder="Bagages, siège enfant…" /></label>
+              <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
+                <option value="">{ok.length ? 'Le premier disponible de ma liste' : 'Réseau de chauffeurs vérifiés'}</option>
+                {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
+              </select></label>
+            </>
+          )}
+        </div>
+      </section>
+
+      <button className="btn main big full" disabled={busy || !ready}>{busy ? '…' : ready ? `Commander la voiture${f.time ? ` · ${f.time}` : ''}` : 'Complétez les 3 étapes'}</button>
+      <div className="muted small">Un chauffeur confirme en quelques minutes. S’il ne répond pas, la course passe au suivant de votre liste{data.partner.network ? ', puis aux chauffeurs vérifiés du réseau' : ''}. Vous êtes prévenu à chaque étape.</div>
     </form>
   );
 }

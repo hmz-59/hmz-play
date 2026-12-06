@@ -372,7 +372,22 @@ export async function act(ctx, a) {
       await mailAccepted(b.id).catch(() => {});
       break;
     }
-    case 'refuse': { const b = await booking(); await setStatus(b.id, { status: 'refused' }); break; }
+    case 'refuse': {
+      const b = await booking();
+      if (b.partner_id && b.status === 'pending') {
+        // course d'un établissement : le client ne reste pas sans voiture, elle passe aux autres chauffeurs puis au réseau
+        const svc = serviceClient();
+        const others = must(await svc.from('partner_drivers').select('driver_id').eq('partner_id', b.partner_id).eq('status', 'accepted').neq('driver_id', uid).order('position'));
+        const done = new Set(must(await svc.from('booking_offers').select('driver_id').eq('booking_id', b.id)).map((x) => x.driver_id));
+        must(await svc.from('bookings').update({ driver_id: null, company_id: null }).eq('id', b.id));
+        await svc.from('booking_offers').upsert({ booking_id: b.id, driver_id: uid, position: 0, status: 'declined' }, { onConflict: 'booking_id,driver_id' });
+        const fresh = others.filter((x) => !done.has(x.driver_id));
+        if (fresh.length) must(await svc.from('booking_offers').insert(fresh.map((x, k) => ({ booking_id: b.id, driver_id: x.driver_id, position: 100 + k, status: 'waiting' }))));
+        await svc.rpc('advance_offers');   // personne d'autre : réseau de secours si l'établissement l'a activé, sinon « indisponible » await pushOffers().catch(() => {});
+        break;
+      }
+      await setStatus(b.id, { status: 'refused' }); break;
+    }
     case 'enroute': { const b = await booking(); await setStatus(b.id, { status: 'enroute' }); await pos(b.id); break; }
     case 'position': { const b = await booking(); if (b.status === 'enroute') await pos(b.id); break; }
     case 'arrived': { const b = await booking(); await setStatus(b.id, { status: 'arrived' }); break; }
