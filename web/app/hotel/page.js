@@ -312,6 +312,7 @@ function Report({ data }) {
             <Cell v={r.concierge.transfers} l="chauffeurs réservés" />
             <Cell v={r.concierge.requests} l="demandes transmises" />
             <Cell v={r.concierge.reviews} l="clients envoyés vers vos avis Google" />
+            <Cell v={r.concierge.bookingLinks} l="clients envoyés vers votre réservation en direct" />
           </div>
         </>
       )}
@@ -383,7 +384,7 @@ function RequestItem({ r, act, at }) {
 // Réglages du concierge : la fiche (préparée par l'IA depuis le site), les services à proposer, le lien d'avis Google.
 function ConciergeSettings({ data, act }) {
   const c = data.concierge;
-  const [f, setF] = useState({ on: c.on, info: c.info, services: c.services.length ? c.services : [], website: c.website, googleReview: c.googleReview });
+  const [f, setF] = useState({ on: c.on, info: c.info, services: c.services.length ? c.services : [], website: c.website, googleReview: c.googleReview, bookingUrl: c.bookingUrl });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -433,6 +434,11 @@ function ConciergeSettings({ data, act }) {
         <div className="label">3. Vos avis Google</div>
         <div className="muted small">Quand un client part en voiture vers la gare ou l’aéroport, on lui propose de vous laisser un avis. Lien à copier dans votre fiche Google (« Demander des avis »).</div>
         <input value={f.googleReview} onChange={set('googleReview')} placeholder="https://g.page/r/…/review" aria-label="Lien d’avis Google" />
+      </div>
+      <div className="card col">
+        <div className="label">4. Lien de réservation de votre site</div>
+        <div className="muted small">Vous avez déjà un moteur de réservation ? Quand un client veut réserver, le concierge lui donne ce lien : réservation en direct, au meilleur tarif. Sans lien, il prend la demande et vous la confirmez ici.</div>
+        <input value={f.bookingUrl} onChange={set('bookingUrl')} placeholder="https://www.votre-site.fr/reserver" aria-label="Lien de réservation de votre site" />
       </div>
       <button className="btn main big full">Enregistrer</button>
       {msg && <div className="small" style={{ color: msg.endsWith('✓') ? 'var(--accent)' : 'var(--orange)' }}>{msg}</div>}

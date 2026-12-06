@@ -39,9 +39,11 @@ export async function POST(req) {
       case 'save': {
         admin();
         const review = clean(a.googleReview, 300);
+        const bookingUrl = clean(a.bookingUrl, 300);
         await svc.from('partners').update({
           concierge_on: a.on !== false, concierge_info: clean(a.info, 6000) || null, concierge_services: cleanServices(a.services),
           website: clean(a.website, 200) || null, google_review_url: /^https:\/\//.test(review) ? review : null,
+          booking_url: /^https:\/\//.test(bookingUrl) ? bookingUrl : null,
         }).eq('id', P).then(({ error }) => { if (error) throw new Error(error.message); });
         break;
       }
