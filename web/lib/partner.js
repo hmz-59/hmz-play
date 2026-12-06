@@ -65,12 +65,19 @@ export async function partnerSnapshot(uid, user) {
   const prev = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 15)).toISOString().slice(0, 7);
   const gs = must(await svc.from('guide_stats').select('month, views, clicks').eq('partner_id', pm.partner_id).in('month', [month, prev]));
   const guideFor = (m) => { const g = gs.find((x) => x.month === m); return { views: g?.views || 0, clicks: g?.clicks || 0 }; };
+  const [requests, ccs] = await Promise.all([
+    svc.from('guest_requests').select('*').eq('partner_id', pm.partner_id).order('created_at', { ascending: false }).limit(60).then(must),
+    svc.from('concierge_stats').select('*').eq('partner_id', pm.partner_id).in('month', [month, prev]).then(must),
+  ]);
+  const ccFor = (m) => { const c = ccs.find((x) => x.month === m) || {}; return { questions: c.questions || 0, requests: c.requests || 0, services: c.services || 0, sales: Number(c.sales || 0), transfers: c.transfers || 0, reviews: c.reviews || 0 }; };
   const offers = bookings.length ? must(await svc.from('booking_offers').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
     partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing,
       publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled), guideOn: p.guide_on !== false, guideBlurb: p.guide_blurb || '' },
-    report: { ...partnerReport(bookings, reviews, who, month), guide: guideFor(month) }, lastReport: { ...partnerReport(bookings, reviews, who, prev), guide: guideFor(prev) }, aiOn,
+    report: { ...partnerReport(bookings, reviews, who, month), guide: guideFor(month), concierge: ccFor(month) }, lastReport: { ...partnerReport(bookings, reviews, who, prev), guide: guideFor(prev), concierge: ccFor(prev) }, aiOn,
+    concierge: { on: p.concierge_on !== false, info: p.concierge_info || '', services: p.concierge_services || [], website: p.website || '', googleReview: p.google_review_url || '' },
+    requests: requests.map((r) => ({ id: r.id, kind: r.kind, body: r.body, original: r.original && r.original !== r.body ? r.original : '', lang: r.lang || '', room: r.room || '', guest: r.guest_name || '', service: r.service_name || '', price: r.price != null ? Number(r.price) : null, status: r.status, at: r.created_at })),
     isAdmin: pm.is_admin, me: uid, today: today(), teamCount: team.length, staffCode: pm.is_admin ? p.staff_code || '' : '',
     staff: team.map((t) => { const x = staffProfiles.find((y) => y.id === t.user_id); return { id: t.user_id, name: x ? `${x.first_name || ''} ${x.last_name || ''}`.trim() || x.email : 'Compte', email: x?.email || '', admin: t.is_admin }; }), inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),

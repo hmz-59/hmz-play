@@ -65,6 +65,12 @@ export default function Suivi() {
         <div style={{ fontWeight: 700, marginTop: 6 }}>Messages</div>
         <Chat light me="client" messages={msgs} quick={["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?']} onSend={send} />
         {d?.slug && <a className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} href={`/r/${d.slug}?src=client`}>Réserver à nouveau avec {d.name}</a>}
+        {s.placeReview && ['enroute', 'arrived', 'done'].includes(s.status) && (
+          <a className="btn full" style={{ background: '#fff', color: '#07090b', border: '1px solid #dde3ea' }} href={s.placeReview} target="_blank" rel="noreferrer"
+            onClick={() => fetch('/api/concierge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'review', booking: id }), keepalive: true }).catch(() => {})}>
+            {(typeof navigator !== 'undefined' && !/^fr/i.test(navigator.language || 'fr')) ? `Enjoyed ${s.place}? Leave a Google review` : `Votre passage chez ${s.place} vous a plu ? Laissez-lui un avis Google`}
+          </a>
+        )}
         <Guide booking={id} name={d?.name} />
         <InstallApp />
         <a href="/client" style={{ color: '#3d4652', fontSize: 14, textAlign: 'center' }}>Toutes mes courses</a>

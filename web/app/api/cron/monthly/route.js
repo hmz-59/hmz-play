@@ -44,5 +44,6 @@ export async function GET(req) {
     if (!error) purged += 1;
   }
   await svc.rpc('purge_old_guests');
+  await svc.rpc('purge_old_requests');
   return NextResponse.json({ made, purged });
 }

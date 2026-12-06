@@ -28,14 +28,15 @@ export default function Hotel() {
     setErr(''); setData(j);
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
-  const act = useCallback(async (body) => {
-    const r = await fetch('/api/partner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const act = useCallback(async (body, url = '/api/partner') => {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     if (!r) { setErr('Pas de connexion'); return false; }
     const j = await r.json(); if (!r.ok) { setErr(j.error || 'Erreur'); return false; }
     setErr(''); setData(j); return true;
   }, []);
   if (!data) return <div className="wrap" style={{ padding: 24 }}><div className="muted">{err || 'Chargement…'}</div></div>;
   const active = data.bookings.filter((b) => ['pending', 'accepted', 'enroute', 'arrived'].includes(b.status));
+  const newReq = data.requests.filter((r) => r.status === 'new').length;
   return (
     <div className="wrap">
       <header className="row" style={{ padding: '18px 18px 8px', gap: 10 }}>
@@ -47,14 +48,14 @@ export default function Hotel() {
         {tab === 'book' && <Book data={data} act={act} done={() => setTab('rides')} go={setTab} />}
         {tab === 'rides' && <Rides data={data} act={act} />}
         {tab === 'report' && <Report data={data} />}
-        {tab === 'qr' && <QrTab data={data} />}
+        {(tab === 'concierge' || tab === 'qr') && <><Requests data={data} act={act} /><ConciergeSettings data={data} act={act} /><QrTab data={data} /></>}
         {tab === 'report' && <Bills data={data} />}
         {tab === 'report' && <Releve data={data} />}
         {(tab === 'settings' || tab === 'drivers') && <><Drivers data={data} act={act} /><Team data={data} act={act} /><Settings data={data} act={act} /></>}
       </main>
       <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
-        {[['book', 'Réserver'], ['rides', 'Courses'], ['qr', 'QR client'], ['report', 'Bilan'], ['settings', 'Réglages']].map(([id, label]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); window.scrollTo(0, 0); }}>{label}{id === 'rides' && active.length > 0 && <span className="dot">{active.length}</span>}</button>
+        {[['book', 'Réserver'], ['rides', 'Courses'], ['concierge', 'Concierge'], ['report', 'Bilan'], ['settings', 'Réglages']].map(([id, label]) => (
+          <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); window.scrollTo(0, 0); }}>{label}{id === 'rides' && active.length > 0 && <span className="dot">{active.length}</span>}{id === 'concierge' && newReq > 0 && <span className="dot">{newReq}</span>}</button>
         ))}
       </nav>
     </div>
@@ -294,6 +295,19 @@ function Report({ data }) {
         {data.partner.guideOn && <Cell v={r.guide?.views || 0} l="clients qui ont vu votre adresse" />}
         {data.partner.guideOn && <Cell v={r.guide?.clicks || 0} l="clients partis vers chez vous" />}
       </div>
+      {r.concierge && (r.concierge.questions > 0 || r.concierge.reviews > 0) && (
+        <>
+          <div className="label" style={{ marginTop: 8 }}>Votre concierge ce mois-ci</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <Cell v={r.concierge.questions} l="questions traitées" />
+            <Cell v={`${Math.round(r.concierge.questions * 3 / 60)} h`} l="de réception économisées (environ)" />
+            <Cell v={r.concierge.services} l={`services vendus${r.concierge.sales ? ` · ${euros(r.concierge.sales)}` : ''}`} />
+            <Cell v={r.concierge.transfers} l="chauffeurs réservés" />
+            <Cell v={r.concierge.requests} l="demandes transmises" />
+            <Cell v={r.concierge.reviews} l="clients envoyés vers vos avis Google" />
+          </div>
+        </>
+      )}
       {data.partner.guideOn && <div className="muted small">Vos chauffeurs recommandent votre établissement à leurs propres passagers, dans « Les bonnes adresses ».</div>}
       {data.aiOn && <AiSummary which={which} />}
       <div className="muted small">{r.byGuests} course{r.byGuests > 1 ? 's' : ''} commandée{r.byGuests > 1 ? 's' : ''} par vos clients eux-mêmes (QR) · {r.network} assurée{r.network > 1 ? 's' : ''} par le réseau de secours.</div>
@@ -307,6 +321,95 @@ function Report({ data }) {
   );
 }
 
+// Demandes envoyées par les clients au concierge : traduites, avec la chambre, à cocher quand c'est fait.
+function Requests({ data, act }) {
+  const [old, setOld] = useState(false);
+  const fresh = data.requests.filter((r) => r.status === 'new');
+  const done = data.requests.filter((r) => r.status === 'done').slice(0, 15);
+  const at = (iso) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const Item = ({ r }) => (
+    <div className="card col" style={{ gap: 6, opacity: r.status === 'done' ? 0.6 : 1 }}>
+      <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>{r.kind === 'service' ? `Service : ${r.service}${r.price ? ` · ${euros(r.price)}` : ''}` : 'Demande'}{r.room ? ` · ${r.room}` : ''}{r.guest ? ` · ${r.guest}` : ''}</div>
+          <div>{r.body}</div>
+          {r.original && <div className="muted small">Écrit par le client{r.lang ? ` (${r.lang.toUpperCase()})` : ''} : {r.original}</div>}
+          <div className="muted small">{at(r.at)}</div>
+        </div>
+        {r.status === 'new'
+          ? <button className="btn main small" onClick={() => act({ action: 'requestDone', id: r.id }, '/api/concierge/admin')}>Fait ✓</button>
+          : <button className="btn small" onClick={() => act({ action: 'requestUndo', id: r.id }, '/api/concierge/admin')}>Rouvrir</button>}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <div className="section-title">Demandes des clients</div>
+      {!fresh.length && <div className="muted small">Aucune demande en attente. Quand un client demande quelque chose au concierge, ça arrive ici, traduit en français, et vous êtes prévenu.</div>}
+      {fresh.map((r) => <Item key={r.id} r={r} />)}
+      {done.length > 0 && <button type="button" className="bk-link" onClick={() => setOld(!old)}>{old ? 'Masquer' : 'Voir'} les demandes traitées</button>}
+      {old && done.map((r) => <Item key={r.id} r={r} />)}
+    </>
+  );
+}
+
+// Réglages du concierge : la fiche (préparée par l'IA depuis le site), les services à proposer, le lien d'avis Google.
+function ConciergeSettings({ data, act }) {
+  const c = data.concierge;
+  const [f, setF] = useState({ on: c.on, info: c.info, services: c.services.length ? c.services : [], website: c.website, googleReview: c.googleReview });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const set = (k) => (e) => { setMsg(''); setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }); };
+  const setSvc = (i, k, v) => setF({ ...f, services: f.services.map((x, j) => (j === i ? { ...x, [k]: v } : x)) });
+  if (!data.isAdmin) return null;
+  const prepare = async () => {
+    setBusy(true); setMsg('');
+    const r = await fetch('/api/concierge/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'prepare', website: f.website }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (r?.ok && j.draft) { setF((v) => ({ ...v, info: j.draft.info, services: j.draft.services.length ? j.draft.services : v.services })); setMsg('Fiche préparée. Relisez, complétez ce qui manque, puis enregistrez.'); }
+    else setMsg(j.error || 'Réessayez dans un instant');
+  };
+  const save = async (e) => { e.preventDefault(); if (await act({ action: 'save', ...f }, '/api/concierge/admin')) setMsg('Enregistré ✓'); };
+  return (
+    <form className="col" onSubmit={save}>
+      <div className="section-title">Votre concierge</div>
+      <div className="muted small">Vos clients scannent le QR : le concierge leur répond jour et nuit, dans leur langue, avec vos informations. Il transmet leurs demandes, propose vos services et réserve leur chauffeur.</div>
+      {!data.aiOn && <div className="card small" style={{ color: 'var(--orange)' }}>Le concierge sera en service dès l’activation de l’assistant. Vous pouvez déjà préparer votre fiche.</div>}
+      <label className="check"><input type="checkbox" checked={f.on} onChange={set('on')} />Concierge actif sur votre QR</label>
+      <div className="card col">
+        <div className="label">1. Votre fiche</div>
+        <div className="muted small">Indiquez votre site : l’assistant le lit et prépare la fiche. Vous n’avez plus qu’à relire.</div>
+        <div className="row">
+          <input className="grow" value={f.website} onChange={set('website')} placeholder="www.votre-site.fr" aria-label="Votre site" />
+          <button type="button" className="btn" disabled={busy || !f.website || !data.aiOn} onClick={prepare}>{busy ? 'Lecture…' : '✦ Préparer'}</button>
+        </div>
+        <textarea rows={10} value={f.info} onChange={set('info')} placeholder={'Accueil : 24h/24\nArrivée : à partir de 15h, départ avant 11h\nWifi : réseau « Hotel », code …\nPetit-déjeuner : 7h-10h30, 14 €\nParking : …'} aria-label="Fiche du concierge" />
+        <div className="muted small">Le concierge ne répond qu’avec ce qui est écrit ici. Ce qu’il ne sait pas, il le transmet à la réception.</div>
+      </div>
+      <div className="card col">
+        <div className="label">2. Les services à proposer</div>
+        <div className="muted small">Le concierge les propose au bon moment. Chaque demande arrive ici, et vous voyez ce qu’il vous a fait vendre dans le bilan.</div>
+        {f.services.map((x, i) => (
+          <div key={i} className="row" style={{ gap: 6 }}>
+            <input className="grow" value={x.name} placeholder="Petit-déjeuner en chambre" onChange={(e) => setSvc(i, 'name', e.target.value)} aria-label="Service" />
+            <input style={{ width: 80 }} inputMode="decimal" value={x.price ?? ''} placeholder="Prix €" onChange={(e) => setSvc(i, 'price', e.target.value)} aria-label="Prix" />
+            <button type="button" className="btn danger small" aria-label="Retirer" onClick={() => setF({ ...f, services: f.services.filter((_, j) => j !== i) })}>×</button>
+          </div>
+        ))}
+        <button type="button" className="btn small" onClick={() => setF({ ...f, services: [...f.services, { name: '', price: '', desc: '' }] })}>+ Ajouter un service</button>
+      </div>
+      <div className="card col">
+        <div className="label">3. Vos avis Google</div>
+        <div className="muted small">Quand un client part en voiture vers la gare ou l’aéroport, on lui propose de vous laisser un avis. Lien à copier dans votre fiche Google (« Demander des avis »).</div>
+        <input value={f.googleReview} onChange={set('googleReview')} placeholder="https://g.page/r/…/review" aria-label="Lien d’avis Google" />
+      </div>
+      <button className="btn main big full">Enregistrer</button>
+      {msg && <div className="small" style={{ color: msg.endsWith('✓') ? 'var(--accent)' : 'var(--orange)' }}>{msg}</div>}
+    </form>
+  );
+}
+
 // QR code et carte NFC du client : à poser à la réception, en chambre, sur les tables.
 const FORMATS = [
   ['comptoir', 'Affiche comptoir', 'Format A5, à poser à la réception'],
@@ -315,13 +418,14 @@ const FORMATS = [
 ];
 function Poster({ data, qr, f }) {
   const small = f === 'table';
+  const cc = data.aiOn && data.concierge.on;
   const face = (k) => (
     <div key={k} className="col" style={{ alignItems: 'center', textAlign: 'center', gap: small ? 3 : 8, padding: small ? 8 : 20, transform: k === 'top' ? 'rotate(180deg)' : 'none' }}>
       <div style={{ fontSize: small ? 9 : 13, color: '#3d4652' }}>{data.partner.name}</div>
-      <div style={{ fontSize: small ? 13 : 24, fontWeight: 800, lineHeight: 1.1 }}>Besoin d'une voiture ?</div>
-      {!small && <div style={{ fontSize: 14, color: '#3d4652' }}>Scannez, un chauffeur vient vous chercher ici.<br />Need a car? Scan to book a driver.</div>}
+      <div style={{ fontSize: small ? 13 : 24, fontWeight: 800, lineHeight: 1.1 }}>{cc ? 'Votre concierge, 24h/24' : 'Besoin d’une voiture ?'}</div>
+      {!small && <div style={{ fontSize: 14, color: '#3d4652' }}>{cc ? <>Une question, une demande, un chauffeur : scannez.<br />Your 24/7 concierge, in your language.</> : <>Scannez, un chauffeur vient vous chercher ici.<br />Need a car? Scan to book a driver.</>}</div>}
       {qr ? <img src={qr} alt="QR code de réservation" style={{ width: small ? 110 : '70%', maxWidth: 260 }} /> : <div style={{ height: small ? 110 : 220 }} />}
-      <div style={{ fontSize: small ? 8 : 12, color: '#3d4652' }}>{small ? 'Scan to book a driver · Paiement au chauffeur' : 'Paiement au chauffeur · Chauffeurs professionnels'}</div>
+      <div style={{ fontSize: small ? 8 : 12, color: '#3d4652' }}>{cc ? (small ? 'Your 24/7 concierge · Scan me' : 'Toutes langues · Chauffeurs professionnels') : (small ? 'Scan to book a driver · Paiement au chauffeur' : 'Paiement au chauffeur · Chauffeurs professionnels')}</div>
     </div>
   );
   return (
@@ -338,13 +442,13 @@ function QrTab({ data }) {
   useEffect(() => { if (data.partner.publicCode) QRCode.toDataURL(link, { margin: 1, width: 640 }).then(setQr).catch(() => {}); }, [link, data.partner.publicCode]);
   if (!data.partner.qrEnabled) return <div className="card muted">Le QR client est désactivé. Réactivez-le dans les réglages.</div>;
   const copy = async (k, t) => { try { await navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(''), 2000); } catch { /* rien */ } };
-  const mailText = `Besoin d'un chauffeur pour votre arrivée ou votre départ ? Réservez votre transfert en un clic : ${link}`;
+  const mailText = `Une question avant votre arrivée, ou un chauffeur depuis la gare ou l’aéroport ? Notre concierge vous répond 24h/24, dans votre langue : ${link}`;
   const mailHtml = `<a href="${link}" style="background:#07090b;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;display:inline-block;font-weight:bold">Réserver mon transfert</a>`;
   const size = { comptoir: 'width:148mm', chevalet: 'width:100mm', table: 'width:85mm' }[f];
   return (
     <>
       <style>{`@media print { @page { margin: 10mm } body * { visibility: hidden; } #affiche, #affiche * { visibility: visible; } #affiche { position: fixed; left: 0; right: 0; top: 0; margin: 0 auto; ${size}; border: 1px solid #ccd; } }`}</style>
-      <div className="section-title">Vos clients commandent seuls</div>
+      <div className="section-title">Votre QR code</div>
       {!data.partner.address && <div className="card" style={{ color: 'var(--orange)' }}>Renseignez l’adresse de l’établissement dans « Réglages » : elle sert de point de départ quand le client scanne.</div>}
       <div className="muted small">Le client scanne, commande, et vous êtes prévenu. Rien à faire de votre côté.</div>
       <div className="seg">{FORMATS.map(([k, l]) => <button key={k} type="button" className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}</div>

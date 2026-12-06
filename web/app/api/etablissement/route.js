@@ -3,6 +3,7 @@ import { serviceClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
 import { clean } from '@/lib/db';
 import { createPartnerBooking } from '@/lib/partner';
+import { aiOn } from '@/lib/ai';
 import { limit, sameOrigin, forbidden, ipOf, logSecurity } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const codeOf = (v) => clean(v, 12).toUpperCase().replace(/[^0-9A-F]/g, '');
 async function partnerByCode(code) {
   if (code.length !== 8) return null;
-  const { data } = await serviceClient().from('partners').select('id, name, kind, address, qr_enabled').eq('public_code', code).maybeSingle();
+  const { data } = await serviceClient().from('partners').select('id, name, kind, address, qr_enabled, concierge_on').eq('public_code', code).maybeSingle();
   return data && data.qr_enabled ? data : null;
 }
 
@@ -26,7 +27,7 @@ export async function GET(req) {
   }
   const p = await partnerByCode(codeOf(q.get('code')));
   if (!p) return NextResponse.json({ error: 'Ce QR code n’est plus actif' }, { status: 404 });
-  return NextResponse.json({ name: p.name, kind: p.kind, address: p.address || '' });
+  return NextResponse.json({ name: p.name, kind: p.kind, address: p.address || '', concierge: aiOn && p.concierge_on !== false });
 }
 
 // Le client réserve lui-même : la course part aux chauffeurs de l'établissement, la réception est prévenue.

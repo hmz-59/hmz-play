@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Address from '../../r/[slug]/Address';
+import Concierge from '@/components/Concierge';
 
 // Page ouverte par le QR code / la carte NFC posés dans l'établissement : le client commande sa voiture seul.
 const REF = { hotel: 'Chambre', restaurant: 'Table', bar: 'Table', sante: 'Chambre / service', entreprise: 'Bureau / service', evenement: 'Table / salle', conciergerie: 'Logement', autre: 'Référence' };
@@ -19,6 +20,7 @@ export default function Etablissement() {
   const code = params.code;
   const [p, setP] = useState(null);
   const [lang, setLang] = useState('fr');
+  const [mode, setMode] = useState('chat');
   const [when, setWhen] = useState('now');
   const [f, setF] = useState({ from: '', to: '', date: paris(Date.now()).date, time: '', name: '', phone: '', room: '', passengers: 1, note: '', website: '' });
   const [geo, setGeo] = useState({ from: null, to: null });
@@ -45,11 +47,22 @@ export default function Etablissement() {
   };
   if (!p) return <div className="light-page" style={{ minHeight: '100vh' }} />;
   if (p.dead) return <div className="light-page" style={{ minHeight: '100vh' }}><div className="wrap" style={{ padding: 24, fontWeight: 600 }}>{t.dead}</div></div>;
+  if (p.concierge && mode === 'chat') return (
+    <div className="light-page" style={{ minHeight: '100vh' }}>
+      <div className="wrap col" style={{ padding: 20, gap: 14 }}>
+        <div>
+          <div style={{ fontWeight: 600, color: '#3d4652' }}>{p.name}</div>
+          <h1 style={{ fontSize: 28, lineHeight: 1.1, margin: '4px 0 0' }}>{lang === 'fr' ? 'Votre concierge' : 'Your concierge'}</h1>
+        </div>
+        <Concierge code={code} name={p.name} lang={(typeof navigator !== 'undefined' && (navigator.language || '').slice(0, 2)) === 'fr' ? 'fr' : 'en'} onCar={() => setMode('car')} />
+      </div>
+    </div>
+  );
   return (
     <div className="light-page" style={{ minHeight: '100vh' }}>
       <form className="wrap col" style={{ padding: 20, gap: 14 }} onSubmit={submit}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 600, color: '#3d4652' }}>{p.name}</div>
+          <div style={{ fontWeight: 600, color: '#3d4652' }}>{p.concierge ? <button type="button" className="bk-link" onClick={() => setMode('chat')}>← {lang === 'fr' ? 'Concierge' : 'Concierge'}</button> : p.name}</div>
           <div className="seg" style={{ width: 96 }}><button type="button" className={lang === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button><button type="button" className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button></div>
         </div>
         <div>

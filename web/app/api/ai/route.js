@@ -37,7 +37,7 @@ export async function POST(req) {
     const snap = await partnerSnapshot(user.id, user);
     const r = a.which === 'prev' ? snap.lastReport : snap.report;
     const label = new Date(`${r.month}-15`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-    const text = await monthSummary(snap.partner.name, label, { courses: r.rides, demandes: r.asked, clientsServisPct: r.servedPct, montantTotalEuros: r.total, payeesParEtablissement: r.onAccount, commandeesParLesClientsQR: r.byGuests, assureesParLeReseau: r.network, delaiConfirmationMinutes: r.avgConfirmMin, noteMoyenne: r.rating, nombreAvis: r.reviews, commentaires: r.comments, visiteursEnvoyesParLesChauffeurs: r.guide });
+    const text = await monthSummary(snap.partner.name, label, { courses: r.rides, demandes: r.asked, clientsServisPct: r.servedPct, montantTotalEuros: r.total, payeesParEtablissement: r.onAccount, commandeesParLesClientsQR: r.byGuests, assureesParLeReseau: r.network, delaiConfirmationMinutes: r.avgConfirmMin, noteMoyenne: r.rating, nombreAvis: r.reviews, commentaires: r.comments, visiteursEnvoyesParLesChauffeurs: r.guide, conciergeIA: r.concierge });
     if (!text) return NextResponse.json({ error: 'Réessayez dans un instant' }, { status: 502 });
     return NextResponse.json({ text });
   }
