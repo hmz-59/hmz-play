@@ -39,7 +39,7 @@ export async function POST(req) {
   const history = (Array.isArray(b.history) ? b.history : []).slice(-14)
     .map((m) => ({ role: m?.role === 'concierge' ? 'concierge' : 'client', text: clean(m?.text, 800) })).filter((m) => m.text);
   if (!history.length || history[history.length - 1].role !== 'client') return NextResponse.json({ error: 'Message vide' }, { status: 400 });
-  const res = await conciergeTurn(p, history, { room: clean(b.room, 20), token: clean(b.token, 64) }).catch(() => null);
+  const res = await conciergeTurn(p, history, { room: clean(b.room, 20), token: clean(b.token, 64), rides: Array.isArray(b.rides) ? b.rides.map(String) : [] }).catch(() => null);
   if (!res) return NextResponse.json({ error: 'Réessayez dans un instant' }, { status: 502 });
   return NextResponse.json(res);
 }

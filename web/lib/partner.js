@@ -70,6 +70,8 @@ export async function partnerSnapshot(uid, user) {
     svc.from('concierge_stats').select('*').eq('partner_id', pm.partner_id).in('month', [month, prev]).then(must),
   ]);
   const ccFor = (m) => { const c = ccs.find((x) => x.month === m) || {}; return { questions: c.questions || 0, requests: c.requests || 0, services: c.services || 0, sales: Number(c.sales || 0), transfers: c.transfers || 0, reviews: c.reviews || 0 }; };
+  const enroute = bookings.filter((b) => b.status === 'enroute').map((b) => b.id);
+  const positions = enroute.length ? must(await svc.from('live_positions').select('booking_id, lat, lon, at').in('booking_id', enroute)) : [];
   const offers = bookings.length ? must(await svc.from('booking_offers').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
@@ -89,6 +91,7 @@ export async function partnerSnapshot(uid, user) {
         guest: b.guest_name || '', phone: b.guest_phone || '', room: b.room || '', flight: b.flight_number || '', passengers: b.passengers, status: b.status,
         price: b.price_final ?? b.price_estimate ?? null, driver: b.driver_id ? who(b.driver_id) : null,
         payMode: b.pay_mode || 'driver', via: b.booked_via || 'desk', network: Boolean(b.network), rating: reviews.find((r) => r.booking_id === b.id)?.rating || null,
+        eta: etaMin(positions.find((x) => x.booking_id === b.id), b),
         waiting: cur ? (b.network ? 'un chauffeur du réseau' : who(cur.driver_id).name) : null, offersLeft: o.filter((x) => x.status === 'waiting').length,
         messages: msgs.filter((m) => m.booking_id === b.id).map((m) => ({ id: m.id, sender: m.sender, body: m.body, at: m.created_at, read: Boolean(m.read_at) })),
       };
@@ -175,6 +178,15 @@ export async function partnerAct(uid, user, a) {
 
 // Réservation d'un établissement : par l'accueil ('desk') ou par le client lui-même via le QR / NFC ('guest').
 // Liste de l'établissement dans l'ordre, puis réseau de chauffeurs vérifiés si personne ne répond.
+// Minutes avant que le chauffeur soit au point de prise en charge (à vol d'oiseau, majoré, en ville).
+export function etaMin(pos, b) {
+  if (!pos || !b?.from_lat || Date.now() - Date.parse(pos.at) > 10 * 60e3) return null;
+  const R = 6371, r = (d) => (d * Math.PI) / 180;
+  const dLat = r(b.from_lat - pos.lat), dLon = r(b.from_lon - pos.lon);
+  const km = 2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(r(pos.lat)) * Math.cos(r(b.from_lat)) * Math.sin(dLon / 2) ** 2));
+  return Math.max(1, Math.round((km * 1.35) / 25 * 60));
+}
+
 export async function createPartnerBooking(P, uid, a, via) {
   const svc = serviceClient();
   const p = must(await svc.from('partners').select('*').eq('id', P).single());

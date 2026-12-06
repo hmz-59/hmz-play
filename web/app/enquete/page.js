@@ -63,7 +63,7 @@ export default function Enquete() {
           {f.tool === 'payant' && <label className="field">Lequel, et combien par mois ?<input value={f.toolName} onChange={set('toolName')} /></label>}
         </div>
         <div style={box}>
-          <b>5. Testeriez-vous gratuitement, pendant un mois, un service qui réserve vos chauffeurs en 3 clics et répond à vos clients 24h/24 dans leur langue ?</b>
+          <b>5. Aimeriez-vous qu’on vous installe, entièrement gratuitement et sans engagement, un service qui réserve vos chauffeurs en 3 clics et répond à vos clients 24h/24 dans leur langue ?</b>
           {TEST.map(([v, l]) => <Opt key={v} type="radio" name="test" on={f.test === v} onChange={() => setF({ ...f, test: v })} label={l} />)}
           {f.test && f.test !== 'non' && <label className="field">Votre e-mail ou téléphone, pour vous recontacter<input value={f.contact} onChange={set('contact')} /></label>}
         </div>

@@ -174,7 +174,7 @@ function Rides({ data, act }) {
       {list.length === 0 && <div className="muted">Aucune course.</div>}
       {list.map((b) => (
         <div key={b.id} className="card">
-          <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{STATUS[b.status]}</span>{b.price && <span className="num">{b.price} €</span>}</div>
+          <div className="row"><span className="status grow" style={{ color: COLOR[b.status] || 'var(--accent)' }}>{STATUS[b.status]}{b.status === 'enroute' && b.eta ? ` · à ${b.eta} min` : ''}</span>{b.price && <span className="num">{b.price} €</span>}</div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
             {b.via === 'guest' && <span className="badge">Réservé par le client (QR)</span>}
             {b.network && <span className="badge">Réseau</span>}
