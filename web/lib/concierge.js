@@ -81,6 +81,7 @@ Règles :
 - Ne promets jamais un prix, une disponibilité, une remise ou un geste absent de la fiche.
 - SERVICES PAYANTS : propose-en un quand c'est vraiment utile au client (au plus une fois dans la conversation, sans insister). Si le client en veut un, crée une action "service" avec le nom exact.
 - Demandes pratiques (objet, ménage, réveil, problème dans la chambre, réservation de table…) : crée une action "request". Il faut le numéro de chambre (ou de table) et le nom : demande-les s'ils manquent, puis crée l'action.
+- RÉSERVATION DE CHAMBRE (ou de séjour, de table pour un restaurant) : tu ne vois pas les disponibilités ni les prix du jour. Recueille dates d'arrivée et de départ, nombre de personnes, nom, téléphone ou e-mail, puis crée l'action "reservation". Dis que l'établissement confirme très vite et que réserver en direct, c'est le meilleur tarif et un contact direct. Ne confirme jamais toi-même.
 - Transport : tu peux réserver un chauffeur professionnel qui vient chercher le client ici (ou à une autre adresse). Il faut : destination, date, heure de prise en charge, nom, téléphone, nombre de passagers. Demande ce qui manque en une fois. Si le client demande le prix, ou avant de lui faire confirmer, crée une action "estimate" (destination, date, heure) : tu recevras le prix estimé et tu le lui donneras. Le client paie le chauffeur à bord. Pour un vol, conseille une prise en charge 2h30 avant un vol international, 2h avant sinon. Quand tout est réuni et que le client a confirmé, crée l'action "ride". Ne dis jamais que c'est confirmé : dis que la demande part aux chauffeurs et qu'il recevra la confirmation.
 - Si le client demande où en est sa voiture, réponds avec COURSES RÉSERVÉES (statut, chauffeur, voiture, délai). Pour annuler, il utilise le lien « Suivre ma voiture ».
 - Restaurants, bars, sorties : recommande d'abord les ADRESSES PARTENAIRES qui conviennent (nom et adresse). Sinon, reste général sans inventer de nom ni d'adresse.
@@ -91,6 +92,7 @@ Réponds UNIQUEMENT en JSON, sans texte autour :
 Ou avec une action, parmi :
 {"type":"request","fr":"la demande ou la question résumée en français pour l'accueil","room":"","name":"","unknown":false}
 {"type":"estimate","to":"","from":"","date":"AAAA-MM-JJ","time":"HH:MM"}
+{"type":"reservation","checkin":"AAAA-MM-JJ","checkout":"AAAA-MM-JJ","guests":2,"name":"","contact":"téléphone ou e-mail","fr":"résumé en français (type de chambre, demandes)"}
 {"type":"service","service":"nom exact du service","fr":"détails en français (date, heure, quantité)","room":"","name":""}
 {"type":"ride","to":"","from":"vide si départ de l'établissement","date":"AAAA-MM-JJ","time":"HH:MM","name":"","phone":"","passengers":1,"note":"vol, bagages… en français"}`;
   // les courses que ce client a réservées par le concierge : il peut demander où en est sa voiture
@@ -145,6 +147,19 @@ Ou avec une action, parmi :
       await staff(svcItem ? `Service demandé : ${svcItem.name}` : a.unknown ? 'Un client pose une question' : 'Nouvelle demande d’un client', `${row.room ? `${row.room} · ` : ''}${row.guest_name ? `${row.guest_name} · ` : ''}${row.body}`.slice(0, 180));
     }
   }
+  if (a?.type === 'reservation') {
+    const d = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x || '') ? x : null);
+    const row = {
+      partner_id: p.id, kind: 'reservation', guest_token: clean(ctx.token, 64) || null, lang: res.lang,
+      checkin: d(a.checkin), checkout: d(a.checkout), guests: Math.min(20, Math.max(1, parseInt(a.guests, 10) || 1)),
+      guest_name: clean(a.name, 80) || null, contact: clean(a.contact, 120) || null,
+      body: clean(`Réservation ${a.checkin || '?'} → ${a.checkout || '?'}, ${parseInt(a.guests, 10) || 1} pers.${a.fr ? ` · ${a.fr}` : ''}`, 1000),
+      original: clean([...history].reverse().find((m) => m.role === 'client')?.text, 1000) || null,
+    };
+    const g = must(await svc.from('guest_requests').insert(row).select('id').single());
+    res.request = g.id; counts.r = 1;
+    await staff('Demande de réservation directe', `${row.guest_name || 'Client'} · ${row.body}${row.contact ? ` · ${row.contact}` : ''}`.slice(0, 180));
+  }
   if (a?.type === 'ride') {
     try {
       const b = await createPartnerBooking(p.id, null, { from: a.from || p.address, to: a.to, date: a.date, time: a.time, guest: a.name, phone: a.phone, passengers: a.passengers, note: a.note, lang: res.lang, room: ctx.room }, 'guest');
@@ -162,13 +177,15 @@ Ou avec une action, parmi :
 
 // La réception répond (ou coche « Fait ») : la réponse part au client, traduite dans sa langue.
 // Pour une question sans réponse, elle peut s'ajouter à la fiche : le concierge saura y répondre la prochaine fois.
-export async function answerRequest(P, id, reply, addToFiche) {
+export async function answerRequest(P, id, reply, addToFiche, amount) {
   const svc = serviceClient();
   const r = must(await svc.from('guest_requests').select('*').eq('id', id).eq('partner_id', P).maybeSingle());
   if (!r) throw new Error('Demande introuvable');
   const text = clean(reply, 600);
   const tr = text && r.lang && r.lang !== 'fr' ? await translate(text, r.lang).catch(() => null) : null;
-  must(await svc.from('guest_requests').update({ status: 'done', done_at: new Date().toISOString(), reply: text || null, reply_translated: tr }).eq('id', id));
+  const eur = r.kind === 'reservation' && Number(amount) > 0 ? Math.round(Number(amount) * 100) / 100 : null;
+  must(await svc.from('guest_requests').update({ status: 'done', done_at: new Date().toISOString(), reply: text || null, reply_translated: tr, amount: eur }).eq('id', id));
+  if (eur && r.status !== 'done') await svc.rpc('concierge_direct', { p: P, eur });
   if (addToFiche && text && r.kind === 'question') {
     const p = must(await svc.from('partners').select('concierge_info').eq('id', P).single());
     const info = `${(p.concierge_info || '').trim()}\n\nQuestion : ${r.body}\nRéponse : ${text}`.trim().slice(0, 6000);

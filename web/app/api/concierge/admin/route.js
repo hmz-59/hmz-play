@@ -46,7 +46,7 @@ export async function POST(req) {
         break;
       }
       case 'requestDone':
-        await answerRequest(P, Number(a.id), a.reply, Boolean(a.addToFiche));
+        await answerRequest(P, Number(a.id), a.reply, Boolean(a.addToFiche), a.amount);
         break;
       case 'requestUndo':
         await svc.from('guest_requests').update({ status: 'new', done_at: null }).eq('id', Number(a.id)).eq('partner_id', P);

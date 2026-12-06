@@ -69,7 +69,7 @@ export async function partnerSnapshot(uid, user) {
     svc.from('guest_requests').select('*').eq('partner_id', pm.partner_id).order('created_at', { ascending: false }).limit(60).then(must),
     svc.from('concierge_stats').select('*').eq('partner_id', pm.partner_id).in('month', [month, prev]).then(must),
   ]);
-  const ccFor = (m) => { const c = ccs.find((x) => x.month === m) || {}; return { questions: c.questions || 0, requests: c.requests || 0, services: c.services || 0, sales: Number(c.sales || 0), transfers: c.transfers || 0, reviews: c.reviews || 0 }; };
+  const ccFor = (m) => { const c = ccs.find((x) => x.month === m) || {}; return { questions: c.questions || 0, requests: c.requests || 0, services: c.services || 0, sales: Number(c.sales || 0), transfers: c.transfers || 0, reviews: c.reviews || 0, direct: c.direct_bookings || 0, directSales: Number(c.direct_sales || 0) }; };
   const enroute = bookings.filter((b) => b.status === 'enroute').map((b) => b.id);
   const positions = enroute.length ? must(await svc.from('live_positions').select('booking_id, lat, lon, at').in('booking_id', enroute)) : [];
   const offers = bookings.length ? must(await svc.from('booking_offers').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
@@ -79,7 +79,7 @@ export async function partnerSnapshot(uid, user) {
       publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled), guideOn: p.guide_on !== false, guideBlurb: p.guide_blurb || '' },
     report: { ...partnerReport(bookings, reviews, who, month), guide: guideFor(month), concierge: ccFor(month) }, lastReport: { ...partnerReport(bookings, reviews, who, prev), guide: guideFor(prev), concierge: ccFor(prev) }, aiOn,
     concierge: { on: p.concierge_on !== false, info: p.concierge_info || '', services: p.concierge_services || [], website: p.website || '', googleReview: p.google_review_url || '' },
-    requests: requests.map((r) => ({ id: r.id, kind: r.kind, body: r.body, original: r.original && r.original !== r.body ? r.original : '', lang: r.lang || '', room: r.room || '', guest: r.guest_name || '', service: r.service_name || '', price: r.price != null ? Number(r.price) : null, status: r.status, reply: r.reply || '', canReply: Boolean(r.guest_token), at: r.created_at })),
+    requests: requests.map((r) => ({ id: r.id, kind: r.kind, body: r.body, original: r.original && r.original !== r.body ? r.original : '', lang: r.lang || '', room: r.room || '', guest: r.guest_name || '', service: r.service_name || '', price: r.price != null ? Number(r.price) : null, status: r.status, reply: r.reply || '', checkin: r.checkin, checkout: r.checkout, guests: r.guests, contact: r.contact || '', amount: r.amount != null ? Number(r.amount) : null, canReply: Boolean(r.guest_token), at: r.created_at })),
     isAdmin: pm.is_admin, me: uid, today: today(), teamCount: team.length, staffCode: pm.is_admin ? p.staff_code || '' : '',
     staff: team.map((t) => { const x = staffProfiles.find((y) => y.id === t.user_id); return { id: t.user_id, name: x ? `${x.first_name || ''} ${x.last_name || ''}`.trim() || x.email : 'Compte', email: x?.email || '', admin: t.is_admin }; }), inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),

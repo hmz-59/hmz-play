@@ -295,8 +295,15 @@ function Report({ data }) {
         {data.partner.guideOn && <Cell v={r.guide?.views || 0} l="clients qui ont vu votre adresse" />}
         {data.partner.guideOn && <Cell v={r.guide?.clicks || 0} l="clients partis vers chez vous" />}
       </div>
-      {r.concierge && (r.concierge.questions > 0 || r.concierge.reviews > 0) && (
+      {r.concierge && (r.concierge.questions > 0 || r.concierge.reviews > 0 || r.concierge.direct > 0) && (
         <>
+          {(r.concierge.sales + r.concierge.directSales) > 0 && (
+            <div className="card col" style={{ gap: 4, borderColor: 'var(--accent)' }}>
+              <div className="muted small">Ce que votre concierge vous a rapporté ce mois-ci</div>
+              <div style={{ fontSize: 30, fontWeight: 800 }}>{euros(r.concierge.sales + r.concierge.directSales)}</div>
+              <div className="muted small">{r.concierge.direct} réservation{r.concierge.direct > 1 ? 's' : ''} directe{r.concierge.direct > 1 ? 's' : ''} ({euros(r.concierge.directSales)}, soit environ {euros(Math.round(r.concierge.directSales * 0.15))} de commission de plateforme évitée) · {r.concierge.services} service{r.concierge.services > 1 ? 's' : ''} vendu{r.concierge.services > 1 ? 's' : ''} ({euros(r.concierge.sales)})</div>
+            </div>
+          )}
           <div className="label" style={{ marginTop: 8 }}>Votre concierge ce mois-ci</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Cell v={r.concierge.questions} l="questions traitées" />
@@ -341,18 +348,25 @@ function Requests({ data, act }) {
 function RequestItem({ r, act, at }) {
   const [reply, setReply] = useState('');
   const [fiche, setFiche] = useState(true);
+  const [amount, setAmount] = useState('');
   return (
     <div className="card col" style={{ gap: 6, opacity: r.status === 'done' ? 0.6 : 1 }}>
       <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
         <div className="grow" style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{r.kind === 'service' ? `Service : ${r.service}${r.price ? ` · ${euros(r.price)}` : ''}` : r.kind === 'question' ? 'Question sans réponse dans votre fiche' : 'Demande'}{r.room ? ` · ${r.room}` : ''}{r.guest ? ` · ${r.guest}` : ''}</div>
+          <div style={{ fontWeight: 600 }}>{r.kind === 'service' ? `Service : ${r.service}${r.price ? ` · ${euros(r.price)}` : ''}` : r.kind === 'question' ? 'Question sans réponse dans votre fiche' : r.kind === 'reservation' ? 'Réservation directe à confirmer' : 'Demande'}{r.room ? ` · ${r.room}` : ''}{r.guest ? ` · ${r.guest}` : ''}</div>
           <div>{r.body}</div>
+          {r.kind === 'reservation' && r.contact && <div className="small">Contact : <b>{r.contact}</b></div>}
+          {r.kind === 'reservation' && r.amount != null && <div className="small" style={{ color: 'var(--accent)' }}>Confirmée · {euros(r.amount)} sans commission</div>}
           {r.original && <div className="muted small">Écrit par le client{r.lang ? ` (${r.lang.toUpperCase()})` : ''} : {r.original}</div>}
           <div className="muted small">{at(r.at)}</div>
         </div>
-        {r.status === 'new' && (r.kind !== 'question' || !r.canReply) && <button className="btn main small" onClick={() => act({ action: 'requestDone', id: r.id, reply }, '/api/concierge/admin')}>Fait ✓</button>}
+        {r.status === 'new' && r.kind === 'reservation' && <button className="btn main small" onClick={() => act({ action: 'requestDone', id: r.id, reply, amount }, '/api/concierge/admin')}>Confirmée ✓</button>}
+        {r.status === 'new' && r.kind !== 'reservation' && (r.kind !== 'question' || !r.canReply) && <button className="btn main small" onClick={() => act({ action: 'requestDone', id: r.id, reply }, '/api/concierge/admin')}>Fait ✓</button>}
         {r.status !== 'new' && <button className="btn small" onClick={() => act({ action: 'requestUndo', id: r.id }, '/api/concierge/admin')}>Rouvrir</button>}
       </div>
+      {r.status === 'new' && r.kind === 'reservation' && (
+        <label className="field small">Montant du séjour (pour votre bilan)<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Ex. 240" /></label>
+      )}
       {r.status === 'new' && r.canReply && (
         <div className="col" style={{ gap: 6 }}>
           <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder={r.kind === 'question' ? 'Votre réponse au client' : 'Un mot pour le client (facultatif) : « C’est en route »'} aria-label="Réponse au client" />
@@ -482,6 +496,11 @@ function QrTab({ data }) {
           <button type="button" className="btn grow" onClick={() => copy('t', mailText)}>{copied === 't' ? 'Copié ✓' : 'Copier la phrase'}</button>
           <button type="button" className="btn grow" onClick={() => copy('h', mailHtml)}>{copied === 'h' ? 'Copié ✓' : 'Copier le bouton (HTML)'}</button>
         </div>
+      </div>
+      <div className="card col">
+        <div className="label">Le concierge sur votre site internet</div>
+        <div className="muted small">Collez ce code sur votre site : un bouton « Une question ? » apparaît en bas de l’écran. Vos visiteurs posent leurs questions et demandent une chambre en direct, sans passer par une plateforme.</div>
+        <button type="button" className="btn" onClick={() => copy('w', `<a href="${link}" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:9999;background:#07090b;color:#fff;padding:14px 18px;border-radius:999px;font:600 15px system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)">💬 Une question ? Réserver en direct</a>`)}>{copied === 'w' ? 'Copié ✓' : 'Copier le code du bouton'}</button>
       </div>
       <div className="card col">
         <div className="label">Carte NFC</div>
