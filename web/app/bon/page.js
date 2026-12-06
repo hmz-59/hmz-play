@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { fetchDriver } from '@/lib/carkey';
 
 // Bon de commande VTC : justificatif de réservation préalable (code des transports,
-// arrêté du 30 juillet 2013), présentable lors d'un contrôle.
+// arrêté du 6 août 2025), présentable lors d'un contrôle.
 const fr = (iso) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
 const frDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { dateStyle: 'full' });
 
@@ -22,6 +22,7 @@ export default function Bon() {
   const { b, d } = s;
   const v = d.vehicles?.[0];
   const Row = ({ k, children }) => <tr><td style={{ padding: '8px 10px', color: '#3d4652', width: '42%', verticalAlign: 'top' }}>{k}</td><td style={{ padding: '8px 10px', fontWeight: 600 }}>{children}</td></tr>;
+  const taxi = d.company.kind === 'taxi';
   return (
     <div className="light-page" style={{ padding: 20 }}>
       <div className="noprint row" style={{ maxWidth: 720, margin: '0 auto 16px' }}>
@@ -32,7 +33,7 @@ export default function Bon() {
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <div className="grow">
             <div className="num" style={{ fontSize: 26 }}>Bon de commande</div>
-            <div style={{ color: '#3d4652' }}>Réservation préalable de voiture de transport avec chauffeur (VTC)</div>
+            <div style={{ color: '#3d4652' }}>Justificatif de réservation préalable · {taxi ? 'taxi' : 'voiture de transport avec chauffeur (VTC)'}</div>
           </div>
           <div style={{ textAlign: 'right', fontWeight: 700 }}>N° {b.bon.num}</div>
         </div>
@@ -42,8 +43,9 @@ export default function Bon() {
             <Row k="Entreprise">{d.company.name || `${d.firstName} ${d.lastName}`}{d.company.status === 'micro' ? ' (EI)' : ''}</Row>
             <Row k="Chauffeur">{d.firstName} {d.lastName}</Row>
             <Row k="Coordonnées">{d.phone} · {d.email}{d.company.address ? ` · ${d.company.address}` : ''}</Row>
-            <Row k="SIRET">{d.company.siret || '—'}</Row>
-            <Row k="Registre VTC (EVTC)">{d.evtc || '—'}</Row>
+            <Row k="SIREN">{d.company.siret ? `${d.company.siret.replace(/\s/g, '').slice(0, 9)} (SIRET ${d.company.siret})` : '—'}</Row>
+            {taxi ? <Row k="Autorisation de stationnement (ADS)">{d.company.ads ? `n° ${d.company.ads}${d.company.adsCommune ? ` · ${d.company.adsCommune}` : ''}` : '—'}</Row>
+              : <Row k="Inscription au registre des VTC">{d.evtc || '—'}</Row>}
             <Row k="Carte professionnelle">{d.vtcCard || '—'}</Row>
             <Row k="Véhicule">{v ? `${v.brand} ${v.model} · ${v.plate}` : '—'}</Row>
             <tr><td colSpan={2} style={{ padding: '10px', background: '#eef2f6', fontWeight: 700 }}>Client</td></tr>
@@ -56,12 +58,12 @@ export default function Bon() {
             <Row k="Destination">{b.to}</Row>
             <Row k="Passagers">{b.passengers}</Row>
             {b.flight && <Row k="Vol / train">{b.flight}</Row>}
-            <Row k="Prix convenu">{b.price ? `${b.price} € TTC, payable à bord` : 'Communiqué au client, payable à bord'}</Row>
+            <Row k="Prix convenu">{b.price ? `${b.price} € TTC` : 'Communiqué au client'}{b.payMode && b.payMode !== 'driver' ? `, facturé à ${b.partner?.name || 'l’établissement'}` : ', payable à bord'}</Row>
           </tbody>
         </table>
         <div style={{ fontSize: 12, color: '#3d4652', marginTop: 18 }}>
           Réservation enregistrée par {{ qr: 'QR code', nfc: 'carte NFC', client: 'l’application client' }[b.source] || 'lien de réservation'} et acceptée le {fr(b.answeredAt || b.bon.at)}.
-          Document à présenter en cas de contrôle (justificatif de réservation préalable, code des transports et arrêté du 30 juillet 2013).
+          Document à présenter en cas de contrôle : justificatif de réservation préalable (article R. 3120-2 du code des transports, arrêté du 6 août 2025).
         </div>
       </div>
     </div>
