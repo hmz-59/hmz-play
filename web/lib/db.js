@@ -190,9 +190,10 @@ export async function snapshot({ sb, uid, user }) {
   });
   const [car, billing, verification] = await Promise.all([vehicleSnapshot(uid).catch(() => null), billingFor(m.company_id).catch(() => null), verificationOf(uid, co.kind).catch(() => null)]);
   return {
-    team, revenue, car, billing, verification,
+    team, revenue, car, billing, verification, swaps: await swapsFor(svcx, uid).catch(() => []),
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
-    partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status })),
+    partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status,
+      toBill: list.filter((b) => b.partner?.id === x.id && b.status === 'done' && b.payMode !== 'driver' && !b.invoiced).reduce((t, b) => t + Number(b.price || 0), 0) })),
     profile, persistent: true, today: today(),
     complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
     day: { total: rides.reduce((s, r) => s + r.amount, 0), count: rides.length, rides },
@@ -234,7 +235,59 @@ export async function liveSnapshot({ sb, uid, user }) {
   const list = bookings.map((b) => mapBooking(b, byBooking, msgBy, partnerName));
   const doneToday = list.filter((b) => b.status === 'done' && b.doneAt && b.doneAt >= since && b.price);
   const rides = [...quick.map((r) => ({ at: r.at, amount: Number(r.amount), from: r.source })), ...doneToday.map((b) => ({ at: b.doneAt, amount: Number(b.price), from: 'resa' }))];
-  return { light: true, today: today(), bookings: list, day: { total: rides.reduce((a, r) => a + r.amount, 0), count: rides.length, rides } };
+  return { light: true, today: today(), bookings: list, swaps: await swapsFor(svcx, uid).catch(() => []), day: { total: rides.reduce((a, r) => a + r.amount, 0), count: rides.length, rides } };
+}
+
+// Bourse : courses que mes collègues proposent (je peux les prendre) et celles que je propose
+async function swapsFor(svc, uid) {
+  const mates = await colleaguesOf(svc, uid);
+  const rows = must(await svc.from('ride_swaps').select('booking_id, from_driver, created_at').is('taken_by', null).in('from_driver', [uid, ...mates]));
+  if (!rows.length) return [];
+  const bk = must(await svc.from('bookings').select('id, pickup_at, from_address, to_address, price_estimate, price_final, status, passengers, driver_id').in('id', rows.map((r) => r.booking_id)));
+  const names = Object.fromEntries(must(await svc.from('profiles').select('id, first_name').in('id', [...new Set(rows.map((r) => r.from_driver))])).map((p) => [p.id, p.first_name]));
+  return rows.map((r) => {
+    const b = bk.find((x) => x.id === r.booking_id);
+    if (!b || !['pending', 'accepted'].includes(b.status) || b.driver_id !== r.from_driver) return null;
+    return { id: b.id, mine: r.from_driver === uid, from: names[r.from_driver] || 'Un collègue', date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
+      pickup: b.from_address, dropoff: b.to_address, price: b.price_final ?? b.price_estimate, passengers: b.passengers };
+  }).filter(Boolean).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+}
+
+// Facture d'un établissement : il est prévenu quand elle arrive et quand le chauffeur la marque réglée
+async function notifyPartnerDoc(docId, kind) {
+  const svc = serviceClient();
+  const d = must(await svc.from('documents').select('number, total_ttc, partner_id').eq('id', docId).single());
+  if (!d.partner_id) return;
+  const staff = must(await svc.from('partner_members').select('user_id').eq('partner_id', d.partner_id));
+  const msg = kind === 'paid' ? { title: `Facture ${d.number} réglée`, body: `Le chauffeur a bien reçu votre paiement de ${d.total_ttc} €.` }
+    : { title: `Nouvelle facture ${d.number}`, body: `${d.total_ttc} € · retrouvez-la dans votre espace, onglet Bilan.` };
+  await Promise.all(staff.map((x) => notifyUser(x.user_id, { ...msg, url: '/hotel?tab=report' }).catch(() => {})));
+}
+
+// Collègues acceptés d'un chauffeur
+async function colleaguesOf(svc, uid) {
+  const rows = must(await svc.from('colleagues').select('requester_id, addressee_id').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`).eq('status', 'accepted'));
+  return rows.map((c) => (c.requester_id === uid ? c.addressee_id : c.requester_id));
+}
+async function isColleague(svc, a, b) { return (await colleaguesOf(svc, a)).includes(b); }
+
+// Passe une course d'un chauffeur à un autre (pas encore commencée) : bon de commande au nouveau, tout le monde prévenu.
+async function handOver(svc, b, from, to, how) {
+  if (!['pending', 'accepted'].includes(b.status)) throw new Error('On ne peut plus confier une course déjà commencée');
+  if (from === to) throw new Error('Choisis un autre chauffeur');
+  const tm = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('active', true).limit(1))[0];
+  if (!tm) throw new Error('Ce chauffeur n’a plus de compte actif');
+  const [fp, tp] = await Promise.all([from, to].map(async (id) => must(await svc.from('profiles').select('first_name').eq('id', id).single())));
+  if (b.status === 'accepted') {
+    // course déjà confirmée : le nouveau chauffeur reçoit son propre bon de commande (obligatoire pour lui)
+    must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id, status: 'pending' }).eq('id', b.id));
+    must(await svc.from('bookings').update({ status: 'accepted' }).eq('id', b.id));
+  } else must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id }).eq('id', b.id));
+  const at = new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (how === 'pris') await notifyUser(from, { title: `${tp.first_name} a pris ta course`, body: `${at} · ${b.from_address} → ${b.to_address}`, url: '/app', tag: `suivi-${b.id}` }).catch(() => {});
+  else await notifyUser(to, { title: `${fp.first_name} te confie une course`, body: `${at} · ${b.from_address} → ${b.to_address}`, url: '/app', tag: `suivi-${b.id}` }).catch(() => {});
+  await svc.from('booking_events').insert({ booking_id: b.id, type: 'transferred', by_user: from, data: { from, to } });
+  await svc.from('booking_messages').insert({ booking_id: b.id, sender: 'system', body: `Votre course est assurée par ${tp.first_name}, chauffeur de confiance.` });
 }
 
 function mapBooking(b, byBooking, msgBy, partnerName) {
@@ -250,7 +303,7 @@ function mapBooking(b, byBooking, msgBy, partnerName) {
     km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
     detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
     partner: b.partner_id ? { id: b.partner_id, name: partnerName[b.partner_id] || 'Hôtel' } : null, room: b.room || '',
-    offer: b._offer ? { expiresAt: b._offer.expires_at } : null, payMode: b.pay_mode || 'driver', network: Boolean(b.network), byGuest: b.booked_via === 'guest',
+    offer: b._offer ? { expiresAt: b._offer.expires_at } : null, payMode: b.pay_mode || 'driver', network: Boolean(b.network), byGuest: b.booked_via === 'guest', invoiced: Boolean(b.invoiced_in),
     messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
   };
 }
@@ -373,25 +426,38 @@ export async function act(ctx, a) {
       const b = must(await svc.from('bookings').select('*').eq('id', a.id).maybeSingle());
       const mineOrFleet = b && (b.driver_id === uid || (m.role === 'owner' && b.company_id === m.company_id));
       if (!mineOrFleet) throw new Error('Réservation introuvable');
-      if (!['pending', 'accepted'].includes(b.status)) throw new Error('On ne peut plus confier une course déjà commencée');
-      if (a.toDriverId === uid) throw new Error('Choisis un autre chauffeur');
       const to = a.toDriverId;
       const sameFleet = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('company_id', m.company_id).eq('active', true)).length > 0;
-      const col = must(await svc.from('colleagues').select('status').or(`and(requester_id.eq.${uid},addressee_id.eq.${to}),and(requester_id.eq.${to},addressee_id.eq.${uid})`).eq('status', 'accepted')).length > 0;
-      if (!sameFleet && !col) throw new Error('Ce chauffeur n’est ni dans ta flotte ni dans tes collègues');
-      const tm = must(await svc.from('company_members').select('company_id').eq('user_id', to).eq('active', true).limit(1))[0];
-      const tp = must(await svc.from('profiles').select('first_name').eq('id', to).single());
-      if (!tm) throw new Error('Ce chauffeur n’a plus de compte actif');
-      if (b.status === 'accepted') {
-        // course déjà confirmée : le nouveau chauffeur reçoit son propre bon de commande (obligatoire pour lui)
-        must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id, status: 'pending' }).eq('id', b.id));
-        must(await svc.from('bookings').update({ status: 'accepted' }).eq('id', b.id));
-      } else must(await svc.from('bookings').update({ driver_id: to, company_id: tm.company_id }).eq('id', b.id));
+      if (!sameFleet && !(await isColleague(svc, uid, to))) throw new Error('Ce chauffeur n’est ni dans ta flotte ni dans tes collègues');
+      await handOver(svc, b, uid, to, 'confie');
+      await svc.from('ride_swaps').delete().eq('booking_id', b.id);
+      break;
+    }
+    // Bourse : la course est proposée à tous mes collègues, le premier qui la prend l'a.
+    case 'swap': {
+      const svc = serviceClient();
+      const b = must(await svc.from('bookings').select('*').eq('id', a.id).eq('driver_id', uid).maybeSingle());
+      if (!b || !['pending', 'accepted'].includes(b.status)) throw new Error('On ne peut proposer qu’une course pas encore commencée');
+      const mates = (await colleaguesOf(svc, uid));
+      if (!mates.length) throw new Error('Ajoute d’abord des collègues (Moi → Mes collègues)');
+      must(await svc.from('ride_swaps').upsert({ booking_id: b.id, from_driver: uid, taken_by: null, created_at: new Date().toISOString() }, { onConflict: 'booking_id' }));
       const me = must(await svc.from('profiles').select('first_name').eq('id', uid).single());
-      const at = new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      await notifyUser(to, { title: `${me.first_name} te confie une course`, body: `${at} · ${b.from_address} → ${b.to_address}`, url: '/app', tag: `suivi-${b.id}` }).catch(() => {});
-      await svc.from('booking_events').insert({ booking_id: b.id, type: 'transferred', by_user: uid, data: { from: uid, to } });
-      await svc.from('booking_messages').insert({ booking_id: b.id, sender: 'system', body: `Votre demande est confiée à ${tp.first_name}, chauffeur de confiance.` });
+      const at = new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      await Promise.all(mates.map((x) => notifyUser(x, { title: `${me.first_name} propose une course`, body: `${at} · ${b.from_address} → ${b.to_address}${b.price_estimate ? ` · ${b.price_estimate} €` : ''}`, url: '/app', tag: `swap-${b.id}` }).catch(() => {})));
+      break;
+    }
+    case 'swapCancel': must(await serviceClient().from('ride_swaps').delete().eq('booking_id', a.id).eq('from_driver', uid)); break;
+    case 'swapTake': {
+      const svc = serviceClient();
+      const sw = must(await svc.from('ride_swaps').select('*').eq('booking_id', a.id).is('taken_by', null).maybeSingle());
+      if (!sw || !(await isColleague(svc, uid, sw.from_driver))) throw new Error('Course déjà prise ou retirée');
+      const b = must(await svc.from('bookings').select('*').eq('id', a.id).eq('driver_id', sw.from_driver).maybeSingle());
+      if (!b || !['pending', 'accepted'].includes(b.status)) { await svc.from('ride_swaps').delete().eq('booking_id', a.id); throw new Error('Course déjà prise ou retirée'); }
+      // le premier qui clique l'a : la ligne n'est prise qu'une fois
+      const won = must(await svc.from('ride_swaps').update({ taken_by: uid }).eq('booking_id', a.id).is('taken_by', null).select('booking_id'));
+      if (!won.length) throw new Error('Un collègue a été plus rapide');
+      await handOver(svc, b, sw.from_driver, uid, 'pris');
+      await svc.from('ride_swaps').delete().eq('booking_id', a.id);
       break;
     }
     case 'offer': {
@@ -412,7 +478,8 @@ export async function act(ctx, a) {
     case 'billPartner': {
       const month = /^\d{4}-\d{2}$/.test(a.month || '') ? `${a.month}-01` : `${today().slice(0, 7)}-01`;
       if (ctx.car) throw new Error('À faire depuis le téléphone');
-      must(await sb.rpc('bill_partner_month', { p: a.partnerId, month }));
+      const doc = must(await sb.rpc('bill_partner_month', { p: a.partnerId, month }));
+      await notifyPartnerDoc(doc, 'new').catch(() => {});
       break;
     }
     case 'message': {
@@ -517,6 +584,7 @@ export async function act(ctx, a) {
       } else {
         const paid = x.status !== 'paid';
         must(await sb.from('documents').update({ status: paid ? 'paid' : 'issued', paid_at: paid ? new Date().toISOString() : null }).eq('id', x.id));
+        if (paid && x.partner_id) await notifyPartnerDoc(x.id, 'paid').catch(() => {});
       }
       break;
     }

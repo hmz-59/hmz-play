@@ -93,7 +93,7 @@ function Review({ id, onDone }) {
 }
 
 
-// Reçu / note de frais à la demande : créé une seule fois, à partir de la vraie course.
+// Note de la course (obligatoire dès 25 €, et sur simple demande en dessous) : créée une seule fois, à partir de la vraie course.
 function Receipt({ id }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -106,7 +106,7 @@ function Receipt({ id }) {
   };
   return (
     <>
-      <button type="button" className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={go} disabled={busy}>{busy ? '…' : 'Mon reçu (note de frais)'}</button>
+      <button type="button" className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={go} disabled={busy}>{busy ? '…' : 'Recevoir ma note'}</button>
       {err && <div className="small" style={{ color: '#c0392b' }}>{err}</div>}
     </>
   );

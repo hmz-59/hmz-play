@@ -235,6 +235,66 @@ function useSetup(data) {
   return steps;
 }
 
+// Confier une course : à un collègue précis, ou à tous (le premier qui la prend l'a).
+function HandOff({ b, data, act, label }) {
+  const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => x.id !== data.profile.id && arr.findIndex((y) => y.id === x.id) === i);
+  const offered = (data.swaps || []).some((x) => x.mine && x.id === b.id);
+  if (offered) return <button type="button" className="btn ghost small grow" onClick={() => act({ action: 'swapCancel', id: b.id })}>Proposée à tes collègues · Retirer</button>;
+  if (!mates.length) return null;
+  const pick = (v) => {
+    if (!v) return;
+    if (v === '__all') { if (window.confirm('Proposer cette course à tous tes collègues ? Le premier qui la prend l’a, tu es prévenu.')) act({ action: 'swap', id: b.id }); return; }
+    const who = mates.find((x) => x.id === v)?.name || 'ce collègue';
+    if (window.confirm(`Confier cette course à ${who} ? Il est prévenu, et le client voit le nouveau chauffeur.`)) act({ action: 'transfer', id: b.id, toDriverId: v });
+  };
+  return (
+    <select className="btn ghost small grow" value="" aria-label={label} onChange={(e) => pick(e.target.value)}>
+      <option value="">{label}</option>
+      <option value="__all">Tous mes collègues (le 1er qui la prend)</option>
+      {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+    </select>
+  );
+}
+
+// Courses que les collègues proposent : un geste pour la prendre.
+function SwapBoard({ data, act }) {
+  const list = (data.swaps || []).filter((x) => !x.mine);
+  if (!list.length) return null;
+  return (
+    <section className="dv-card dv-alert">
+      <div className="dv-card-h"><b>{list.length > 1 ? `${list.length} courses proposées par tes collègues` : 'Une course proposée par un collègue'}</b></div>
+      {list.map((x) => (
+        <div key={x.id} className="col" style={{ gap: 8, padding: '6px 0' }}>
+          <div className="row" style={{ alignItems: 'baseline' }}>
+            <b className="grow">{x.time} · {x.date === data.today ? 'aujourd’hui' : new Date(`${x.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</b>
+            {x.price ? <b>{x.price} €</b> : null}
+          </div>
+          <div className="dv-muted small">{x.pickup} → {x.dropoff} · proposée par {x.from}</div>
+          <button type="button" className="btn main full" onClick={() => act({ action: 'swapTake', id: x.id })}>Je la prends</button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// Micro-entreprise : ce qu'il faut mettre de côté pour l'Urssaf sur ce qui a été encaissé ce mois-ci (estimation).
+function TaxCard({ data }) {
+  const [vl, setVl] = useState(false);
+  useEffect(() => { try { setVl(localStorage.getItem('hmz-vl') === '1'); } catch { /* rien */ } }, []);
+  if (data.profile.company.status !== 'micro') return null;
+  const ca = data.revenue?.[0]?.total || 0;
+  const cfp = data.profile.company.kind === 'taxi' ? 0.3 : 0.1;
+  const rate = 21.2 + cfp + (vl ? 1.7 : 0);
+  const toggle = () => { const v = !vl; setVl(v); try { localStorage.setItem('hmz-vl', v ? '1' : '0'); } catch { /* rien */ } };
+  return (
+    <section className="dv-card">
+      <div className="dv-card-h"><b>À mettre de côté pour l’Urssaf</b><b>{euros(Math.round(ca * rate) / 100)}</b></div>
+      <p className="dv-muted small">Sur {euros(ca)} encaissés ce mois-ci : cotisations 21,2 % + formation {String(cfp).replace('.', ',')} %{vl ? ' + impôt 1,7 % (versement libératoire)' : ''}. Estimation hors ACRE, à vérifier sur votre espace Urssaf.</p>
+      <label className="check"><input type="checkbox" checked={vl} onChange={toggle} />J’ai choisi le versement libératoire de l’impôt</label>
+    </section>
+  );
+}
+
 function Home({ data, pending, act, go, open }) {
   const { day, profile } = data;
   const steps = useSetup(data);
@@ -279,6 +339,7 @@ function Home({ data, pending, act, go, open }) {
         </div>
       </section>
 
+      <SwapBoard data={data} act={act} />
       <section className="dv-card">
         <div className="dv-card-h"><b>Prochaines courses</b>{upcoming.length > 0 && <button type="button" className="dv-link" onClick={() => go('resa')}>Tout voir</button>}</div>
         {upcoming.length === 0 ? <p className="dv-empty">Aucune course prévue. Partage ton QR code pour que tes clients te réservent.</p> : upcoming.slice(0, 3).map((b) => <RideRow key={b.id} b={b} />)}
@@ -475,15 +536,7 @@ function Bookings({ data, act, openDoc }) {
               </div>
               <div className="dv-actions">
                 <button className="btn ghost small grow" onClick={() => openDoc('devis', { ...b, price: prices[b.id] || b.price })}>Faire un devis</button>
-                {(() => {
-                  const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => arr.findIndex((y) => y.id === x.id) === i);
-                  return mates.length > 0 && (
-                    <select className="btn ghost small grow" value="" onChange={(e) => e.target.value && act({ action: 'transfer', id: b.id, toDriverId: e.target.value })}>
-                      <option value="">Confier à un collègue</option>
-                      {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </select>
-                  );
-                })()}
+                <HandOff b={b} data={data} act={act} label="Confier à un collègue" />
               </div>
             </>
           )}
@@ -491,15 +544,7 @@ function Bookings({ data, act, openDoc }) {
             <>
               <div className="dv-actions">
                 {b.status === 'accepted' && <button className="btn main grow" onClick={() => go(b)}>Je pars le chercher</button>}
-                {b.status === 'accepted' && (() => {
-                  const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => x.id !== data.profile.id && arr.findIndex((y) => y.id === x.id) === i);
-                  return mates.length > 0 && (
-                    <select className="btn ghost small" value="" aria-label="Confier à un collègue" onChange={(e) => e.target.value && window.confirm('Confier cette course ? Le client et le collègue sont prévenus.') && act({ action: 'transfer', id: b.id, toDriverId: e.target.value })}>
-                      <option value="">Un imprévu ? Confier</option>
-                      {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </select>
-                  );
-                })()}
+                {b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Un imprévu ? Confier" />}
                 {b.status === 'enroute' && <button className="btn main grow" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>}
                 {b.status !== 'arrived' && b.phone && <a className="btn grow" href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
               </div>
@@ -588,12 +633,13 @@ function Docs({ data, act, draft, setDraft, openDoc, open }) {
           <button className="btn grow" onClick={() => open('depense')}>Dépense</button>
         </div>
       </section>
-      {(data.partners || []).filter((x) => x.status === 'accepted' && x.monthly_billing).map((x) => (
+      {(data.partners || []).filter((x) => x.status === 'accepted' && x.toBill > 0).map((x) => (
         <div key={x.id} className="dv-card dv-row static">
-          <span className="dv-row-t"><b>{x.name}</b><small>Toutes les courses terminées pas encore facturées</small></span>
-          <button className="btn small" onClick={() => act({ action: 'billPartner', partnerId: x.id })}>Facture du mois</button>
+          <span className="dv-row-t"><b>{x.name} · {euros(x.toBill)}</b><small>Courses payées par l’établissement, pas encore facturées. Sinon, la facture part toute seule le 1er du mois.</small></span>
+          <button className="btn small" onClick={() => act({ action: 'billPartner', partnerId: x.id })}>Facturer maintenant</button>
         </div>
       ))}
+      <TaxCard data={data} />
       <div className="seg">
         {[['facture', 'Factures'], ['devis', 'Devis'], ['depenses', 'Dépenses'], ['chiffre', 'Chiffre']].map(([k, l]) => <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
       </div>

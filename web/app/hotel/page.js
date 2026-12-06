@@ -98,7 +98,8 @@ function Book({ data, act, done }) {
           </div>
           <label className="field">Vol ou train (facultatif)<input value={f.flight} onChange={set('flight')} placeholder="AF1234" /></label>
           <label className="field">Consignes (facultatif)<input value={f.note} onChange={set('note')} placeholder="Bagages, siège enfant…" /></label>
-          {data.partner.account && <label className="check"><input type="checkbox" checked={f.pay === 'account'} onChange={(e) => setF({ ...f, pay: e.target.checked ? 'account' : 'driver' })} />Payée par l’établissement (ajoutée à votre facture du mois)</label>}
+          {data.partner.account && <label className="check"><input type="checkbox" checked={f.pay === 'account'} onChange={(e) => setF({ ...f, pay: e.target.checked ? 'account' : 'driver' })} />C’est nous qui payons cette course</label>}
+          {f.pay === 'account' && <div className="muted small">Le chauffeur ne demande rien au client. La facture arrive directement dans votre espace (onglet Bilan) le 1er du mois. Vous réglez le chauffeur, il confirme avoir reçu le paiement et la facture passe à « réglée ».</div>}
           <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
             <option value="">{ok.length ? 'Ma liste dans l’ordre (le 1er dispo prend la course)' : 'Réseau de chauffeurs vérifiés'}</option>
             {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
@@ -281,14 +282,14 @@ function Bills({ data }) {
   const due = data.docs.filter((d) => d.status !== 'payée').reduce((s, d) => s + d.total, 0);
   return (
     <>
-      <div className="section-title">Factures</div>
-      <div className="muted small">{data.partner.monthly ? 'Une facture par chauffeur et par mois.' : 'Une facture par course.'} Reste à régler : {due.toLocaleString('fr-FR')} €</div>
-      {data.docs.length === 0 && <div className="muted">Aucune facture pour l'instant.</div>}
+      <div className="section-title">Vos factures</div>
+      <div className="muted small">Uniquement les courses que vous avez choisi de payer. La facture arrive ici toute seule ; elle passe à « réglée » quand le chauffeur confirme avoir reçu votre paiement.{due > 0 ? ` Reste à régler : ${due.toLocaleString('fr-FR')} €.` : ''}</div>
+      {data.docs.length === 0 && <div className="card muted">Aucune facture. Vos clients paient leur chauffeur directement.</div>}
       {data.docs.map((d) => (
-        <div key={d.id} className="card row">
-          <div className="grow"><div style={{ fontWeight: 600 }}>{d.num}</div><div className="muted small">{fmtDate(d.date)}{d.dueDays ? ` · à ${d.dueDays} jours` : ''}</div></div>
-          <div className="col" style={{ gap: 2, alignItems: 'flex-end' }}><span className="num">{d.total.toLocaleString('fr-FR')} €</span><span className="small" style={{ color: d.status === 'payée' ? 'var(--accent)' : 'var(--orange)' }}>{d.status}</span></div>
-        </div>
+        <a key={d.id} className="card row" href={`/note/${d.id}`} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <div className="grow"><div style={{ fontWeight: 600 }}>{d.num}</div><div className="muted small">{fmtDate(d.date)}{d.status === 'payée' ? (d.paidAt ? ` · réglée le ${fmtDate(d.paidAt)}` : ' · réglée') : d.dueDays ? ` · à régler sous ${d.dueDays} jours` : ' · à régler'}</div></div>
+          <div className="col" style={{ gap: 2, alignItems: 'flex-end' }}><span className="num">{d.total.toLocaleString('fr-FR')} €</span><span className="small" style={{ color: d.status === 'payée' ? 'var(--accent)' : 'var(--orange)' }}>{d.status === 'payée' ? 'Réglée ✓' : 'À régler'}</span></div>
+        </a>
       ))}
     </>
   );
@@ -316,7 +317,8 @@ function Settings({ data, act }) {
       <div className="card col">
         <label className="check"><input type="checkbox" checked={f.network} onChange={set('network')} />Jamais sans chauffeur : si aucun de vos chauffeurs ne répond, la course part aux chauffeurs vérifiés du réseau</label>
         <label className="check"><input type="checkbox" checked={f.qrEnabled} onChange={set('qrEnabled')} />QR client actif (vos clients peuvent commander seuls)</label>
-        <label className="check"><input type="checkbox" checked={f.account} onChange={set('account')} />Compte établissement (facultatif) : vous pouvez offrir certaines courses à vos clients, le chauffeur vous envoie une seule facture par mois</label>
+        <label className="check"><input type="checkbox" checked={f.account} onChange={set('account')} />Pouvoir payer certaines courses (facultatif)</label>
+        <div className="muted small">Par défaut, vos clients paient leur chauffeur. Si vous cochez, une case « C’est nous qui payons » apparaît quand vous réservez. Les courses cochées sont regroupées sur une facture le 1er du mois, dans votre onglet Bilan.</div>
       </div>
       <button type="button" className="btn full" onClick={async () => { const r = await enablePush(); alertBox(r); }}>Recevoir les notifications sur cet appareil</button>
       {data.isAdmin && <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer'}</button>}

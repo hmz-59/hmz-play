@@ -69,7 +69,7 @@ export async function partnerSnapshot(uid, user) {
         messages: msgs.filter((m) => m.booking_id === b.id).map((m) => ({ id: m.id, sender: m.sender, body: m.body, at: m.created_at, read: Boolean(m.read_at) })),
       };
     }),
-    docs: docs.map((d) => ({ id: d.id, num: d.number, type: d.type, status: d.status === 'paid' ? 'payée' : 'à régler', date: parisDate(d.issued_at), total: Number(d.total_ttc), dueDays: d.due_days })),
+    docs: docs.map((d) => ({ id: d.id, num: d.number, type: d.type, status: d.status === 'paid' ? 'payée' : 'à régler', date: parisDate(d.issued_at), total: Number(d.total_ttc), dueDays: d.due_days, paidAt: d.paid_at ? parisDate(d.paid_at) : null })),
   };
 }
 
