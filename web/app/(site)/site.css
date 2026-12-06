@@ -443,3 +443,14 @@
 .pm-ph-stats div { background: #12171c; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
 .pm-ph-stats small { font-size: 10px; color: var(--muted); }
 .pm-ph-stats b { font-family: "Inter Tight", sans-serif; font-weight: 500; font-size: 17px; }
+
+/* Pages légales */
+.pm-legal { max-width: 760px; }
+.pm .pm-legal h1 { font-size: clamp(32px, 5vw, 44px); margin: 0 0 6px; max-width: none; text-align: left; }
+.pm .pm-legal h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; margin: 36px 0 8px; max-width: none; }
+.pm .pm-legal p { margin: 0 0 10px; }
+.pm-legal p, .pm-legal li { color: var(--muted); line-height: 1.65; }
+.pm-legal ul { padding-left: 20px; }
+.pm-legal strong { color: inherit; }
+.pm-foot-legal a { color: var(--muted); text-decoration: none; }
+.pm-foot-legal a:hover { color: var(--text); }

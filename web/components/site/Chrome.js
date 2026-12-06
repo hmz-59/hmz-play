@@ -34,7 +34,7 @@ export function Footer() {
         <div className="pm-foot-col"><b>Produit</b><a href="/chauffeurs">Chauffeurs</a><a href="/etablissements">Établissements</a><a href="/particuliers">Particuliers</a><a href="/tarifs">Tarifs et parrainage</a></div>
         <div className="pm-foot-col"><b>Compte</b><a href="/connexion">Se connecter</a><a href="/connexion?mode=signup">Créer un compte</a><a href="/client">Espace client</a></div>
       </div>
-      <div className="pm-in pm-foot-legal">© {new Date().getFullYear()} {BRAND}</div>
+      <div className="pm-in pm-foot-legal">© {new Date().getFullYear()} {BRAND} · <a href="/mentions-legales">Mentions légales</a> · <a href="/conditions">Conditions</a> · <a href="/confidentialite">Confidentialité</a></div>
     </footer>
   );
 }

@@ -105,5 +105,51 @@ export async function POST(req) {
       }
     }
   }
+  // 6) relances : rien ne reste en plan (demandes sans réponse, courses sans chauffeur, factures, pièces, fin d'essai, avis)
+  stats.nudges = 0;
+  const nudge = async (uid, key, msg) => { if (uid && await once(uid, key)) stats.nudges += await notifyUser(uid, msg).catch(() => 0); };
+  const staffOf = async (pid) => ((await svc.from('partner_members').select('user_id').eq('partner_id', pid)).data || []).map((x) => x.user_id);
+  // a) demande directe d'un client sans réponse du chauffeur : relance à 10 min puis 30 min
+  const { data: waiting } = await svc.from('bookings').select('id, driver_id, guest_name, pickup_at, created_at').eq('status', 'pending').not('driver_id', 'is', null)
+    .gte('created_at', new Date(now - 6 * 36e5).toISOString());
+  for (const b of waiting || []) {
+    const age = (now - Date.parse(b.created_at)) / 60e3;
+    for (const o of [10, 30]) if (age >= o) await nudge(b.driver_id, `nudge-req:${b.id}:${o}`, { title: `${b.guest_name || 'Un client'} attend ta réponse`, body: `Course du ${new Date(b.pickup_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' })} · accepte ou refuse pour qu'il ne reste pas sans voiture`, url: '/app?tab=resa', tag: `req-${b.id}` });
+  }
+  // b) course d'établissement toujours sans chauffeur à moins de 30 min du départ : l'accueil est prévenu
+  const { data: orphan } = await svc.from('bookings').select('id, partner_id, guest_name, pickup_at').eq('status', 'pending').is('driver_id', null).not('partner_id', 'is', null)
+    .gte('pickup_at', new Date(now).toISOString()).lte('pickup_at', new Date(now + 30 * 60e3).toISOString());
+  for (const b of orphan || []) for (const u of await staffOf(b.partner_id)) await nudge(u, `nudge-orphan:${b.id}`, { title: 'Aucun chauffeur n’a encore accepté', body: `${b.guest_name || 'Client'} · départ ${hm(b.pickup_at)} · nous continuons de chercher, vous pouvez annuler ou appeler un chauffeur`, url: '/hotel?tab=rides', tag: `orphan-${b.id}` });
+  // c) factures aux établissements non réglées : relance à l'échéance puis chaque semaine (chauffeur et établissement)
+  if (hour >= 9 && hour < 19) {
+    const { data: unpaid } = await svc.from('documents').select('id, number, driver_id, partner_id, total_ttc, issued_at, due_days').eq('type', 'facture').in('status', ['issued', 'sent']).not('partner_id', 'is', null);
+    for (const d of unpaid || []) {
+      const late = Math.floor((now - Date.parse(d.issued_at)) / 864e5) - (d.due_days || 0);
+      if (late < 0) continue;
+      const wk = Math.floor(late / 7);
+      await nudge(d.driver_id, `nudge-inv-d:${d.id}:${wk}`, { title: `Facture ${d.number} pas encore réglée`, body: `${d.total_ttc} € · si tu as reçu le paiement, marque-la « réglée » ; sinon l’établissement est relancé`, url: '/app?tab=docs', tag: `inv-${d.id}` });
+      for (const u of await staffOf(d.partner_id)) await nudge(u, `nudge-inv-p:${d.id}:${wk}`, { title: `Facture ${d.number} à régler`, body: `${d.total_ttc} € · échue${late ? ` depuis ${late} jour${late > 1 ? 's' : ''}` : ' aujourd’hui'}`, url: '/hotel?tab=report', tag: `inv-${d.id}` });
+    }
+  }
+  // d) chauffeurs : pièces à envoyer (tous les 3 jours) et fin d'essai (J-3 et J-1), entre 10 h et 11 h
+  if (hour === 10) {
+    const { data: subsT } = await svc.from('subscriptions').select('company_id, trial_ends_at, stripe_subscription').eq('status', 'trial').not('trial_ends_at', 'is', null);
+    for (const t of subsT || []) {
+      const left = Math.ceil((Date.parse(t.trial_ends_at) - now) / 864e5);
+      if (![3, 1].includes(left) || t.stripe_subscription) continue;
+      const { data: own } = await svc.from('company_members').select('user_id').eq('company_id', t.company_id).eq('role', 'owner');
+      for (const o of own || []) await nudge(o.user_id, `nudge-trial:${t.company_id}:${left}`, { title: left === 1 ? 'Ton essai se termine demain' : 'Plus que 3 jours d’essai', body: 'Ajoute ta carte ou ton IBAN pour garder ton prix et tes clients', url: '/app?tab=profil', tag: 'trial' });
+    }
+    const { data: unv } = await svc.from('company_members').select('user_id, created_at').eq('active', true).lte('created_at', new Date(now - 864e5).toISOString());
+    const { data: ver } = await svc.from('driver_verification').select('driver_id, status');
+    const okIds = new Set((ver || []).filter((v) => ['pending', 'verified'].includes(v.status)).map((v) => v.driver_id));
+    for (const u of unv || []) if (!okIds.has(u.user_id)) await nudge(u.user_id, `nudge-docs:${Math.floor(now / (3 * 864e5))}`, { title: 'Ton compte n’est pas encore vérifié', body: 'Envoie tes pièces (2 min) : les hôtels et le réseau ne confient leurs clients qu’aux chauffeurs vérifiés', url: '/app?tab=profil', tag: 'docs' });
+  }
+  // e) client : demande d'avis 30 min après la course
+  const { data: ended } = await svc.from('bookings').select('id, driver_id, done_at').eq('status', 'done').gte('done_at', new Date(now - 90 * 60e3).toISOString()).lte('done_at', new Date(now - 30 * 60e3).toISOString());
+  for (const b of ended || []) {
+    const { data: rv } = await svc.from('booking_reviews').select('booking_id').eq('booking_id', b.id).maybeSingle();
+    if (!rv && b.driver_id && await once(b.driver_id, `nudge-review:${b.id}`)) stats.nudges += await notifyBooking(b.id, { title: 'Comment s’est passée votre course ?', body: 'Donnez une note en 2 secondes : elle aide votre chauffeur', url: `/suivi/${b.id}` }).catch(() => 0);
+  }
   return NextResponse.json({ ok: true, ...stats });
 }

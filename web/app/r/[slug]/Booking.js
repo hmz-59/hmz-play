@@ -238,6 +238,7 @@ export default function Booking({ d }) {
               </div>
             )}
             <button className="btn big full" disabled={sending} style={dark}>{sending ? t.sending : t.send}</button>
+            <div className="small" style={{ color: '#3d4652' }}>{lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</div>
             <div className="small" style={{ color: '#3d4652', textAlign: 'center' }}>{t.noPay(d.name)}</div>
             {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (
               <div style={{ background: '#fff', borderRadius: 16, padding: 14, fontSize: 14 }}>

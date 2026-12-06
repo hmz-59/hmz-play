@@ -75,7 +75,7 @@ export default function Etablissement({ params }) {
         <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={set('website')} style={{ position: 'absolute', left: -9999, width: 1, height: 1 }} />
         {err && <div style={{ color: '#c0392b', fontWeight: 600 }}>{err}</div>}
         <button className="btn big full" style={{ background: '#07090b', color: '#f4f6f8' }} disabled={busy}>{busy ? '…' : t.go}</button>
-        <div className="small" style={{ color: '#3d4652' }}>{t.pay}</div>
+        <div className="small" style={{ color: '#3d4652' }}>{t.pay} {lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</div>
       </form>
     </div>
   );

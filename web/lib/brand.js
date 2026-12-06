@@ -6,3 +6,13 @@ export const TRIAL_DAYS = 14;
 export const TRIAL_DAYS_INVITED = 30;
 export const LAUNCH_PRICE = 19;
 export const LAUNCH_SEATS = 100;
+
+// Informations légales de l'éditeur (pages Mentions légales, Conditions, Confidentialité).
+// À compléter : SIRET, adresse publique, e-mail de contact.
+export const LEGAL = {
+  editor: 'Hamza El Ayadi, entrepreneur individuel (EI)',
+  siret: '',
+  address: '',
+  email: '',
+  vat: 'TVA non applicable, article 293 B du CGI',
+};
