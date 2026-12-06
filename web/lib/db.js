@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { translate } from './ai';
 import { serviceClient } from './supa';
 import { notifyUser } from './push';
 import { mailAccepted, mailNote } from './mail';
@@ -103,7 +104,7 @@ export async function snapshot({ sb, uid, user }) {
   const live = bookings.filter((b) => ['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) || (b.done_at && Date.now() - Date.parse(b.done_at) < 864e5)).map((b) => b.id);
   const msgs = live.length ? must(await serviceClient().from('booking_messages').select('*').in('booking_id', live).order('created_at')) : [];
   const msgBy = {};
-  for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.body, at: x.created_at, read: Boolean(x.read_at) });
+  for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.sender === 'client' && x.translated ? x.translated : x.body, orig: x.sender === 'client' && x.translated ? x.body : undefined, at: x.created_at, read: Boolean(x.read_at) });
   let dev = device[0];
   if (!dev) dev = must(await serviceClient().from('devices').insert({ driver_id: uid }).select().single());
 
@@ -228,7 +229,7 @@ export async function liveSnapshot({ sb, uid, user }) {
     pids.length ? svcx.from('partners').select('id, name').in('id', pids).then(must) : [],
   ]);
   const msgBy = {};
-  for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.body, at: x.created_at, read: Boolean(x.read_at) });
+  for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.sender === 'client' && x.translated ? x.translated : x.body, orig: x.sender === 'client' && x.translated ? x.body : undefined, at: x.created_at, read: Boolean(x.read_at) });
   const byBooking = {};
   for (const d of docs) (byBooking[d.booking_id] ||= {})[d.type] = d.number;
   const partnerName = Object.fromEntries(partners.map((x) => [x.id, x.name]));
@@ -501,8 +502,11 @@ export async function act(ctx, a) {
       const b = await booking();
       const body = clean(a.body, 1000);
       if (!body) throw new Error('Message vide');
-      must(await serviceClient().from('booking_messages').insert({ booking_id: b.id, sender: 'driver', body, quick: Boolean(a.quick) }));
-      await pushMessage(b.id, 'driver', body).catch(() => {});
+      // client étranger : il reçoit le message traduit dans sa langue
+      const { data: bl } = await serviceClient().from('bookings').select('client_lang').eq('id', b.id).maybeSingle();
+      const translated = bl?.client_lang && bl.client_lang !== 'fr' ? await translate(body, bl.client_lang).catch(() => null) : null;
+      must(await serviceClient().from('booking_messages').insert({ booking_id: b.id, sender: 'driver', body, translated, quick: Boolean(a.quick) }));
+      await pushMessage(b.id, 'driver', translated || body).catch(() => {});
       break;
     }
     case 'read': {

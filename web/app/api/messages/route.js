@@ -3,6 +3,7 @@ import { serviceClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
 import { pushMessage } from '@/lib/notify';
+import { translate, LANG } from '@/lib/ai';
 import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
@@ -11,10 +12,12 @@ const okId = (id) => /^[0-9a-f-]{36}$/.test(id || '');
 // Côté client : le lien de la réservation (id secret) donne accès à sa discussion avec le chauffeur.
 async function load(id) {
   const svc = serviceClient();
-  const { data: b } = await svc.from('bookings').select('id, status, pickup_at').eq('id', id).maybeSingle();
+  const { data: b } = await svc.from('bookings').select('id, status, pickup_at, client_lang').eq('id', id).maybeSingle();
   if (!b) return null;
-  const { data } = await svc.from('booking_messages').select('id, sender, body, quick, created_at, read_at').eq('booking_id', id).order('created_at');
-  return { booking: b, messages: data || [] };
+  const { data } = await svc.from('booking_messages').select('id, sender, body, translated, quick, created_at, read_at').eq('booking_id', id).order('created_at');
+  // le client lit les messages du chauffeur dans sa langue ; il garde ses propres messages tels qu'il les a écrits
+  const messages = (data || []).map(({ translated, ...m }) => (m.sender === 'driver' && translated ? { ...m, body: translated, orig: m.body } : m));
+  return { booking: b, messages };
 }
 
 export async function GET(req) {
@@ -43,7 +46,11 @@ export async function POST(req) {
   if (r.messages.filter((m) => m.sender === 'client' && Date.now() - Date.parse(m.created_at) < 60e3).length >= 6) {
     return NextResponse.json({ error: 'Trop de messages, patientez un peu' }, { status: 429 });
   }
-  await serviceClient().from('booking_messages').insert({ booking_id: b.booking, sender: 'client', body, quick: Boolean(b.quick) });
-  await pushMessage(b.booking, 'client', body).catch(() => {});
+  // langue du téléphone du client : s'il n'écrit pas en français, le chauffeur reçoit la traduction
+  const lang = String(b.lang || '').slice(0, 2).toLowerCase();
+  if (LANG.test(lang) && lang !== r.booking.client_lang) await serviceClient().from('bookings').update({ client_lang: lang }).eq('id', b.booking);
+  const translated = LANG.test(lang) && lang !== 'fr' && !b.quick ? await translate(body, 'fr').catch(() => null) : null;
+  await serviceClient().from('booking_messages').insert({ booking_id: b.booking, sender: 'client', body, translated, quick: Boolean(b.quick) });
+  await pushMessage(b.booking, 'client', translated || body).catch(() => {});
   return NextResponse.json({ messages: (await load(b.booking)).messages });
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Address from './Address';
 import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
+import Guide from '@/components/Guide';
 import InstallApp from '@/components/InstallApp';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
@@ -128,7 +129,7 @@ export default function Booking({ d }) {
     pull(); const iv = setInterval(pull, 8000); return () => clearInterval(iv);
   }, [sent?.id]);
   const sendMsg = async (body, quick) => {
-    const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: sent.id, body, quick }) }).catch(() => null);
+    const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: sent.id, body, quick, lang: navigator.language }) }).catch(() => null);
     if (!r?.ok) return false;
     setMsgs((await r.json()).messages); return true;
   };
@@ -278,6 +279,7 @@ export default function Booking({ d }) {
               </>
             )}
             {st === 'done' && <a className="btn full" style={soft} href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
+            <Guide booking={sent.id} name={d.name} lang={lang} />
             <InstallApp lang={lang} />
             <button className="btn full" onClick={again} style={soft}>{t.again}</button>
             <a href="/client" className="btn full" style={dark}>{t.space}</a>

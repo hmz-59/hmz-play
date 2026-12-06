@@ -27,7 +27,7 @@ export default function Chat({ messages, me, onSend, quick = [], light = false, 
           ? <div key={m.id} className="small" style={{ textAlign: 'center', color: light ? '#3d4652' : 'var(--muted)', padding: '2px 0' }}>{m.body} · {hm(m.at || m.created_at)}</div>
           : (
             <div key={m.id} style={{ alignSelf: m.sender === me ? 'flex-end' : 'flex-start', maxWidth: '82%' }}>
-              <div style={{ background: m.sender === me ? mine : theirs, color: m.sender === me ? mineInk : ink, borderRadius: 16, padding: '8px 12px', fontSize: 15, overflowWrap: 'anywhere' }}>{m.body}</div>
+              <div style={{ background: m.sender === me ? mine : theirs, color: m.sender === me ? mineInk : ink, borderRadius: 16, padding: '8px 12px', fontSize: 15, overflowWrap: 'anywhere' }}>{m.body}{m.orig && <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>⇄ {m.orig}</div>}</div>
               <div className="small" style={{ color: light ? '#6b7480' : 'var(--muted)', textAlign: m.sender === me ? 'right' : 'left', fontSize: 11 }}>{hm(m.at || m.created_at)}{m.sender === me && (m.read || m.read_at) ? ' · lu' : ''}</div>
             </div>
           )))}

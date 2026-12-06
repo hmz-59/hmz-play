@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Chat from '@/components/Chat';
 import { ClientTools } from '../../r/[slug]/Booking';
+import Guide from '@/components/Guide';
 import InstallApp, { rememberBooking } from '@/components/InstallApp';
 
 const LABEL = { pending: 'Demande envoyée', accepted: 'Course confirmée', enroute: 'Votre chauffeur arrive', arrived: 'Votre chauffeur est là', done: 'Course terminée', refused: 'Indisponible', cancelled: 'Annulée' };
@@ -33,7 +34,7 @@ export default function Suivi() {
     pull(); const iv = setInterval(pull, 10000); return () => clearInterval(iv);
   }, [id]);
   const send = async (body, quick) => {
-    const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, body, quick }) }).catch(() => null);
+    const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, body, quick, lang: navigator.language }) }).catch(() => null);
     if (!r?.ok) return false; setMsgs((await r.json()).messages); return true;
   };
   if (!s) return null;
@@ -42,6 +43,7 @@ export default function Suivi() {
   return (
     <div className="light-page">
       <div className="wrap col" style={{ padding: 20 }}>
+        {s.place && <div style={{ fontSize: 13, color: '#3d4652', letterSpacing: 0.2 }}>Votre chauffeur, réservé par <b style={{ color: '#07090b' }}>{s.place}</b></div>}
         <div style={{ fontSize: 26, fontWeight: 700 }}>{LABEL[s.status] || s.status}</div>
         {d && <div style={{ color: '#3d4652' }}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.color ? ` ${d.color}` : ''}{s.price ? ` · ${s.price} €${s.payMode === 'driver' ? ', à régler à bord' : `, réglé par ${s.place || 'l’établissement'}`}` : ''}</div>}
         {s.from && (
@@ -63,6 +65,7 @@ export default function Suivi() {
         <div style={{ fontWeight: 700, marginTop: 6 }}>Messages</div>
         <Chat light me="client" messages={msgs} quick={["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?']} onSend={send} />
         {d?.slug && <a className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} href={`/r/${d.slug}?src=client`}>Réserver à nouveau avec {d.name}</a>}
+        <Guide booking={id} name={d?.name} />
         <InstallApp />
         <a href="/client" style={{ color: '#3d4652', fontSize: 14, textAlign: 'center' }}>Toutes mes courses</a>
       </div>

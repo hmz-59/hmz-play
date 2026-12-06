@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { aiOn } from './ai';
 import { serviceClient } from './supa';
 import { clean, today, parisToISO, driverBySlug } from './db';
 import { quote } from './quote';
@@ -62,12 +63,14 @@ export async function partnerSnapshot(uid, user) {
   const reviews = bookings.length ? must(await svc.from('booking_reviews').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const month = today().slice(0, 7);
   const prev = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 15)).toISOString().slice(0, 7);
+  const gs = must(await svc.from('guide_stats').select('month, views, clicks').eq('partner_id', pm.partner_id).in('month', [month, prev]));
+  const guideFor = (m) => { const g = gs.find((x) => x.month === m); return { views: g?.views || 0, clicks: g?.clicks || 0 }; };
   const offers = bookings.length ? must(await svc.from('booking_offers').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
     partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing,
-      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled) },
-    report: partnerReport(bookings, reviews, who, month), lastReport: partnerReport(bookings, reviews, who, prev),
+      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled), guideOn: p.guide_on !== false, guideBlurb: p.guide_blurb || '' },
+    report: { ...partnerReport(bookings, reviews, who, month), guide: guideFor(month) }, lastReport: { ...partnerReport(bookings, reviews, who, prev), guide: guideFor(prev) }, aiOn,
     isAdmin: pm.is_admin, me: uid, today: today(), teamCount: team.length, staffCode: pm.is_admin ? p.staff_code || '' : '',
     staff: team.map((t) => { const x = staffProfiles.find((y) => y.id === t.user_id); return { id: t.user_id, name: x ? `${x.first_name || ''} ${x.last_name || ''}`.trim() || x.email : 'Compte', email: x?.email || '', admin: t.is_admin }; }), inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),
@@ -98,6 +101,7 @@ export async function partnerAct(uid, user, a) {
         name: clean(a.name, 100) || 'Mon établissement', siret: clean(a.siret, 20) || null, address: clean(a.address, 200) || null,
         billing_email: clean(a.billingEmail, 120) || null, monthly_billing: a.monthly !== false, kind: KINDS.includes(a.kind) ? a.kind : 'hotel',
         qr_enabled: a.qrEnabled !== false, network_fallback: a.network !== false, account_enabled: Boolean(a.account),
+        guide_on: a.guideOn !== false, guide_blurb: clean(a.guideBlurb, 120) || null,
       }).eq('id', P));
       break;
     }

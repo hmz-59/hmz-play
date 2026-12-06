@@ -95,6 +95,12 @@ function Book({ data, act, done, go }) {
   return (
     <form className="col bk" onSubmit={submit}>
       <div className="section-title">Commander une voiture</div>
+      {data.aiOn && <AiFill onFill={(x) => {
+        setF((v) => ({ ...v, ...Object.fromEntries(Object.entries(x).filter(([, val]) => val !== '' && val != null)) }));
+        if (x.from) setEditFrom(true);
+        if (x.date && x.time) setWhen('later');
+        if (x.flight || x.room || x.note || (x.passengers || 1) > 1) setMore(true);
+      }} />}
 
       <section className="bk-step">
         <div className="bk-n">1</div>
@@ -185,7 +191,7 @@ function Rides({ data, act }) {
               {['pending', 'accepted'].includes(b.status) && <button className="btn danger small" onClick={() => act({ action: 'cancel', id: b.id })}>Annuler</button>}
             </div>
           )}
-          {['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) && <ShareTrack b={b} />}
+          {['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) && <ShareTrack b={b} name={data.partner.name} />}
           {open === b.id && <div style={{ marginTop: 8 }}><Chat me="client" messages={b.messages} quick={['Le client est à la réception', 'Le client a du retard']} onSend={(body, quick) => act({ action: 'message', id: b.id, body, quick })} placeholder="Message au chauffeur…" /></div>}
         </div>
       ))}
@@ -194,16 +200,77 @@ function Rides({ data, act }) {
 }
 
 // Lien de suivi pour le client : il voit son chauffeur arriver, peut lui écrire, puis laisse un avis.
-function ShareTrack({ b }) {
+function ShareTrack({ b, name }) {
   const [copied, setCopied] = useState(false);
   const link = `${typeof location !== 'undefined' ? location.origin : ''}/suivi/${b.id}`;
-  const text = `Votre voiture est réservée${b.time ? ` pour ${b.time}` : ''}. Suivez votre chauffeur ici : ${link}`;
+  const text = `${name} : votre chauffeur est réservé${b.time ? ` pour ${b.time}` : ''}. Suivez son arrivée ici : ${link}`;
   const phone = (b.phone || '').replace(/[^0-9+]/g, '');
   return (
     <div className="row" style={{ marginTop: 8, gap: 6 }}>
       <a className="btn small grow" href={`sms:${phone}?&body=${encodeURIComponent(text)}`}>Suivi par SMS</a>
       <a className="btn small grow" href={`https://wa.me/${phone.replace(/^0/, '33').replace('+', '')}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a>
       <button type="button" className="btn small" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* rien */ } }}>{copied ? 'Copié ✓' : 'Copier'}</button>
+    </div>
+  );
+}
+
+// Remplir la réservation à partir du message du client (e-mail, WhatsApp, SMS), avec l'IA.
+function AiFill({ onFill }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const go = async () => {
+    setBusy(true); setMsg('');
+    const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'booking', text }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (r?.ok && j.fields) { onFill(j.fields); setOpen(false); setText(''); setMsg('Réservation remplie. Vérifiez puis confirmez.'); } else setMsg(j.error || 'Réessayez dans un instant');
+  };
+  if (!open) return (
+    <>
+      <button type="button" className="btn full" onClick={() => setOpen(true)}>✦ Remplir à partir du message du client</button>
+      {msg && <div className="muted small">{msg}</div>}
+    </>
+  );
+  return (
+    <div className="card col">
+      <div className="label">Collez l’e-mail, le WhatsApp ou le SMS du client</div>
+      <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ex. : Bonjour, nous arrivons demain par le vol AF1234 à 14h30, deux personnes, au nom de Martin…" />
+      <div className="row">
+        <button type="button" className="btn" onClick={() => setOpen(false)}>Annuler</button>
+        <button type="button" className="btn main grow" disabled={busy || text.trim().length < 8} onClick={go}>{busy ? 'Lecture…' : 'Remplir la réservation'}</button>
+      </div>
+      {msg && <div className="small" style={{ color: 'var(--orange)' }}>{msg}</div>}
+    </div>
+  );
+}
+
+// Bilan du mois écrit par l'IA, à transmettre à la direction.
+function AiSummary({ which }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setText(''); setErr(''); }, [which]);
+  const go = async () => {
+    setBusy(true); setErr('');
+    const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'report', which }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (r?.ok) setText(j.text); else setErr(j.error || 'Réessayez dans un instant');
+  };
+  if (!text) return (
+    <>
+      <button type="button" className="btn full" disabled={busy} onClick={go}>{busy ? 'Rédaction…' : '✦ Écrire le bilan pour la direction'}</button>
+      {err && <div className="small" style={{ color: 'var(--orange)' }}>{err}</div>}
+    </>
+  );
+  return (
+    <div className="card col">
+      <div className="label">Bilan pour la direction</div>
+      <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{text}</div>
+      <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { /* rien */ } }}>{copied ? 'Copié ✓' : 'Copier le texte'}</button>
     </div>
   );
 }
@@ -224,7 +291,11 @@ function Report({ data }) {
         <Cell v={r.rating == null ? '—' : `${String(r.rating).replace('.', ',')} / 5`} l={`satisfaction (${r.reviews} avis)`} />
         <Cell v={euros(r.total)} l="montant des courses" />
         {data.partner.account && <Cell v={euros(r.onAccount)} l="payé par l’établissement" />}
+        {data.partner.guideOn && <Cell v={r.guide?.views || 0} l="clients qui ont vu votre adresse" />}
+        {data.partner.guideOn && <Cell v={r.guide?.clicks || 0} l="clients partis vers chez vous" />}
       </div>
+      {data.partner.guideOn && <div className="muted small">Vos chauffeurs recommandent votre établissement à leurs propres passagers, dans « Les bonnes adresses ».</div>}
+      {data.aiOn && <AiSummary which={which} />}
       <div className="muted small">{r.byGuests} course{r.byGuests > 1 ? 's' : ''} commandée{r.byGuests > 1 ? 's' : ''} par vos clients eux-mêmes (QR) · {r.network} assurée{r.network > 1 ? 's' : ''} par le réseau de secours.</div>
       {r.drivers.length > 0 && <div className="label" style={{ marginTop: 8 }}>Par chauffeur</div>}
       {r.drivers.map((d) => (
@@ -468,6 +539,8 @@ function Settings({ data, act }) {
         <label className="check"><input type="checkbox" checked={f.network} onChange={set('network')} />Jamais sans chauffeur : si aucun de vos chauffeurs ne répond, la course part aux chauffeurs vérifiés du réseau</label>
         <label className="check"><input type="checkbox" checked={f.qrEnabled} onChange={set('qrEnabled')} />QR client actif (vos clients peuvent commander seuls)</label>
         <label className="check"><input type="checkbox" checked={f.account} onChange={set('account')} />Pouvoir payer certaines courses (facultatif)</label>
+        <label className="check"><input type="checkbox" checked={f.guideOn} onChange={set('guideOn')} />Apparaître dans « Les bonnes adresses » de vos chauffeurs : ils vous recommandent à leurs passagers</label>
+        {f.guideOn && <label className="field">Votre phrase pour les passagers (facultatif)<input value={f.guideBlurb} maxLength={120} onChange={set('guideBlurb')} placeholder="Ex. : Cuisine libanaise, terrasse, ouvert tard" /></label>}
         <div className="muted small">Par défaut, vos clients paient leur chauffeur. Si vous cochez, une case « C’est nous qui payons » apparaît quand vous réservez. Les courses cochées sont regroupées sur une facture le 1er du mois, dans votre onglet Bilan.</div>
       </div>
       <button type="button" className="btn full" onClick={async () => { const r = await enablePush(); alertBox(r); }}>Recevoir les notifications sur cet appareil</button>
