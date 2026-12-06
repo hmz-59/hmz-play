@@ -8,7 +8,7 @@ const csp = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://data.geopf.fr https://*.supabase.co wss://*.supabase.co https://api.stripe.com",
-  "frame-src https://js.stripe.com https://checkout.stripe.com https://billing.stripe.com",
+  "frame-src https://www.openstreetmap.org https://js.stripe.com https://checkout.stripe.com https://billing.stripe.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",

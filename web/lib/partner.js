@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { serviceClient } from './supa';
 import { clean, today, parisToISO, driverBySlug } from './db';
 import { quote } from './quote';
@@ -17,6 +18,17 @@ export async function ensurePartner(uid, user) {
   let pm = must(await svc.from('partner_members').select('*').eq('user_id', uid).limit(1))[0];
   if (pm) return pm;
   const meta = user?.user_metadata || {};
+  // invité par le lien d'équipe d'un établissement : il rejoint la réception, sans droits d'administration
+  const code = clean(meta.staff_code, 12).toUpperCase();
+  if (code.length === 8) {
+    const team = must(await svc.from('partners').select('id').eq('staff_code', code).maybeSingle());
+    if (team) {
+      pm = must(await svc.from('partner_members').insert({ partner_id: team.id, user_id: uid, is_admin: false }).select().single());
+      await svc.from('profiles').update({ role: 'partner' }).eq('id', uid);
+      return pm;
+    }
+    throw new Error('Votre accès à cet établissement a été retiré. Demandez un nouveau lien à votre responsable.');
+  }
   const p = must(await svc.from('partners').insert({ name: clean(meta.partner_name, 100) || 'Mon établissement', kind: KINDS.includes(meta.partner_kind) ? meta.partner_kind : 'hotel' }).select().single());
   pm = must(await svc.from('partner_members').insert({ partner_id: p.id, user_id: uid, is_admin: true }).select().single());
   await svc.from('profiles').update({ role: 'partner' }).eq('id', uid);
@@ -46,6 +58,7 @@ export async function partnerSnapshot(uid, user) {
     const pr = profiles.find((x) => x.id === id); const v = vehicles.find((x) => x.driver_id === id); const m = members.find((x) => x.user_id === id);
     return pr ? { id, name: `${pr.first_name} ${pr.last_name}`.trim(), phone: pr.phone || '', slug: m?.slug, city: m?.city || '', car: v ? `${v.brand} ${v.model}${v.color ? ` ${v.color}` : ''}` : '', seats: v?.seats || null, verified: checks.some((c) => c.driver_id === id && c.status === 'verified') } : { id, name: 'Chauffeur' };
   };
+  const staffProfiles = must(await svc.from('profiles').select('id, first_name, last_name, email').in('id', team.map((t) => t.user_id)));
   const reviews = bookings.length ? must(await svc.from('booking_reviews').select('*').in('booking_id', bookings.map((b) => b.id))) : [];
   const month = today().slice(0, 7);
   const prev = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 15)).toISOString().slice(0, 7);
@@ -55,7 +68,8 @@ export async function partnerSnapshot(uid, user) {
     partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing,
       publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled) },
     report: partnerReport(bookings, reviews, who, month), lastReport: partnerReport(bookings, reviews, who, prev),
-    isAdmin: pm.is_admin, today: today(), teamCount: team.length, inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
+    isAdmin: pm.is_admin, me: uid, today: today(), teamCount: team.length, staffCode: pm.is_admin ? p.staff_code || '' : '',
+    staff: team.map((t) => { const x = staffProfiles.find((y) => y.id === t.user_id); return { id: t.user_id, name: x ? `${x.first_name || ''} ${x.last_name || ''}`.trim() || x.email : 'Compte', email: x?.email || '', admin: t.is_admin }; }), inviteCode: p.invite_code || '', invited: links.filter((l) => l.via_invite).length,
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),
     bookings: bookings.map((b) => {
       const o = offers.filter((x) => x.booking_id === b.id);
@@ -101,6 +115,26 @@ export async function partnerAct(uid, user, a) {
       if (i < 0 || j < 0 || j >= list.length) break;
       [list[i], list[j]] = [list[j], list[i]];
       for (const [k, x] of list.entries()) await svc.from('partner_drivers').update({ position: k + 1 }).eq('partner_id', P).eq('driver_id', x.driver_id);
+      break;
+    }
+    case 'staffRemove': {
+      if (!pm.is_admin) throw new Error('Réservé à l’administrateur');
+      if (a.userId === uid) throw new Error('Tu ne peux pas te retirer toi-même');
+      must(await svc.from('partner_members').delete().eq('partner_id', P).eq('user_id', a.userId).eq('is_admin', false));
+      // l'ancien lien ne marche plus : la personne retirée ne peut pas revenir avec
+      must(await svc.from('partners').update({ staff_code: randomBytes(4).toString('hex').toUpperCase() }).eq('id', P));
+      break;
+    }
+    case 'staffAdmin': {
+      if (!pm.is_admin) throw new Error('Réservé à l’administrateur');
+      if (a.userId === uid) throw new Error('Action impossible sur ton propre compte');
+      must(await svc.from('partner_members').update({ is_admin: Boolean(a.admin) }).eq('partner_id', P).eq('user_id', a.userId));
+      break;
+    }
+    case 'staffNewCode': { // l'ancien lien ne marche plus (ex. un employé est parti)
+      if (!pm.is_admin) throw new Error('Réservé à l’administrateur');
+      const c = randomBytes(4).toString('hex').toUpperCase();
+      must(await svc.from('partners').update({ staff_code: c }).eq('id', P));
       break;
     }
     case 'remove': must(await svc.from('partner_drivers').delete().eq('partner_id', P).eq('driver_id', a.driverId)); break;

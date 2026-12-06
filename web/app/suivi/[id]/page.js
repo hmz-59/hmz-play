@@ -52,6 +52,7 @@ export default function Suivi({ params }) {
             {s.status === 'pending' && <div style={{ color: '#3d4652', fontSize: 14, marginTop: 6 }}>Un chauffeur va confirmer dans quelques minutes.</div>}
           </div>
         )}
+        {s.pos && ['enroute', 'arrived'].includes(s.status) && <LiveMap pos={s.pos} />}
         {s.pos && <a className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} href={`https://www.google.com/maps/search/?api=1&query=${s.pos.lat},${s.pos.lon}`} target="_blank" rel="noreferrer">Voir où est mon chauffeur</a>}
         {s.status === 'done' && s.payMode === 'driver' && <Receipt id={id} />}
         {s.status === 'done' && !s.reviewed && <Review id={id} onDone={() => setS({ ...s, reviewed: true })} />}
@@ -63,6 +64,18 @@ export default function Suivi({ params }) {
         <InstallApp />
         <a href="/client" style={{ color: '#3d4652', fontSize: 14, textAlign: 'center' }}>Toutes mes courses</a>
       </div>
+    </div>
+  );
+}
+
+// Carte en direct : la position du chauffeur, rafraîchie avec le suivi.
+function LiveMap({ pos }) {
+  const lat = Number(pos.lat).toFixed(4), lon = Number(pos.lon).toFixed(4);
+  const box = [Number(lon) - 0.012, Number(lat) - 0.007, Number(lon) + 0.012, Number(lat) + 0.007].map((n) => n.toFixed(4)).join(',');
+  return (
+    <div style={{ borderRadius: 16, overflow: 'hidden', background: '#e3e8ee' }}>
+      <iframe title="Position du chauffeur" src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat},${lon}`} style={{ width: '100%', height: 220, border: 0, display: 'block' }} loading="lazy" />
+      <div style={{ fontSize: 12, color: '#3d4652', padding: '6px 12px' }}>Position de votre chauffeur, mise à jour en continu · © OpenStreetMap</div>
     </div>
   );
 }

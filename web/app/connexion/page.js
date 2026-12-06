@@ -3,17 +3,23 @@ import { useEffect, useState } from 'react';
 
 export default function Connexion() {
   const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', refCode: '', website: '' });
+  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', staffCode: '', refCode: '', website: '' });
   const [type, setType] = useState('driver');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [teamName, setTeamName] = useState('');
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     if (q.get('mode') === 'signup') setMode('signup');
     if (q.get('type') === 'hotel') setType('hotel');
     const ref = q.get('ref') || (() => { try { return localStorage.getItem('hmz_ref'); } catch { return null; } })();
     if (ref) { setMode('signup'); setType('driver'); setF((x) => ({ ...x, refCode: ref.toUpperCase().slice(0, 12) })); }
+    const eq = (q.get('equipe') || '').toUpperCase().slice(0, 12);
+    if (eq) {
+      setMode('signup'); setType('hotel'); setF((x) => ({ ...x, staffCode: eq }));
+      fetch(`/api/etablissement?equipe=${encodeURIComponent(eq)}`).then((r) => r.json()).then((j) => setTeamName(j.name || '')).catch(() => {});
+    }
     if (q.get('h')) { setMode('signup'); setType('driver'); setF((x) => ({ ...x, hotelCode: q.get('h').toUpperCase() })); }
   }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -42,8 +48,9 @@ export default function Connexion() {
       {mode === 'signup' && (
         <>
           <div className="seg"><button type="button" className={type === 'driver' ? 'on' : ''} onClick={() => setType('driver')}>Je suis chauffeur</button><button type="button" className={type === 'hotel' ? 'on' : ''} onClick={() => setType('hotel')}>Établissement</button></div>
-          {type === 'hotel' && <label className="field">Type d'établissement<select value={f.partnerKind || 'hotel'} onChange={set('partnerKind')}>{[['hotel', 'Hôtel'], ['restaurant', 'Restaurant'], ['bar', 'Bar, club'], ['sante', 'Clinique, santé'], ['entreprise', 'Entreprise'], ['evenement', 'Événements, salle'], ['conciergerie', 'Conciergerie, location'], ['autre', 'Autre']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-          {type === 'hotel' && <label className="field">Nom de l'établissement<input required value={f.partnerName} onChange={set('partnerName')} /></label>}
+          {type === 'hotel' && f.staffCode && <div className="card small">Vous rejoignez l’équipe {teamName ? <b>{teamName}</b> : 'de votre établissement'}. Créez simplement votre accès.</div>}
+          {type === 'hotel' && !f.staffCode && <label className="field">Type d'établissement<select value={f.partnerKind || 'hotel'} onChange={set('partnerKind')}>{[['hotel', 'Hôtel'], ['restaurant', 'Restaurant'], ['bar', 'Bar, club'], ['sante', 'Clinique, santé'], ['entreprise', 'Entreprise'], ['evenement', 'Événements, salle'], ['conciergerie', 'Conciergerie, location'], ['autre', 'Autre']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+          {type === 'hotel' && !f.staffCode && <label className="field">Nom de l'établissement<input required value={f.partnerName} onChange={set('partnerName')} /></label>}
           <div className="row">
             <label className="field grow">Prénom<input required value={f.firstName} onChange={set('firstName')} autoComplete="given-name" /></label>
             <label className="field grow">Nom<input required value={f.lastName} onChange={set('lastName')} autoComplete="family-name" /></label>

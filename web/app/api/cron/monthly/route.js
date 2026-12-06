@@ -35,5 +35,14 @@ export async function GET(req) {
     await notifyUser(drv, { title: `Facture ${x.number} envoyée à ${pa.name}`, body: `${x.total_ttc} € · marque-la « réglée » dès que tu reçois le paiement`, url: '/app?tab=docs' }).catch(() => {});
     for (const s of staff || []) await notifyUser(s.user_id, { title: `Nouvelle facture ${x.number}`, body: `${x.total_ttc} € · courses du mois dernier`, url: '/hotel?tab=report' }).catch(() => {});
   }
-  return NextResponse.json({ made });
+  // ménage : comptes sans connexion depuis 3 ans, et coordonnées des clients sans compte de plus de 3 ans
+  let purged = 0;
+  const { data: old } = await svc.rpc('inactive_accounts');
+  for (const u of old || []) {
+    if (u.paths?.length) await svc.storage.from('driver-docs').remove(u.paths).catch(() => {});
+    const { error } = await svc.rpc('anonymize_account', { u: u.id });
+    if (!error) purged += 1;
+  }
+  await svc.rpc('purge_old_guests');
+  return NextResponse.json({ made, purged });
 }

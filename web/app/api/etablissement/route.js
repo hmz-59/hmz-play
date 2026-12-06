@@ -18,7 +18,13 @@ async function partnerByCode(code) {
 export async function GET(req) {
   { const r = await limit(req, 'etab-view', 120, 600); if (r) return r; }
   if (!configured) return notConfigured();
-  const p = await partnerByCode(codeOf(new URL(req.url).searchParams.get('code')));
+  const q = new URL(req.url).searchParams;
+  if (q.get('equipe')) { // lien d'équipe : seulement le nom, pour la page d'inscription
+    const c = codeOf(q.get('equipe'));
+    const { data } = c.length === 8 ? await serviceClient().from('partners').select('name').eq('staff_code', c).maybeSingle() : { data: null };
+    return data ? NextResponse.json({ name: data.name }) : NextResponse.json({ error: 'Lien d’équipe inconnu' }, { status: 404 });
+  }
+  const p = await partnerByCode(codeOf(q.get('code')));
   if (!p) return NextResponse.json({ error: 'Ce QR code n’est plus actif' }, { status: 404 });
   return NextResponse.json({ name: p.name, kind: p.kind, address: p.address || '' });
 }

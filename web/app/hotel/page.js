@@ -49,7 +49,8 @@ export default function Hotel() {
         {tab === 'report' && <Report data={data} />}
         {tab === 'qr' && <QrTab data={data} />}
         {tab === 'report' && <Bills data={data} />}
-        {(tab === 'settings' || tab === 'drivers') && <><Drivers data={data} act={act} /><Settings data={data} act={act} /></>}
+        {tab === 'report' && <Releve data={data} />}
+        {(tab === 'settings' || tab === 'drivers') && <><Drivers data={data} act={act} /><Team data={data} act={act} /><Settings data={data} act={act} /></>}
       </main>
       <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
         {[['book', 'Réserver'], ['rides', 'Courses'], ['qr', 'QR client'], ['report', 'Bilan'], ['settings', 'Réglages']].map(([id, label]) => (
@@ -236,32 +237,64 @@ function Report({ data }) {
 }
 
 // QR code et carte NFC du client : à poser à la réception, en chambre, sur les tables.
+const FORMATS = [
+  ['comptoir', 'Affiche comptoir', 'Format A5, à poser à la réception'],
+  ['chevalet', 'Chevalet de chambre', 'À plier en deux, tient debout sur une table de nuit'],
+  ['table', 'Carte de table', 'Petit format carte de visite, pour les tables et les clés'],
+];
+function Poster({ data, qr, f }) {
+  const small = f === 'table';
+  const face = (k) => (
+    <div key={k} className="col" style={{ alignItems: 'center', textAlign: 'center', gap: small ? 3 : 8, padding: small ? 8 : 20, transform: k === 'top' ? 'rotate(180deg)' : 'none' }}>
+      <div style={{ fontSize: small ? 9 : 13, color: '#3d4652' }}>{data.partner.name}</div>
+      <div style={{ fontSize: small ? 13 : 24, fontWeight: 800, lineHeight: 1.1 }}>Besoin d'une voiture ?</div>
+      {!small && <div style={{ fontSize: 14, color: '#3d4652' }}>Scannez, un chauffeur vient vous chercher ici.<br />Need a car? Scan to book a driver.</div>}
+      {qr ? <img src={qr} alt="QR code de réservation" style={{ width: small ? 110 : '70%', maxWidth: 260 }} /> : <div style={{ height: small ? 110 : 220 }} />}
+      <div style={{ fontSize: small ? 8 : 12, color: '#3d4652' }}>{small ? 'Scan to book a driver · Paiement au chauffeur' : 'Paiement au chauffeur · Chauffeurs professionnels'}</div>
+    </div>
+  );
+  return (
+    <div id="affiche" data-f={f} style={{ background: '#fff', color: '#07090b', borderRadius: 18, margin: '0 auto', width: '100%', maxWidth: small ? 340 : 420 }}>
+      {f === 'chevalet' ? <>{face('top')}<div style={{ borderTop: '1px dashed #b8c0ca', margin: '0 12px' }} />{face('bottom')}</> : face('one')}
+    </div>
+  );
+}
 function QrTab({ data }) {
   const [qr, setQr] = useState('');
+  const [f, setF] = useState('comptoir');
+  const [copied, setCopied] = useState('');
   const link = `${typeof location !== 'undefined' ? location.origin : ''}/e/${data.partner.publicCode}`;
   useEffect(() => { if (data.partner.publicCode) QRCode.toDataURL(link, { margin: 1, width: 640 }).then(setQr).catch(() => {}); }, [link, data.partner.publicCode]);
   if (!data.partner.qrEnabled) return <div className="card muted">Le QR client est désactivé. Réactivez-le dans les réglages.</div>;
+  const copy = async (k, t) => { try { await navigator.clipboard.writeText(t); setCopied(k); setTimeout(() => setCopied(''), 2000); } catch { /* rien */ } };
+  const mailText = `Besoin d'un chauffeur pour votre arrivée ou votre départ ? Réservez votre transfert en un clic : ${link}`;
+  const mailHtml = `<a href="${link}" style="background:#07090b;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;display:inline-block;font-weight:bold">Réserver mon transfert</a>`;
+  const size = { comptoir: 'width:148mm', chevalet: 'width:100mm', table: 'width:85mm' }[f];
   return (
     <>
-      <style>{`@media print { body * { visibility: hidden; } #affiche, #affiche * { visibility: visible; } #affiche { position: fixed; inset: 0; margin: auto; width: 100mm; } }`}</style>
+      <style>{`@media print { @page { margin: 10mm } body * { visibility: hidden; } #affiche, #affiche * { visibility: visible; } #affiche { position: fixed; left: 0; right: 0; top: 0; margin: 0 auto; ${size}; border: 1px solid #ccd; } }`}</style>
       <div className="section-title">Vos clients commandent seuls</div>
       {!data.partner.address && <div className="card" style={{ color: 'var(--orange)' }}>Renseignez l’adresse de l’établissement dans « Réglages » : elle sert de point de départ quand le client scanne.</div>}
-      <div className="muted small">Posez ce QR code à la réception, dans les chambres, sur les tables. Le client scanne, commande, et vous êtes prévenu. Rien à faire de votre côté.</div>
-      <div id="affiche" className="col" style={{ background: '#fff', color: '#07090b', borderRadius: 18, padding: 20, alignItems: 'center', textAlign: 'center', gap: 8 }}>
-        <div style={{ fontSize: 13, letterSpacing: 0.5, color: '#3d4652' }}>{data.partner.name}</div>
-        <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>Besoin d'une voiture ?</div>
-        <div style={{ fontSize: 14, color: '#3d4652' }}>Scannez, un chauffeur vient vous chercher ici.<br />Need a car? Scan to book a driver.</div>
-        {qr ? <img src={qr} alt="QR code de réservation" style={{ width: '70%', maxWidth: 260 }} /> : <div style={{ height: 220 }} />}
-        <div style={{ fontSize: 12, color: '#3d4652' }}>Paiement au chauffeur · Chauffeurs professionnels</div>
-      </div>
+      <div className="muted small">Le client scanne, commande, et vous êtes prévenu. Rien à faire de votre côté.</div>
+      <div className="seg">{FORMATS.map(([k, l]) => <button key={k} type="button" className={f === k ? 'on' : ''} onClick={() => setF(k)}>{l}</button>)}</div>
+      <div className="muted small">{FORMATS.find((x) => x[0] === f)[2]}.</div>
+      <Poster data={data} qr={qr} f={f} />
       <div className="row">
-        <button type="button" className="btn main grow" onClick={() => window.print()}>Imprimer l’affiche</button>
+        <button type="button" className="btn main grow" onClick={() => window.print()}>Imprimer</button>
         {qr && <a className="btn grow" href={qr} download={`qr-${data.partner.publicCode}.png`}>Télécharger le QR</a>}
       </div>
       <div className="card col">
-        <div className="label">Carte NFC</div>
-        <div className="muted small">Pour une carte NFC (à poser sur le comptoir), programmez-la avec ce lien : le client approche son téléphone et la page de réservation s’ouvre.</div>
+        <div className="label">Bouton « Réserver mon transfert »</div>
+        <div className="muted small">À ajouter dans vos e-mails de confirmation de réservation : vos clients réservent leur chauffeur avant même d’arriver.</div>
         <div className="small" style={{ wordBreak: 'break-all' }}>{link}</div>
+        <div className="row">
+          <button type="button" className="btn grow" onClick={() => copy('t', mailText)}>{copied === 't' ? 'Copié ✓' : 'Copier la phrase'}</button>
+          <button type="button" className="btn grow" onClick={() => copy('h', mailHtml)}>{copied === 'h' ? 'Copié ✓' : 'Copier le bouton (HTML)'}</button>
+        </div>
+      </div>
+      <div className="card col">
+        <div className="label">Carte NFC</div>
+        <div className="muted small">Programmez la carte avec le lien ci-dessus : le client approche son téléphone et la page de réservation s’ouvre.</div>
       </div>
     </>
   );
@@ -321,6 +354,80 @@ function Drivers({ data, act }) {
   );
 }
 
+// Comptes de la réception : chaque employé a le sien (équipes de jour et de nuit).
+function Team({ data, act }) {
+  const [copied, setCopied] = useState(false);
+  const link = data.staffCode ? `${typeof location !== 'undefined' ? location.origin : ''}/connexion?equipe=${data.staffCode}` : '';
+  const text = `Voici le lien pour créer ton compte sur l’espace chauffeurs de ${data.partner.name} : ${link}`;
+  const share = async () => {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* annulé */ } }
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { /* rien */ }
+  };
+  return (
+    <>
+      <div className="section-title">Votre équipe</div>
+      <div className="muted small">Chaque personne de la réception a son propre accès. Tout le monde voit les mêmes courses et reçoit les alertes.</div>
+      {data.staff.map((m) => (
+        <div key={m.id} className="card row" style={{ gap: 10 }}>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>{m.name}{m.id === data.me ? ' (vous)' : ''}</div>
+            <div className="muted small">{m.admin ? 'Administrateur : peut tout régler' : 'Réception : réserve et suit les courses'}</div>
+          </div>
+          {data.isAdmin && m.id !== data.me && <button className="btn small" onClick={() => act({ action: 'staffAdmin', userId: m.id, admin: !m.admin })}>{m.admin ? 'Retirer admin' : 'Rendre admin'}</button>}
+          {data.isAdmin && m.id !== data.me && !m.admin && <button className="btn danger small" onClick={() => act({ action: 'staffRemove', userId: m.id })} aria-label="Retirer">×</button>}
+        </div>
+      ))}
+      {data.isAdmin && link && (
+        <div className="card col">
+          <div className="label">Ajouter une personne</div>
+          <div className="muted small">Envoyez-lui ce lien. Elle crée son compte et arrive directement dans votre espace.</div>
+          <div className="small" style={{ wordBreak: 'break-all' }}>{link}</div>
+          <div className="row">
+            <button type="button" className="btn main grow" onClick={share}>{copied ? 'Message copié ✓' : 'Envoyer le lien'}</button>
+            <button type="button" className="btn grow" onClick={() => act({ action: 'staffNewCode' })}>Changer le lien</button>
+          </div>
+          <div className="muted small">Quand vous retirez quelqu’un, le lien change tout seul : pensez à renvoyer le nouveau aux autres arrivants.</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// Relevé du mois : toutes les courses, à imprimer ou à envoyer à la comptabilité.
+function Releve({ data }) {
+  const months = [...new Set(data.bookings.filter((b) => b.status === 'done').map((b) => b.date.slice(0, 7)))].sort().reverse();
+  const [m, setM] = useState(months[0] || '');
+  if (!months.length) return null;
+  const rows = data.bookings.filter((b) => b.status === 'done' && b.date.startsWith(m)).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const total = rows.reduce((t, b) => t + Number(b.price || 0), 0);
+  const ours = rows.filter((b) => b.payMode !== 'driver').reduce((t, b) => t + Number(b.price || 0), 0);
+  const label = (x) => new Date(`${x}-15T12:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  return (
+    <>
+      <style>{`@media print { @page { margin: 12mm } body * { visibility: hidden; } #releve, #releve * { visibility: visible; color: #07090b !important; } #releve { position: absolute; left: 0; top: 0; width: 100%; background: #fff; } #releve .noprint { display: none; } }`}</style>
+      <div className="section-title">Relevé du mois</div>
+      <div className="row">
+        <select className="grow" value={m} onChange={(e) => setM(e.target.value)} aria-label="Mois">{months.map((x) => <option key={x} value={x}>{label(x)}</option>)}</select>
+        <button type="button" className="btn main" onClick={() => window.print()}>Imprimer ou PDF</button>
+      </div>
+      <div id="releve" className="card col" style={{ gap: 6 }}>
+        <div style={{ fontWeight: 700 }}>{data.partner.name} · courses de {label(m)}</div>
+        <div className="muted small">{rows.length} course{rows.length > 1 ? 's' : ''} · {euros(total)} au total{ours ? ` · dont ${euros(ours)} payés par l’établissement` : ''}</div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead><tr style={{ textAlign: 'left' }}><th>Date</th><th>Client</th><th>Trajet</th><th>Chauffeur</th><th style={{ textAlign: 'right' }}>Prix</th></tr></thead>
+          <tbody>{rows.map((b) => (
+            <tr key={b.id} style={{ borderTop: '1px solid var(--line, #2a2f36)' }}>
+              <td>{fmtDate(b.date)} {b.time}</td><td>{b.guest}{b.room ? ` (${b.room})` : ''}</td><td>{b.to}</td><td>{b.driver?.name || ''}</td>
+              <td style={{ textAlign: 'right' }}>{b.price ? euros(b.price) : ''}{b.payMode !== 'driver' ? ' *' : ''}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+        {ours > 0 && <div className="muted small">* payée par l’établissement (voir vos factures). Les autres courses ont été réglées par vos clients à leur chauffeur.</div>}
+      </div>
+    </>
+  );
+}
+
 function Bills({ data }) {
   const due = data.docs.filter((d) => d.status !== 'payée').reduce((s, d) => s + d.total, 0);
   return (
@@ -364,6 +471,7 @@ function Settings({ data, act }) {
         <div className="muted small">Par défaut, vos clients paient leur chauffeur. Si vous cochez, une case « C’est nous qui payons » apparaît quand vous réservez. Les courses cochées sont regroupées sur une facture le 1er du mois, dans votre onglet Bilan.</div>
       </div>
       <button type="button" className="btn full" onClick={async () => { const r = await enablePush(); alertBox(r); }}>Recevoir les notifications sur cet appareil</button>
+      {!data.isAdmin && <div className="muted small">Seul un administrateur peut modifier ces réglages.</div>}
       {data.isAdmin && <button className="btn main big full">{saved ? 'Enregistré ✓' : 'Enregistrer'}</button>}
       <div id="push-msg" className="muted small" />
       <button type="button" className="btn danger full" onClick={logout}>Se déconnecter</button>
