@@ -140,3 +140,8 @@
 
 @media (min-width: 640px) { .pp-hero { padding-left: max(22px, calc(50% - 258px)); padding-right: max(22px, calc(50% - 258px)); } }
 @media (prefers-reduced-motion: reduce) { .pp-live i { animation: none; } }
+
+/* Suivi d'une course d'établissement : la photo de l'établissement en fond */
+.pp-hero.photo { color: #fff; background-size: cover; background-position: center; }
+.pp-hero.photo::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(8,10,12,.55) 0%, rgba(8,10,12,.2) 40%, rgba(8,10,12,.82) 100%); }
+.pp-hero.photo::after { display: none; }

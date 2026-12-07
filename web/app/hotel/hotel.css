@@ -191,3 +191,20 @@ html:has(.ho), body:has(.ho) { background: #f4f3f0; }
 .ho-tabs button.on .ho-tab-ico { background: color-mix(in srgb, var(--brand) 12%, #fff); color: var(--brand); }
 .ho-tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) { .ho * { animation: none !important; transition: none !important; } }
+
+/* ===== Accueil : photo de l'établissement en fond ===== */
+.ho-hero { position: relative; min-height: 300px; padding: calc(16px + env(safe-area-inset-top)) 20px 64px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; overflow: hidden;
+  background: radial-gradient(130% 100% at 90% 0%, color-mix(in srgb, var(--brand) 62%, #fff) 0%, var(--brand) 52%, color-mix(in srgb, var(--brand) 70%, #000) 100%); }
+.ho-hero.photo { background-size: cover; background-position: center; }
+.ho-hero.photo::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,10,12,.55) 0%, rgba(8,10,12,.12) 38%, rgba(8,10,12,.28) 62%, rgba(8,10,12,.78) 100%); }
+.ho-hero > * { position: relative; z-index: 1; }
+.ho-hero-mono { position: absolute !important; z-index: 0 !important; right: -24px; bottom: -80px; font-family: var(--serif); font-size: 320px; line-height: 1; opacity: .09; pointer-events: none; }
+.ho-hero-top { display: flex; align-items: center; gap: 12px; }
+.ho-hero .ho-mark { box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.ho-hero-name { font-family: var(--serif); font-size: 20px; line-height: 1.15; text-shadow: 0 1px 12px rgba(0,0,0,.25); }
+.ho-hero .ho-sub { opacity: .85; }
+.ho-hero-text { margin-top: 56px; }
+.ho-hero-day { font-size: 14px; letter-spacing: .02em; opacity: .9; }
+.ho-hero-h1 { font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.02; letter-spacing: -.015em; margin: 4px 0 0; text-shadow: 0 2px 24px rgba(0,0,0,.25); }
+.ho-main.on-hero { position: relative; z-index: 2; margin-top: -40px; padding-top: 0; }
+.ho-main.on-hero > .ho-cta:first-child { box-shadow: 0 18px 40px -14px rgba(8,10,12,.45); }

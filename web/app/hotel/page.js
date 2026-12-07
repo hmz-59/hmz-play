@@ -70,13 +70,15 @@ export default function Hotel() {
   const TABS = [['accueil', 'Accueil', 'home'], ['reserver', 'Réserver', 'plus'], ['courses', 'Courses', 'list'], ['chauffeurs', 'Chauffeurs', 'users'], ['etablissement', 'Établissement', 'building']];
   return (
     <div className="wrap ho" style={brandStyle(data.partner.brand?.color)}>
-      <header className="ho-head">
-        <span className="ho-mark">{data.partner.brand?.logo ? <img src={data.partner.brand.logo} alt="" /> : <span>{(data.partner.name || '?').trim()[0]?.toUpperCase()}</span>}</span>
-        <div className="grow" style={{ minWidth: 0 }}><div className="ho-name">{data.partner.name}</div><div className="ho-sub">Espace réception</div></div>
-        {tab !== 'reserver' && <button type="button" className="ho-headbtn" onClick={() => go('reserver')}><Ico n="plus" s={18} /><span>Voiture</span></button>}
-      </header>
+      {tab === 'accueil' ? <Hero data={data} go={go} /> : (
+        <header className="ho-head">
+          <span className="ho-mark">{data.partner.brand?.logo ? <img src={data.partner.brand.logo} alt="" /> : <span>{(data.partner.name || '?').trim()[0]?.toUpperCase()}</span>}</span>
+          <div className="grow" style={{ minWidth: 0 }}><div className="ho-name">{data.partner.name}</div><div className="ho-sub">Espace réception</div></div>
+          {tab !== 'reserver' && <button type="button" className="ho-headbtn" onClick={() => go('reserver')}><Ico n="plus" s={18} /><span>Voiture</span></button>}
+        </header>
+      )}
       {err && <div className="ho-err" role="alert">{err}</div>}
-      <main className="ho-main">
+      <main className={`ho-main${tab === 'accueil' ? ' on-hero' : ''}`}>
         {tab === 'accueil' && <Home data={data} go={go} />}
         {tab === 'reserver' && <Book data={data} act={act} done={() => go('accueil')} go={go} />}
         {tab === 'courses' && <Rides data={data} act={act} />}
@@ -108,6 +110,30 @@ const STATE = {
   cancelled: { t: 'Annulée', c: 'done' },
 };
 
+// Accueil : la photo de l'établissement en grand, son nom, la salutation du moment.
+function Hero({ data, go }) {
+  const tz = { timeZone: 'Europe/Paris' };
+  const h = Number(new Date().toLocaleString('fr-FR', { ...tz, hour: '2-digit', hour12: false }).slice(0, 2));
+  const hello = h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir';
+  const day = new Date().toLocaleDateString('fr-FR', { ...tz, weekday: 'long', day: 'numeric', month: 'long' });
+  const b = data.partner.brand || {};
+  const cover = typeof b.cover === 'string' && /^https:\/\//.test(b.cover) ? b.cover : null;
+  const initial = (data.partner.name || '?').trim()[0]?.toUpperCase();
+  return (
+    <header className={`ho-hero${cover ? ' photo' : ''}`} style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+      {!cover && <span className="ho-hero-mono" aria-hidden="true">{initial}</span>}
+      <div className="ho-hero-top">
+        <span className="ho-mark">{b.logo ? <img src={b.logo} alt="" /> : <span>{initial}</span>}</span>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ho-hero-name">{data.partner.name}</div><div className="ho-sub">Espace réception</div></div>
+      </div>
+      <div className="ho-hero-text">
+        <div className="ho-hero-day">{day.charAt(0).toUpperCase() + day.slice(1)}</div>
+        <h1 className="ho-hero-h1">{hello}</h1>
+      </div>
+    </header>
+  );
+}
+
 function Home({ data, go }) {
   const tz = { timeZone: 'Europe/Paris' };
   const h = Number(new Date().toLocaleString('fr-FR', { ...tz, hour: '2-digit', hour12: false }).slice(0, 2));
@@ -120,10 +146,6 @@ function Home({ data, go }) {
   const okDrivers = data.drivers.filter((d) => d.status === 'accepted').length;
   return (
     <>
-      <section className="ho-hello">
-        <div className="ho-day">{day.charAt(0).toUpperCase() + day.slice(1)}</div>
-        <h1 className="ho-h1">{hello}</h1>
-      </section>
       <button type="button" className="ho-cta" onClick={() => go('reserver')}>
         <span className="ho-cta-ico"><Ico n="car" s={26} /></span>
         <span className="ho-cta-t"><b>Commander une voiture</b><small>Tous vos chauffeurs la reçoivent en même temps</small></span>

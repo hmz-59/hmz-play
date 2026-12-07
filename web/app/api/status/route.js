@@ -28,9 +28,9 @@ export async function GET(req) {
     b.status === 'enroute' ? svc.from('live_positions').select('lat, lon, at').eq('booking_id', id).maybeSingle() : Promise.resolve({ data: null }),
     svc.from('documents').select('number').eq('booking_id', id).eq('type', 'bon').maybeSingle(),
     b.status === 'done' ? svc.from('booking_reviews').select('rating').eq('booking_id', id).maybeSingle() : Promise.resolve({ data: null }),
-    b.partner_id ? svc.from('partners').select('name, google_review_url, brand_color, logo_url').eq('id', b.partner_id).maybeSingle() : Promise.resolve({ data: null }),
+    b.partner_id ? svc.from('partners').select('name, google_review_url, brand_color, logo_url, cover_url').eq('id', b.partner_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const d = m ? await driverBySlug(m.slug) : null;
   const fresh = pos && Date.now() - Date.parse(pos.at) < 10 * 60e3 ? { lat: pos.lat, lon: pos.lon } : null;
-  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, placeReview: pa?.google_review_url || null, reviewed: Boolean(rv), brand: pa ? { name: pa.name, color: pa.brand_color || null, logo: pa.logo_url || null } : null, from: b.from_address, to: b.to_address, at: b.pickup_at });
+  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, placeReview: pa?.google_review_url || null, reviewed: Boolean(rv), brand: pa ? { name: pa.name, color: pa.brand_color || null, logo: pa.logo_url || null, cover: pa.cover_url || null } : null, from: b.from_address, to: b.to_address, at: b.pickup_at });
 }

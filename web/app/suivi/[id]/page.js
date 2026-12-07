@@ -53,6 +53,7 @@ export default function Suivi() {
   const d = s.driver;
   const brand = s.brand || null;
   const logo = safeImg(brand?.logo);
+  const cover = safeImg(brand?.cover);
   const place = brand?.name || s.place;
   const step = STEP[s.status] || 0;
   const paid = s.payMode === 'driver' ? 'à régler à bord' : `réglé par ${place || 'l’établissement'}`;
@@ -64,7 +65,7 @@ export default function Suivi() {
     : s.status === 'done' ? 'Merci, à bientôt.' : s.status === 'refused' ? 'Aucun chauffeur n’est disponible à cette heure.' : '';
   return (
     <div className="cu pp" style={brandStyle(brand?.color)}>
-      <header className="pp-hero">
+      <header className={`pp-hero${cover ? ' photo' : ''}`} style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
         <div className="pp-hero-top">
           {place
             ? <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span className="pp-mono sm">{logo ? <img src={logo} alt="" /> : (place[0] || '').toUpperCase()}</span><span className="pp-kicker" style={{ opacity: 1, fontWeight: 600 }}>{place}</span></span>
