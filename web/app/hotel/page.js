@@ -4,6 +4,8 @@ import Address from '../r/[slug]/Address';
 import Chat from '@/components/Chat';
 import { enablePush } from '@/lib/pushClient';
 import QRCode from 'qrcode';
+import { brandStyle } from '@/components/brandStyle';
+import './hotel.css';
 
 const KINDS = [['hotel', 'Hôtel'], ['restaurant', 'Restaurant'], ['bar', 'Bar, club'], ['sante', 'Clinique, santé'], ['entreprise', 'Entreprise'], ['evenement', 'Événements, salle'], ['conciergerie', 'Conciergerie, location'], ['autre', 'Autre']];
 const REF = { hotel: 'Chambre', restaurant: 'Table', bar: 'Table', sante: 'Chambre', entreprise: 'Service', evenement: 'Salle', conciergerie: 'Logement', autre: 'Réf.' };
@@ -34,16 +36,14 @@ export default function Hotel() {
     const j = await r.json(); if (!r.ok) { setErr(j.error || 'Erreur'); return false; }
     setErr(''); setData(j); return true;
   }, []);
-  if (!data) return <div className="wrap" style={{ padding: 24 }}><div className="muted">{err || 'Chargement…'}</div></div>;
+  if (!data) return <div className="wrap ho" style={{ padding: 24 }}><div className="muted">{err || 'Chargement…'}</div></div>;
   const active = data.bookings.filter((b) => ['pending', 'accepted', 'enroute', 'arrived'].includes(b.status));
   const newReq = data.requests.filter((r) => r.status === 'new').length;
   return (
-    <div className="wrap">
-      <header className="row" style={{ padding: '18px 18px 8px', gap: 12 }}>
-        {data.partner.brand?.logo
-          ? <img src={data.partner.brand.logo} alt="" style={{ width: 42, height: 42, borderRadius: 12, objectFit: 'contain', background: '#fff', padding: 3 }} />
-          : <div style={{ width: 42, height: 42, borderRadius: 12, background: data.partner.brand?.color || 'var(--text)', color: '#fff', fontWeight: 800, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(data.partner.name || '?').trim()[0]?.toUpperCase()}</div>}
-        <div className="grow"><div style={{ fontSize: 18, fontWeight: 700 }}>{data.partner.name}</div><div className="small muted">Votre espace établissement</div></div>
+    <div className="wrap ho" style={brandStyle(data.partner.brand?.color)}>
+      <header className="ho-head">
+        <span className="ho-mark">{data.partner.brand?.logo ? <img src={data.partner.brand.logo} alt="" /> : <span>{(data.partner.name || '?').trim()[0]?.toUpperCase()}</span>}</span>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ho-name">{data.partner.name}</div><div className="ho-sub">Votre espace établissement</div></div>
       </header>
       {err && <div style={{ margin: '0 16px', color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       <main className="col grow" style={{ padding: '8px 16px 16px' }}>

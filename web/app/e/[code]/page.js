@@ -126,12 +126,19 @@ export default function Etablissement() {
       <div className={mode === 'home' ? 'qx-sheet' : 'qx-page'}>
         {mode === 'home' && (
           <>
-            <button type="button" className="qx-cta" onClick={() => goCar('')}>
-              <span className="qx-cta-ico"><IconCar /></span>
+            {p.concierge && (
+              <button type="button" className="qx-cta" onClick={() => setMode('chat')}>
+                <span className="qx-cta-ico"><IconChat /></span>
+                <span className="qx-cta-t"><b>{lang === 'fr' ? 'Votre concierge' : 'Your concierge'}</b><small>{lang === 'fr' ? 'Une question, une envie, un service : demandez, 24h/24, dans votre langue' : 'Any question or request, 24/7, in your language'}</small></span>
+                <svg className="qx-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
+            )}
+            <button type="button" className={p.concierge ? 'qx-row' : 'qx-cta'} onClick={() => goCar('')}>
+              <span className={p.concierge ? 'qx-row-ico' : 'qx-cta-ico'}><IconCar /></span>
               <span className="qx-cta-t"><b>{t.carT}</b><small>{t.carS}</small></span>
               <svg className="qx-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
             </button>
-            <div className="qx-label">{lang === 'fr' ? 'Où allez-vous ?' : 'Where to?'}</div>
+            <div className="qx-label">{lang === 'fr' ? 'Une voiture pour…' : 'A car to…'}</div>
             <div className="qx-dests">
               {DESTS.map(([l, to, k]) => (
                 <button key={l} type="button" className="qx-dest" onClick={() => goCar(to)}>
@@ -139,13 +146,6 @@ export default function Etablissement() {
                 </button>
               ))}
             </div>
-            {p.concierge && (
-              <button type="button" className="qx-row" onClick={() => setMode('chat')}>
-                <span className="qx-row-ico"><IconChat /></span>
-                <span className="qx-cta-t"><b>{t.askT}</b><small>{t.askS}</small></span>
-                <svg className="qx-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
-              </button>
-            )}
             <ul className="qx-trust">
               <li>{lang === 'fr' ? 'Chauffeurs professionnels' : 'Professional drivers'}</li>
               <li>{lang === 'fr' ? 'Prix annoncé avant le départ' : 'Price shown upfront'}</li>

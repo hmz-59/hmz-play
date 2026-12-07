@@ -1,0 +1,44 @@
+/* Espace établissement : clair, aux couleurs de l'établissement (--brand posé par brandStyle). */
+.ho {
+  --bg: #f4f3f0; --card: #ffffff; --chip: #f1efea; --line: #e6e3dd; --text: #14181b; --muted: #5d656d;
+  --accent: var(--brand); --on-accent: var(--on-brand); --orange: #a85d00; --red: #b3261e;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  background: var(--bg); color: var(--text); max-width: 560px;
+}
+html:has(.ho), body:has(.ho) { background: #f4f3f0; }
+.ho a { color: var(--brand); }
+.ho .card { background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(20,24,27,.04); }
+.ho .card.hi { border: 2px solid var(--brand); }
+.ho .btn { background: #fff; color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+.ho .btn.main { background: var(--brand); color: var(--on-brand); border-color: transparent; box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--brand) 70%, transparent); }
+.ho .btn.ghost { border-color: var(--line); }
+.ho .btn.danger { background: #fbecea; color: var(--red); border-color: #f1c9c4; }
+.ho .btn:focus-visible { outline-color: color-mix(in srgb, var(--brand) 55%, #4d90fe); }
+.ho .seg { background: #ecebe6; border-color: transparent; }
+.ho .seg button { color: var(--muted); }
+.ho .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(20,24,27,.14); }
+.ho .field select, .ho .field input, .ho .field textarea,
+.ho :where(textarea, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=color])) { background: #faf9f7; color: var(--text); border: 1px solid #e3e0d9; }
+.ho .field input:focus, .ho .field select:focus, .ho .field textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+.ho .bk-step { background: #fff; border: 1px solid var(--line); }
+.ho .bk-chips button { background: #faf9f7; border-color: #e3e0d9; color: var(--text); }
+.ho .bk-chips button.on { background: var(--brand); color: var(--on-brand); }
+.ho .warn { background: #fdf3e2; border-color: #f0d7a8; color: #7a4f00; }
+.ho .badge { background: var(--chip); }
+.ho .bar { background: var(--chip); }
+.ho .section-title { font-family: var(--serif); font-weight: 400; font-size: 26px; letter-spacing: -.01em; margin-top: 6px; }
+
+/* En-tête aux couleurs de l'établissement */
+.ho > header.ho-head { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 18px 14px; background: var(--brand); color: var(--on-brand); backdrop-filter: none; }
+.ho-mark { width: 44px; height: 44px; border-radius: 13px; background: #fff; display: grid; place-items: center; overflow: hidden; flex: none; }
+.ho-mark img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.ho-mark span { font-family: var(--serif); font-size: 22px; color: var(--brand); }
+.ho-name { font-family: var(--serif); font-size: 21px; line-height: 1.15; }
+.ho-sub { font-size: 13px; opacity: .82; }
+
+/* Barre d'onglets claire */
+.ho .tabs { background: rgba(255,255,255,.94); border-top: 1px solid var(--line); backdrop-filter: blur(16px); }
+.ho .tabs button { color: #7b838b; font-size: 12px; }
+.ho .tabs button.on { color: var(--brand); }
+.ho .tabs button.on::after { background: var(--brand); }
+.ho .tabs .dot { background: var(--brand); color: var(--on-brand); }
