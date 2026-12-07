@@ -164,3 +164,5 @@
 .pp-gcity { font-size: 12px; font-weight: 600; color: #5d656d; background: #f3f1ec; border-radius: 999px; padding: 5px 10px; white-space: nowrap; }
 .pp-herocar { margin: 18px -6px -6px; display: flex; justify-content: center; }
 .pp-herocar .car-art { width: 100%; max-width: 330px; height: auto; filter: drop-shadow(0 14px 22px rgba(0,0,0,.45)); }
+.pp-gstage { background: radial-gradient(75% 85% at 50% 92%, #6a737b 0%, #2c3238 48%, #14171a 100%); }
+.pp-garage { margin-top: 2px; }
