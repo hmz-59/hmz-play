@@ -15,12 +15,12 @@ export default function Chat({ messages, me, onSend, quick = [], light = false, 
     if (ok !== false && !q) setText('');
   };
   const bg = light ? '#fff' : 'var(--card)';
-  const mine = light ? '#07090b' : 'var(--accent)';
-  const mineInk = light ? '#f4f6f8' : 'var(--on-accent)';
+  const mine = light ? 'var(--brand, #07090b)' : 'var(--accent)';
+  const mineInk = light ? 'var(--on-brand, #f4f6f8)' : 'var(--on-accent)';
   const theirs = light ? '#eef2f6' : 'var(--chip)';
   const ink = light ? '#07090b' : 'var(--text)';
   return (
-    <div style={{ background: bg, borderRadius: 18, padding: 12, border: light ? '1px solid #dde3ea' : 'none' }}>
+    <div style={{ background: bg, borderRadius: 18, padding: 12, border: light ? '1px solid #dadfe2' : 'none' }}>
       <div style={{ maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingBottom: 4 }}>
         {messages.length === 0 && <div className="small" style={{ color: light ? '#3d4652' : 'var(--muted)', textAlign: 'center', padding: 8 }}>Aucun message pour l'instant.</div>}
         {messages.map((m) => (m.sender === 'system'
@@ -41,7 +41,7 @@ export default function Chat({ messages, me, onSend, quick = [], light = false, 
       <form className="row" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} maxLength={1000}
           style={{ flex: 1, minWidth: 0, height: 46, borderRadius: 14, border: light ? '1px solid #c9d1db' : '1px solid #2d343c', background: light ? '#fff' : '#0d1115', color: ink, padding: '0 12px', fontSize: 16 }} />
-        <button className="btn small" disabled={busy || !text.trim()} style={light ? { background: '#07090b', color: '#f4f6f8' } : { background: 'var(--accent)', color: 'var(--on-accent)' }}>{sendLabel}</button>
+        <button className="btn small" disabled={busy || !text.trim()} style={light ? { background: 'var(--brand, #07090b)', color: 'var(--on-brand, #f4f6f8)' } : { background: 'var(--accent)', color: 'var(--on-accent)' }}>{sendLabel}</button>
       </form>
     </div>
   );

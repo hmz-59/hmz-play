@@ -231,7 +231,7 @@ function useSetup(data) {
     ['verif', 'Vérification du compte', v?.status === 'verified' || v?.status === 'pending', 'shield'],
     ['alertes', 'Notifications sur ce téléphone', push === 'on', 'bell'],
   ];
-  if (b?.stripeReady) steps.unshift(['abonnement', 'Activer mon essai gratuit', !b.locked, 'card']);
+  if (b?.stripeReady && b.locked) steps.unshift(['abonnement', 'Continuer mon abonnement', false, 'card']);
   return steps;
 }
 
@@ -950,14 +950,14 @@ function BillingBanner({ b, go }) {
 function ActivateCard({ b }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const fresh = !b.hasPayment && b.status === 'trial';
+  const fresh = !b.hasPayment && b.status !== 'past_due';
   return (
     <div className="card hi col" style={{ gap: 10 }}>
-      <div className="label" style={{ color: 'var(--accent)' }}>{fresh ? 'Active ton essai gratuit' : 'Paiement à mettre à jour'}</div>
-      <div style={{ fontSize: 20, fontWeight: 700 }}>{fresh ? '0 € aujourd’hui. Puis ' + centsFr(b.priceCents) + ' par mois.' : 'Ton abonnement est en pause.'}</div>
-      <div className="muted small">{fresh ? `Enregistre ta carte ou ton IBAN pour commencer. Rien n’est prélevé pendant ${b.invited ? 30 : 14} jours, et tu peux arrêter avant sans rien payer.` : 'Le dernier prélèvement n’est pas passé. Mets à jour ta carte ou ton IBAN pour accepter de nouvelles courses.'}</div>
+      <div className="label" style={{ color: 'var(--accent)' }}>{fresh ? 'Tes courses gratuites sont terminées' : 'Paiement à mettre à jour'}</div>
+      <div style={{ fontSize: 20, fontWeight: 700 }}>{fresh ? `L’app t’a envoyé ${b.received} courses. Continue pour ${centsFr(b.priceCents)} par mois.` : 'Ton abonnement est en pause.'}</div>
+      <div className="muted small">{fresh ? 'Zéro commission : tu gardes 100 % de chaque course. Sans engagement, tu arrêtes quand tu veux.' : 'Le dernier prélèvement n’est pas passé. Mets à jour ta carte ou ton IBAN pour accepter de nouvelles courses.'}</div>
       {b.founder && <div className="small" style={{ color: 'var(--accent)' }}>Tu fais partie des 100 premiers : {centsFr(b.priceCents)} par mois, garanti tant que tu restes abonné.</div>}
-      <button type="button" className="btn main big full" disabled={busy} onClick={async () => { setBusy(true); await billingGo(b.hasPayment ? 'portal' : 'checkout', setMsg); setBusy(false); }}>{busy ? '…' : fresh ? `Activer mes ${b.invited ? 30 : 14} jours gratuits` : 'Mettre à jour mon paiement'}</button>
+      <button type="button" className="btn main big full" disabled={busy} onClick={async () => { setBusy(true); await billingGo(b.hasPayment ? 'portal' : 'checkout', setMsg); setBusy(false); }}>{busy ? '…' : fresh ? 'Continuer avec ma carte ou mon IBAN' : 'Mettre à jour mon paiement'}</button>
       {msg && <div className="warn">{msg}</div>}
     </div>
   );
@@ -970,8 +970,9 @@ function BillingCard({ b }) {
   const run = async (a) => { setBusy(true); await billingGo(a, setMsg); setBusy(false); };
   const state = b.hasPayment
     ? (b.status === 'past_due' ? 'Paiement refusé : mets à jour ta carte ou ton IBAN.' : b.inTrial ? `Paiement enregistré. Premier prélèvement le ${dayFr(b.trialEndsAt)}.` : `Abonnement actif${b.periodEnd ? `, prochain prélèvement le ${dayFr(b.periodEnd)}` : ''}.`)
-    : b.inTrial ? `Essai gratuit jusqu’au ${dayFr(b.trialEndsAt)} (${b.daysLeft} jour${b.daysLeft > 1 ? 's' : ''}).`
-    : b.status === 'active' ? 'Abonnement actif.' : 'Mois offert terminé.';
+    : b.freeForever ? 'Offert à vie : tu ne paies rien.'
+    : b.inTrial ? `Gratuit jusqu’à ${b.freeRides} courses reçues par l’app : ${b.received} / ${b.freeRides}. Tu ne paies que si ça marche.`
+    : b.status === 'active' ? 'Abonnement actif.' : 'Courses gratuites terminées.';
   return (
     <div className="card col">
       <div className="label">Mon abonnement</div>
@@ -986,7 +987,7 @@ function BillingCard({ b }) {
           ? <button type="button" className="btn full" disabled={busy} onClick={() => run('portal')}>Gérer mon paiement ou arrêter</button>
           : <button type="button" className="btn main full" disabled={busy} onClick={() => run('checkout')}>{busy ? '…' : 'Ajouter ma carte ou mon IBAN'}</button>)
         : <div className="muted small">Le paiement en ligne arrive bientôt. Profite de ton essai gratuit.</div>}
-      {!b.hasPayment && b.stripeReady && <div className="muted small">0 € aujourd’hui : rien n’est prélevé avant la fin de ton essai. Tu peux arrêter à tout moment.</div>}
+      {!b.hasPayment && b.stripeReady && !b.freeForever && <div className="muted small">Rien à payer tant que l’app ne t’a pas envoyé {b.freeRides} courses. Tu peux enregistrer ta carte plus tard.</div>}
       <div className="muted small">Code promo ? Tu peux le saisir sur la page de paiement.</div>
       {msg && <div className="warn">{msg}</div>}
     </div>
@@ -1132,7 +1133,7 @@ function Me({ data, open }) {
   const p = data.profile; const b = data.billing; const v = data.verification;
   const logout = async () => { try { localStorage.removeItem('hmz_snap'); } catch {} await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/connexion'; };
   const V = { verified: ['Vérifié', 'mint'], pending: ['En cours', 'orange'], rejected: ['À corriger', 'red'], none: ['À faire', 'orange'] }[v?.status || 'none'];
-  const plan = b ? `${centsFr(b.priceCents)} / mois${b.inTrial ? ` · offert jusqu’au ${dayFr(b.trialEndsAt)}` : ''}` : '';
+  const plan = b ? (b.freeForever ? 'Offert à vie' : `${centsFr(b.priceCents)} / mois${b.inTrial ? ` · gratuit encore ${b.ridesLeft} course${b.ridesLeft > 1 ? 's' : ''}` : ''}`) : '';
   const vh = p.vehicles[0];
   const Row = ({ k, ic, t, val, pill }) => (
     <button type="button" className="dv-row" onClick={() => open(k)}>

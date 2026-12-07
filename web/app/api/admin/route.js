@@ -42,7 +42,7 @@ export async function GET() {
     const car = devices.find((d) => d.driver_id === m.user_id);
     return {
       id: m.user_id, companyId: m.company_id, name: `${p.first_name || ''} ${p.last_name || ''}`.trim(), email: p.email, phone: p.phone, slug: m.slug, city: m.city,
-      company: co.name, siret: co.siret, role: m.role, since: p.created_at, sub: s.status || 'trial', install: Boolean(s.install_paid), founder: Boolean(s.founder), price: (s.price_cents || 0) / 100, trialEnds: s.trial_ends_at || null, referrals: subs.filter((x) => x.referred_by === m.company_id).length, paid: Boolean(s.stripe_subscription),
+      company: co.name, siret: co.siret, role: m.role, since: p.created_at, sub: s.status || 'trial', install: Boolean(s.install_paid), founder: Boolean(s.founder), price: (s.price_cents || 0) / 100, trialEnds: s.trial_ends_at || null, referrals: subs.filter((x) => x.referred_by === m.company_id).length, paid: Boolean(s.stripe_subscription), freeForever: Boolean(s.free_forever),
       bookings30: bk.length, done30: bk.filter((b) => b.status === 'done').length, direct30: bk.filter((b) => ['qr', 'nfc', 'link', 'client_app'].includes(b.source)).length,
       revenue30: bk.filter((b) => b.status === 'done').reduce((a, b) => a + Number(b.price_final ?? b.price_estimate ?? 0), 0),
       carSeen: car?.last_seen || null, push: pushes.some((x) => x.user_id === m.user_id),
@@ -134,6 +134,9 @@ export async function POST(req) {
   }
   if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {
     await svc.from('driver_verification').upsert({ driver_id: a.driverId, status: a.status, note: a.status === 'rejected' ? String(a.note || 'Des pièces sont à corriger').slice(0, 300) : null, verified_at: a.status === 'verified' ? new Date().toISOString() : null, verified_by: a.status === 'verified' ? me.id : null, updated_at: new Date().toISOString() });
+  }
+  if (a.action === 'free' && a.companyId) {
+    await serviceClient().from('subscriptions').update({ free_forever: Boolean(a.on) }).eq('company_id', a.companyId);
   }
   if (a.action === 'sub' && ['trial', 'active', 'past_due', 'cancelled'].includes(a.status)) {
     await serviceClient().from('subscriptions').upsert({ company_id: a.companyId, status: a.status, ...(a.install !== undefined ? { install_paid: Boolean(a.install) } : {}) });

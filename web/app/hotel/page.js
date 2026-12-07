@@ -39,22 +39,25 @@ export default function Hotel() {
   const newReq = data.requests.filter((r) => r.status === 'new').length;
   return (
     <div className="wrap">
-      <header className="row" style={{ padding: '18px 18px 8px', gap: 10 }}>
-        <div className="num" style={{ width: 36, height: 36, borderRadius: 11, background: 'var(--text)', color: '#07090b', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>PRO</div>
-        <div className="grow"><div style={{ fontSize: 17, fontWeight: 700 }}>{data.partner.name}</div><div className="small muted">Espace partenaire · gratuit</div></div>
+      <header className="row" style={{ padding: '18px 18px 8px', gap: 12 }}>
+        {data.partner.brand?.logo
+          ? <img src={data.partner.brand.logo} alt="" style={{ width: 42, height: 42, borderRadius: 12, objectFit: 'contain', background: '#fff', padding: 3 }} />
+          : <div style={{ width: 42, height: 42, borderRadius: 12, background: data.partner.brand?.color || 'var(--text)', color: '#fff', fontWeight: 800, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(data.partner.name || '?').trim()[0]?.toUpperCase()}</div>}
+        <div className="grow"><div style={{ fontSize: 18, fontWeight: 700 }}>{data.partner.name}</div><div className="small muted">Votre espace établissement</div></div>
       </header>
       {err && <div style={{ margin: '0 16px', color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       <main className="col grow" style={{ padding: '8px 16px 16px' }}>
         {tab === 'book' && <Book data={data} act={act} done={() => setTab('rides')} go={setTab} />}
         {tab === 'rides' && <Rides data={data} act={act} />}
         {tab === 'report' && <Report data={data} />}
-        {(tab === 'concierge' || tab === 'qr') && <><Requests data={data} act={act} /><ConciergeSettings data={data} act={act} /><QrTab data={data} /></>}
+        {tab === 'concierge' && <><Requests data={data} act={act} /><ConciergeSettings data={data} act={act} /></>}
+        {(tab === 'app' || tab === 'qr') && <><BrandCard data={data} act={act} setData={setData} setErr={setErr} /><QrTab data={data} /></>}
         {tab === 'report' && <Bills data={data} />}
         {tab === 'report' && <Releve data={data} />}
         {(tab === 'settings' || tab === 'drivers') && <><Drivers data={data} act={act} /><Team data={data} act={act} /><Settings data={data} act={act} /></>}
       </main>
-      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
-        {[['book', 'Réserver'], ['rides', 'Courses'], ['concierge', 'Concierge'], ['report', 'Bilan'], ['settings', 'Réglages']].map(([id, label]) => (
+      <nav className="tabs" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}>
+        {[['book', 'Réserver'], ['rides', 'Courses'], ['concierge', 'Clients'], ['app', 'Mon app'], ['report', 'Bilan'], ['settings', 'Réglages']].map(([id, label]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => { setTab(id); window.scrollTo(0, 0); }}>{label}{id === 'rides' && active.length > 0 && <span className="dot">{active.length}</span>}{id === 'concierge' && newReq > 0 && <span className="dot">{newReq}</span>}</button>
         ))}
       </nav>
@@ -149,7 +152,7 @@ function Book({ data, act, done, go }) {
               <label className="field">Vol ou train (facultatif)<input value={f.flight} onChange={set('flight')} placeholder="AF1234" /></label>
               <label className="field">Consignes (facultatif)<input value={f.note} onChange={set('note')} placeholder="Bagages, siège enfant…" /></label>
               <label className="field">Chauffeur<select value={f.driverId} onChange={set('driverId')}>
-                <option value="">{ok.length ? 'Le premier disponible de ma liste' : 'Réseau de chauffeurs vérifiés'}</option>
+                <option value="">{ok.length ? 'Tous mes chauffeurs en même temps' : 'Réseau de chauffeurs vérifiés'}</option>
                 {ok.map((d) => <option key={d.id} value={d.id}>{d.name}{d.car ? ` · ${d.car}` : ''}{d.verified ? ' ✓ vérifié' : ''}</option>)}
               </select></label>
             </>
@@ -158,7 +161,7 @@ function Book({ data, act, done, go }) {
       </section>
 
       <button className="btn main big full" disabled={busy || !ready}>{busy ? '…' : ready ? `Commander la voiture${f.time ? ` · ${f.time}` : ''}` : 'Complétez les 3 étapes'}</button>
-      <div className="muted small">Un chauffeur confirme en quelques minutes. S’il ne répond pas, la course passe au suivant de votre liste{data.partner.network ? ', puis aux chauffeurs vérifiés du réseau' : ''}. Vous êtes prévenu à chaque étape.</div>
+      <div className="muted small">La course part à tous vos chauffeurs en même temps : le premier qui accepte la prend.{data.partner.network ? ' Si aucun n’est libre en 2 minutes, les chauffeurs vérifiés du réseau prennent le relais.' : ''} Vous êtes prévenu à chaque étape.</div>
     </form>
   );
 }
@@ -184,7 +187,7 @@ function Rides({ data, act }) {
           <div style={{ fontWeight: 600, marginTop: 4 }}>{fmtDate(b.date)} · {b.time} · {b.guest || 'Client'}{b.room ? ` (ch. ${b.room})` : ''}</div>
           <div className="muted small">{b.from} → {b.to}{b.flight ? ` · ${b.flight}` : ''}</div>
           <div className="small" style={{ marginTop: 4 }}>
-            {b.driver ? <>Chauffeur : <b>{b.driver.name}</b>{b.driver.car ? ` · ${b.driver.car}` : ''}{b.driver.phone ? ` · ${b.driver.phone}` : ''}</> : b.waiting ? <span style={{ color: 'var(--orange)' }}>Proposée à {b.waiting}{b.offersLeft ? ` · ${b.offersLeft} autre${b.offersLeft > 1 ? 's' : ''} ensuite` : ''}</span> : null}
+            {b.driver ? <>Chauffeur : <b>{b.driver.name}</b>{b.driver.car ? ` · ${b.driver.car}` : ''}{b.driver.phone ? ` · ${b.driver.phone}` : ''}</> : b.waiting ? <span style={{ color: 'var(--orange)' }}>Proposée à {b.waiting}, en attente d’une réponse</span> : null}
           </div>
           {['pending', 'accepted', 'enroute', 'arrived'].includes(b.status) && (
             <div className="row" style={{ marginTop: 10 }}>
@@ -286,6 +289,7 @@ function Report({ data }) {
       <div className="section-title">Bilan de {label}</div>
       <div className="seg"><button className={which === 'now' ? 'on' : ''} onClick={() => setWhich('now')}>Ce mois-ci</button><button className={which === 'prev' ? 'on' : ''} onClick={() => setWhich('prev')}>Mois dernier</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Cell v={r.asked} l="courses envoyées aux chauffeurs" />
         <Cell v={r.rides} l="courses faites" />
         <Cell v={r.servedPct == null ? '—' : `${r.servedPct} %`} l="clients servis" />
         <Cell v={r.avgConfirmMin == null ? '—' : r.avgConfirmMin < 1 ? '< 1 min' : `${r.avgConfirmMin} min`} l="délai de confirmation moyen" />
@@ -295,6 +299,7 @@ function Report({ data }) {
         {data.partner.guideOn && <Cell v={r.guide?.views || 0} l="clients qui ont vu votre adresse" />}
         {data.partner.guideOn && <Cell v={r.guide?.clicks || 0} l="clients partis vers chez vous" />}
       </div>
+      {data.partner.guideOn && <div className="muted small">Plus vous envoyez de courses aux chauffeurs, plus votre adresse est recommandée aux clients par le guide et le concierge.</div>}
       {r.concierge && (r.concierge.questions > 0 || r.concierge.reviews > 0 || r.concierge.direct > 0) && (
         <>
           {(r.concierge.sales + r.concierge.directSales) > 0 && (
@@ -457,7 +462,7 @@ function Poster({ data, qr, f }) {
   const cc = data.aiOn && data.concierge.on;
   const face = (k) => (
     <div key={k} className="col" style={{ alignItems: 'center', textAlign: 'center', gap: small ? 3 : 8, padding: small ? 8 : 20, transform: k === 'top' ? 'rotate(180deg)' : 'none' }}>
-      <div style={{ fontSize: small ? 9 : 13, color: '#3d4652' }}>{data.partner.name}</div>
+      {data.partner.brand?.logo ? <img src={data.partner.brand.logo} alt="" style={{ height: small ? 22 : 44, maxWidth: '60%', objectFit: 'contain' }} /> : <div style={{ fontSize: small ? 9 : 13, color: '#3d4652' }}>{data.partner.name}</div>}
       <div style={{ fontSize: small ? 13 : 24, fontWeight: 800, lineHeight: 1.1 }}>{cc ? 'Votre concierge, 24h/24' : 'Besoin d’une voiture ?'}</div>
       {!small && <div style={{ fontSize: 14, color: '#3d4652' }}>{cc ? <>Une question, une demande, un chauffeur : scannez.<br />Your 24/7 concierge, in your language.</> : <>Scannez, un chauffeur vient vous chercher ici.<br />Need a car? Scan to book a driver.</>}</div>}
       {qr ? <img src={qr} alt="QR code de réservation" style={{ width: small ? 110 : '70%', maxWidth: 260 }} /> : <div style={{ height: small ? 110 : 220 }} />}
@@ -465,11 +470,74 @@ function Poster({ data, qr, f }) {
     </div>
   );
   return (
-    <div id="affiche" data-f={f} style={{ background: '#fff', color: '#07090b', borderRadius: 18, margin: '0 auto', width: '100%', maxWidth: small ? 340 : 420 }}>
+    <div id="affiche" data-f={f} style={{ background: '#fff', color: '#07090b', borderRadius: 18, borderTop: `6px solid ${data.partner.brand?.color || '#07090b'}`, margin: '0 auto', width: '100%', maxWidth: small ? 340 : 420 }}>
       {f === 'chevalet' ? <>{face('top')}<div style={{ borderTop: '1px dashed #b8c0ca', margin: '0 12px' }} />{face('bottom')}</> : face('one')}
     </div>
   );
 }
+// « Mon app » : logo, couleur, photo et phrase d'accueil, repris sur la page du QR code, le concierge et le suivi de course.
+const SWATCHES = ['#1f2a44', '#0f3d2e', '#6b1d2a', '#8a6a2f', '#2b2b2b', '#1e4d6b', '#5b3a6e', '#b4532a'];
+function BrandCard({ data, act, setData, setErr }) {
+  const b = data.partner.brand || {};
+  const [f, setF] = useState({ color: b.color || '', tagline: b.tagline || '' });
+  const [busy, setBusy] = useState('');
+  if (!data.isAdmin) return <div className="card muted">Seul l’administrateur de l’établissement peut modifier l’apparence de l’app.</div>;
+  const upload = async (kind, file) => {
+    if (!file) return;
+    setBusy(kind);
+    const fd = new FormData(); fd.append('kind', kind); fd.append('file', file);
+    const r = await fetch('/api/partner/brand', { method: 'POST', body: fd }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy('');
+    if (!r?.ok) return setErr(j.error || 'Envoi impossible');
+    setErr(''); setData(j);
+  };
+  const link = `${typeof location !== 'undefined' ? location.origin : ''}/e/${data.partner.publicCode}`;
+  const color = /^#[0-9a-fA-F]{6}$/.test(f.color) ? f.color : '#1f2a44';
+  return (
+    <>
+      <div className="section-title">Votre app, à votre image</div>
+      <div className="muted small">Vos clients voient votre logo, vos couleurs et votre photo quand ils scannent le QR code, parlent au concierge ou suivent leur voiture.</div>
+      <div className="card col" style={{ gap: 0, padding: 0, overflow: 'hidden' }}>
+        <div style={{ height: 120, background: b.cover ? `center/cover no-repeat url(${JSON.stringify(b.cover)})` : color, position: 'relative' }}>
+          <div style={{ position: 'absolute', left: 16, bottom: -26, width: 56, height: 56, borderRadius: 16, background: '#fff', boxShadow: '0 4px 14px rgba(0,0,0,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            {b.logo ? <img src={b.logo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: 4 }} /> : <span style={{ fontWeight: 800, fontSize: 22, color }}>{(data.partner.name || '?')[0]}</span>}
+          </div>
+        </div>
+        <div style={{ padding: '34px 16px 16px' }}>
+          <div style={{ fontWeight: 700, fontSize: 18 }}>{data.partner.name}</div>
+          <div className="muted small">{f.tagline || 'Votre phrase d’accueil'}</div>
+          <div style={{ marginTop: 12, background: color, color: '#fff', borderRadius: 12, padding: '10px 14px', fontWeight: 600, textAlign: 'center' }}>Commander une voiture</div>
+        </div>
+      </div>
+      <div className="card col">
+        <div className="label">Logo</div>
+        <div className="muted small">PNG, JPG ou WebP, 2 Mo maximum. Un logo sur fond transparent rend mieux.</div>
+        <div className="row">
+          <label className="btn grow" style={{ textAlign: 'center' }}>{busy === 'logo' ? 'Envoi…' : b.logo ? 'Changer le logo' : 'Ajouter mon logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => upload('logo', e.target.files?.[0])} /></label>
+          {b.logo && <button type="button" className="btn" onClick={() => act({ action: 'brand', ...f, removeLogo: true })}>Retirer</button>}
+        </div>
+        <div className="label" style={{ marginTop: 6 }}>Photo de couverture</div>
+        <div className="muted small">Votre façade, votre hall, votre salle : la première image que voit le client.</div>
+        <div className="row">
+          <label className="btn grow" style={{ textAlign: 'center' }}>{busy === 'cover' ? 'Envoi…' : b.cover ? 'Changer la photo' : 'Ajouter une photo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => upload('cover', e.target.files?.[0])} /></label>
+          {b.cover && <button type="button" className="btn" onClick={() => act({ action: 'brand', ...f, removeCover: true })}>Retirer</button>}
+        </div>
+      </div>
+      <form className="card col" onSubmit={(e) => { e.preventDefault(); act({ action: 'brand', ...f }); }}>
+        <div className="label">Couleur</div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+          {SWATCHES.map((c) => <button key={c} type="button" aria-label={`Couleur ${c}`} onClick={() => setF({ ...f, color: c })} style={{ width: 34, height: 34, borderRadius: 99, background: c, border: f.color === c ? '3px solid var(--text)' : '2px solid transparent', cursor: 'pointer' }} />)}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }} className="small">Autre<input type="color" value={color} onChange={(e) => setF({ ...f, color: e.target.value })} style={{ width: 40, height: 34, border: 0, background: 'none' }} /></label>
+        </div>
+        <label className="field">Phrase d’accueil<input value={f.tagline} maxLength={90} onChange={(e) => setF({ ...f, tagline: e.target.value })} placeholder="Bienvenue au cœur du Vieux-Lille" /></label>
+        <button className="btn main full">Enregistrer</button>
+        <a className="btn full" href={link} target="_blank" rel="noopener" style={{ textAlign: 'center' }}>Voir l’app comme un client</a>
+      </form>
+    </>
+  );
+}
+
 function QrTab({ data }) {
   const [qr, setQr] = useState('');
   const [f, setF] = useState('comptoir');
@@ -546,16 +614,14 @@ function Drivers({ data, act }) {
   return (
     <>
       <div className="section-title">Vos chauffeurs</div>
-      <div className="muted small">Dans l'ordre : quand vous réservez « ma liste », le n°1 reçoit la course en premier.</div>
+      <div className="muted small">Un clic envoie la course à tous vos chauffeurs en même temps : le premier qui accepte la prend. Fini les appels un par un. Si aucun n’est libre en 2 minutes, le réseau prend le relais.</div>
       {data.drivers.map((d, i) => (
         <div key={d.id} className="card row" style={{ gap: 10 }}>
-          <div className="num" style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--chip)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</div>
+          <div className="num" style={{ width: 34, height: 34, borderRadius: 99, background: 'var(--chip)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(d.name || '?')[0]}</div>
           <div className="grow" style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{d.name} {d.verified ? <span className="badge" style={{ background: 'rgba(46,230,168,.15)', color: 'var(--accent)' }}>Vérifié</span> : <span className="badge" style={{ color: 'var(--orange)' }}>Non vérifié</span>}</div>
             <div className="muted small">{d.status === 'accepted' ? [d.car, d.seats ? `${d.seats} places` : '', d.city].filter(Boolean).join(' · ') : 'Invitation envoyée, en attente'}</div>
           </div>
-          <button className="btn small" disabled={i === 0} onClick={() => act({ action: 'move', driverId: d.id, dir: 'up' })} aria-label="Monter">↑</button>
-          <button className="btn small" disabled={i === data.drivers.length - 1} onClick={() => act({ action: 'move', driverId: d.id, dir: 'down' })} aria-label="Descendre">↓</button>
           <button className="btn danger small" onClick={() => act({ action: 'remove', driverId: d.id })} aria-label="Retirer">×</button>
         </div>
       ))}

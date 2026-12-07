@@ -35,14 +35,14 @@ export async function POST(req) {
       return NextResponse.json({ url: ses.url });
     }
     if (s.stripe_subscription && s.status !== 'cancelled') return NextResponse.json({ error: 'Ton abonnement est déjà en place' }, { status: 400 });
-    // essai : 14 jours à partir de l'enregistrement du paiement, 30 jours si invité par un hôtel ou parrainé
-    // (plus les mois gagnés en parrainage). Pas de nouvel essai pour un compte qui a déjà eu un abonnement.
-    const { data: set } = await svc.from('billing_settings').select('trial_days, trial_days_invited').eq('id', 1).maybeSingle();
-    const { data: viaHotel } = await svc.from('partner_drivers').select('partner_id').eq('driver_id', ctx.uid).eq('via_invite', true).limit(1);
-    const days = s.referred_by || viaHotel?.length ? (set?.trial_days_invited || 30) : (set?.trial_days || 14);
+    // gratuit jusqu'aux premières courses reçues par l'app : carte enregistrée avant, premier prélèvement dans 30 jours ;
+    // après, prélèvement immédiat. Pas de nouvel essai pour un compte qui a déjà eu un abonnement.
+    const { data: set } = await svc.from('billing_settings').select('free_rides').eq('id', 1).maybeSingle();
+    const { data: got } = await svc.rpc('rides_received', { c: m.company_id });
+    if (s.free_forever) return NextResponse.json({ error: 'Ton compte est offert à vie : rien à payer.' }, { status: 400 });
+    const stillFree = (Number(got) || 0) < (set?.free_rides ?? 10);
     const now = Date.now() / 1000;
-    const saved = s.trial_ends_at ? Math.floor(new Date(s.trial_ends_at).getTime() / 1000) : 0;
-    const trialEnd = s.stripe_subscription ? (saved > now + 49 * 3600 ? saved : undefined) : Math.max(saved, Math.floor(now + days * 86400));
+    const trialEnd = stillFree && !s.stripe_subscription ? Math.floor(now + 30 * 86400) : undefined;
     const ses = await st.checkout.sessions.create({
       mode: 'subscription',
       customer,

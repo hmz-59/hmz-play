@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { IconCar, IconMic, IconStop, IconSend } from './cuIcons';
 
 // Le concierge IA de l'établissement, côté client : il répond dans la langue du client,
 // transmet les demandes à l'accueil, propose les services et réserve un chauffeur.
 const TXT = {
-  fr: { hi: (n) => `Bonjour, je suis le concierge de ${n}. Posez-moi votre question, dans la langue de votre choix : informations, demande pour votre chambre, réservation d’un chauffeur…`, ph: 'Votre message…', send: 'Envoyer', chips: ['Le code wifi ?', 'Un chauffeur pour la gare', 'Réserver une chambre', 'Où manger ce soir ?'], car: 'Réserver une voiture moi-même', track: 'Suivre ma voiture', sent: 'Transmis à l’accueil ✓', done: 'C’est fait ✓', front: 'Réception', err: 'Pas de réponse, réessayez dans un instant.', room: 'Chambre (facultatif)', talk: 'Parler', stop: 'Arrêter', listen: 'Écouter la réponse', ai: 'Assistant automatique. Pour une urgence, appelez le 112 et l’accueil.' },
-  en: { hi: (n) => `Hello, I'm the concierge of ${n}. Ask me anything, in your own language: information, a request for your room, booking a driver…`, ph: 'Your message…', send: 'Send', chips: ['Wifi password?', 'A driver to the station', 'Book a room', 'Where to eat tonight?'], car: 'Book a car myself', track: 'Track my car', sent: 'Sent to the front desk ✓', done: 'Done ✓', front: 'Front desk', err: 'No answer, please try again.', room: 'Room (optional)', talk: 'Speak', stop: 'Stop', listen: 'Listen', ai: 'Automated assistant. In an emergency, call 112 and the front desk.' },
+  fr: { hi: (n) => `Bonjour, je suis le concierge de ${n}. Posez-moi votre question, dans la langue de votre choix : informations, demande pour votre chambre, réservation d’un chauffeur…`, ph: 'Votre message…', send: 'Envoyer', chips: ['Le code wifi ?', 'Un chauffeur pour la gare', 'Réserver une chambre', 'Où manger ce soir ?'], car: 'Commander une voiture moi-même', track: 'Suivre ma voiture', sent: 'Transmis à l’accueil', done: 'C’est fait', front: 'Réception', err: 'Pas de réponse, réessayez dans un instant.', room: 'Chambre (facultatif)', talk: 'Parler', stop: 'Arrêter', listen: 'Écouter la réponse', ai: 'Assistant automatique. Pour une urgence, appelez le 112 et l’accueil.' },
+  en: { hi: (n) => `Hello, I'm the concierge of ${n}. Ask me anything, in your own language: information, a request for your room, booking a driver…`, ph: 'Your message…', send: 'Send', chips: ['Wifi password?', 'A driver to the station', 'Book a room', 'Where to eat tonight?'], car: 'Book a car myself', track: 'Track my car', sent: 'Sent to the front desk', done: 'Done', front: 'Front desk', err: 'No answer, please try again.', room: 'Room (optional)', talk: 'Speak', stop: 'Stop', listen: 'Listen', ai: 'Automated assistant. In an emergency, call 112 and the front desk.' },
 };
 
 export default function Concierge({ code, name, lang, onCar }) {
@@ -61,39 +62,41 @@ export default function Concierge({ code, name, lang, onCar }) {
   const speak = (txt) => {
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = voiceLang; speechSynthesis.speak(u); } catch { /* rien */ }
   };
-  const bubble = (mine) => ({ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', background: mine ? '#07090b' : '#fff', color: mine ? '#f4f6f8' : '#07090b', border: mine ? 'none' : '1px solid #dde3ea', borderRadius: 18, padding: '10px 14px', fontSize: 16, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' });
+  const canListen = typeof window !== 'undefined' && 'speechSynthesis' in window;
   return (
-    <div className="col" style={{ gap: 12 }}>
-      <div className="col" style={{ gap: 8 }} aria-live="polite">
-        <div style={bubble(false)}>{t.hi(name)}</div>
+    <div className="cu-chat">
+      <div className="cu-chat" aria-live="polite">
+        <div className="cu-msg them">{t.hi(name)}</div>
         {msgs.map((m, i) => (
-          <div key={i} className="col" style={{ gap: 6, alignItems: m.role === 'client' ? 'flex-end' : 'flex-start' }}>
-            <div style={bubble(m.role === 'client')}>{m.text}</div>
-            {m.role === 'concierge' && !m.failed && typeof window !== 'undefined' && 'speechSynthesis' in window && <button type="button" onClick={() => speak(m.text)} aria-label={t.listen} style={{ background: 'none', border: 0, color: '#3d4652', fontSize: 13, cursor: 'pointer', padding: 0 }}>🔊 {t.listen}</button>}
-            {m.request && !answers[m.request]?.done && <div className="small" style={{ color: '#1f7a4d', fontWeight: 600 }}>{t.sent}</div>}
-            {m.request && answers[m.request]?.done && (answers[m.request].reply
-              ? <div style={{ ...bubble(false), borderColor: '#1f7a4d' }}><b>{t.front} :</b> {answers[m.request].reply}</div>
-              : <div className="small" style={{ color: '#1f7a4d', fontWeight: 600 }}>{t.done}</div>)}
-            {m.booking && <a className="btn" style={{ background: '#07090b', color: '#f4f6f8' }} href={`/suivi/${m.booking}`}>{t.track}</a>}
+          <div key={i} className="cu-chat" style={{ gap: 6, alignItems: m.role === 'client' ? 'flex-end' : 'flex-start' }}>
+            <div className={`cu-msg ${m.role === 'client' ? 'me' : 'them'}`}>{m.text}</div>
+            {m.role === 'concierge' && !m.failed && (canListen || m.request) && (
+              <div className="cu-msg-meta">
+                {canListen && <button type="button" className="cu-listen" onClick={() => speak(m.text)}>{t.listen}</button>}
+                {m.request && !answers[m.request]?.done && <span className="cu-ok">{t.sent}</span>}
+                {m.request && answers[m.request]?.done && !answers[m.request].reply && <span className="cu-ok">{t.done}</span>}
+              </div>
+            )}
+            {m.request && answers[m.request]?.done && answers[m.request].reply && <div className="cu-msg them front"><b>{t.front} :</b> {answers[m.request].reply}</div>}
+            {m.booking && <a className="cu-btn brand sm" href={`/suivi/${m.booking}`}>{t.track}</a>}
           </div>
         ))}
-        {busy && <div style={{ ...bubble(false), color: '#6b7480' }}>…</div>}
+        {busy && <div className="cu-msg them typing">…</div>}
         <div ref={end} />
       </div>
       {!msgs.length && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {t.chips.map((c) => <button key={c} type="button" className="btn small" style={{ background: '#eef2f6', color: '#07090b', boxShadow: 'none' }} onClick={() => send(c)}>{c}</button>)}
+        <div className="cu-chips">
+          {t.chips.map((c) => <button key={c} type="button" className="cu-chip" onClick={() => send(c)}>{c}</button>)}
         </div>
       )}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.ph} maxLength={800} aria-label={t.ph}
-          style={{ flex: 1, minWidth: 0, height: 50, borderRadius: 14, border: '1px solid #c9d1db', background: '#fff', color: '#07090b', padding: '0 14px', fontSize: 16 }} />
-        {canTalk && <button type="button" className="btn" onClick={talk} aria-label={rec ? t.stop : t.talk} style={{ background: rec ? '#c0392b' : '#e3e8ee', color: rec ? '#fff' : '#07090b' }}>{rec ? '■' : '🎤'}</button>}
-        <button className="btn" disabled={busy || !text.trim()} style={{ background: '#07090b', color: '#f4f6f8' }}>{t.send}</button>
+      <label className="field" style={{ maxWidth: 220 }}>{t.room}<input value={room} maxLength={20} onChange={(e) => setRoom(e.target.value)} /></label>
+      <button type="button" className="cu-btn quiet full" onClick={onCar}><IconCar />{t.car}</button>
+      <p className="cu-faint" style={{ margin: 0 }}>{t.ai}</p>
+      <form className="cu-composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t.ph} maxLength={800} aria-label={t.ph} />
+        {canTalk && <button type="button" className={`cu-round ${rec ? 'rec' : 'soft'}`} onClick={talk} aria-label={rec ? t.stop : t.talk}>{rec ? <IconStop /> : <IconMic />}</button>}
+        <button className="cu-round" disabled={busy || !text.trim()} aria-label={t.send}><IconSend /></button>
       </form>
-      <label className="field" style={{ maxWidth: 200 }}>{t.room}<input value={room} maxLength={20} onChange={(e) => setRoom(e.target.value)} /></label>
-      <button type="button" className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={onCar}>{t.car}</button>
-      <div className="small" style={{ color: '#6b7480' }}>{t.ai}</div>
     </div>
   );
 }

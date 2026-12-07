@@ -13,16 +13,21 @@ export default function Guide({ booking, slug, name, lang = 'fr' }) {
     fetch('/api/adresses', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id }), keepalive: true }).catch(() => {});
     window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.address}`)}`, '_blank', 'noopener');
   };
+  const en = lang === 'en';
   return (
-    <div className="col" style={{ gap: 8 }}>
-      <div style={{ fontWeight: 700 }}>{lang === 'en' ? `${name ? `${name}’s` : 'Your driver’s'} favourite places` : `Les bonnes adresses ${name ? `de ${name}` : 'de votre chauffeur'}`}</div>
-      {places.map((p) => (
-        <button key={p.id} type="button" onClick={() => go(p)} style={{ textAlign: 'left', background: '#fff', border: '1px solid #dde3ea', borderRadius: 16, padding: '12px 14px', cursor: 'pointer', color: '#07090b', font: 'inherit' }}>
-          <div style={{ fontWeight: 600 }}>{p.name} <span style={{ color: '#6b7480', fontWeight: 400, fontSize: 13 }}>· {p.kind}</span></div>
-          {p.blurb && <div style={{ fontSize: 14, color: '#3d4652' }}>{p.blurb}</div>}
-          <div style={{ fontSize: 13, color: '#6b7480' }}>{p.address} · {lang === 'en' ? 'Directions' : 'Itinéraire'}</div>
-        </button>
-      ))}
-    </div>
+    <section aria-label={en ? 'Recommended places' : 'Bonnes adresses'}>
+      <h2 className="cu-h" style={{ marginBottom: 4 }}>{en ? `${name ? `${name}’s` : 'Your driver’s'} favourite places` : `Les bonnes adresses ${name ? `de ${name}` : 'de votre chauffeur'}`}</h2>
+      <p className="cu-faint" style={{ margin: '0 0 10px' }}>{en ? 'Places your driver knows and recommends.' : 'Des lieux que votre chauffeur connaît et recommande.'}</p>
+      <div className="cu-list cu-places">
+        {places.map((p) => (
+          <button key={p.id} type="button" className="cu-place" onClick={() => go(p)}>
+            <span><b>{p.name}</b><span className="k">{p.kind}</span></span>
+            {p.blurb && <p>{p.blurb}</p>}
+            <small>{p.address}</small>
+            <span className="go">{en ? 'Directions' : 'Itinéraire'}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

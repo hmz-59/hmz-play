@@ -32,19 +32,19 @@ export default function InstallApp({ lang = 'fr', compact = false }) {
     deferred = null;
     setState(r?.outcome === 'accepted' ? 'done' : 'hidden');
   };
-  const box = { background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #d6dbe1', display: 'flex', flexDirection: 'column', gap: 8 };
-  if (state === 'done') return <div style={{ ...box, color: '#0b7a55', fontWeight: 600 }}>{en ? 'Installed: find “My drivers” on your home screen.' : 'Installée : retrouvez « Mes chauffeurs » sur votre écran d’accueil.'}</div>;
+  const box = { background: '#fff', borderRadius: 16, padding: 16, border: '1px solid #dadfe2', display: 'flex', flexDirection: 'column', gap: 10 };
+  if (state === 'done') return <div style={{ ...box, color: '#1f6b4a', fontWeight: 600 }}>{en ? 'Installed: find “My drivers” on your home screen.' : 'Installée : retrouvez « Mes chauffeurs » sur votre écran d’accueil.'}</div>;
   return (
     <div style={box}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <img src="/icon-192.png" alt="" width={44} height={44} style={{ borderRadius: 12 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700 }}>{en ? 'Install the “My drivers” app' : 'Installez l’appli « Mes chauffeurs »'}</div>
+          <div style={{ fontWeight: 600 }}>{en ? 'Install the “My drivers” app' : 'Installez l’appli « Mes chauffeurs »'}</div>
           {!compact && <div style={{ fontSize: 14, color: '#3d4652' }}>{en ? 'Book your drivers in one tap, follow your rides live and get notified when your car arrives.' : 'Réservez vos chauffeurs en un geste, suivez vos courses en direct et soyez prévenu quand la voiture arrive.'}</div>}
         </div>
-        <button type="button" onClick={close} aria-label={en ? 'Close' : 'Fermer'} style={{ background: 'none', border: 0, fontSize: 20, color: '#3d4652', cursor: 'pointer' }}>×</button>
+        <button type="button" onClick={close} aria-label={en ? 'Close' : 'Fermer'} style={{ background: 'none', border: 0, fontSize: 22, color: '#4a535b', cursor: 'pointer', minWidth: 40, minHeight: 40 }}>×</button>
       </div>
-      {state === 'prompt' && <button type="button" className="btn full" style={{ background: '#07090b', color: '#f4f6f8' }} onClick={install}>{en ? 'Install' : 'Installer l’appli'}</button>}
+      {state === 'prompt' && <button type="button" className="cu-btn full" onClick={install}>{en ? 'Install' : 'Installer l’appli'}</button>}
       {state === 'ios' && (
         <div style={{ fontSize: 14, color: '#07090b' }}>
           {en ? <>Tap <b>Share</b> <span aria-hidden="true">⬆︎</span> at the bottom of Safari, then <b>Add to Home Screen</b>.</>

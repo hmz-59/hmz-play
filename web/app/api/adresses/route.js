@@ -29,8 +29,12 @@ export async function GET(req) {
   const { data: links } = await svc.from('partner_drivers').select('partner_id').eq('driver_id', who.driver).eq('status', 'accepted');
   const ids = (links || []).map((l) => l.partner_id).filter((id) => id !== who.skip);
   if (!ids.length) return NextResponse.json({ places: [] });
-  const { data: ps } = await svc.from('partners').select('id, name, kind, address, guide_blurb').in('id', ids).eq('guide_on', true).not('address', 'is', null).limit(8);
-  const places = (ps || []).map((p) => ({ id: p.id, name: p.name, kind: KIND[p.kind] || 'Adresse', address: p.address, blurb: p.guide_blurb || '' }));
+  const { data: ps } = await svc.from('partners').select('id, name, kind, address, guide_blurb, logo_url, brand_color').in('id', ids).eq('guide_on', true).not('address', 'is', null).limit(40);
+  // les établissements qui envoient le plus de courses aux chauffeurs passent en premier
+  const { data: sent } = await svc.rpc('partner_rides_sent', { ids: (ps || []).map((p) => p.id) });
+  const score = Object.fromEntries((sent || []).map((x) => [x.partner_id, x.sent]));
+  const places = (ps || []).sort((a, b) => (score[b.id] || 0) - (score[a.id] || 0)).slice(0, 8)
+    .map((p) => ({ id: p.id, name: p.name, kind: KIND[p.kind] || 'Adresse', address: p.address, blurb: p.guide_blurb || '', logo: p.logo_url || null, color: p.brand_color || null }));
   if (places.length) await svc.rpc('guide_hit', { p: places.map((p) => p.id), is_click: false });
   return NextResponse.json({ places });
 }

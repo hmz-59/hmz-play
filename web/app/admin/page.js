@@ -190,10 +190,11 @@ export default function Admin() {
               {x.role === 'owner' && (
                 <div className="ad-row ad-sub">
                   <span className={`ad-pill ${x.sub}`}>{SUB[x.sub]}{x.sub === 'trial' ? (x.paid ? ', carte enregistrée' : ', sans carte') : ''}</span>
-                  <span className="ad-muted">{x.price} € / mois{x.founder ? ', prix de lancement' : ''} · essai jusqu’au {d(x.trialEnds)} · {x.referrals} filleul{x.referrals > 1 ? 's' : ''}</span>
+                  <span className="ad-muted">{x.price} € / mois{x.founder ? ', prix de lancement' : ''} · {x.freeForever ? 'offert à vie' : 'gratuit jusqu’à 10 courses reçues'} · {x.referrals} filleul{x.referrals > 1 ? 's' : ''}</span>
                   <div className="ad-chips">
                     {Object.entries(SUB).map(([k, l]) => <button key={k} className={x.sub === k ? 'on' : ''} onClick={() => set(x.companyId, k)}>{l}</button>)}
                     <button className={x.install ? 'on' : ''} onClick={() => set(x.companyId, x.sub, !x.install)}>{x.install ? 'Pose payée' : 'Pose à payer'}</button>
+                    <button className={x.freeForever ? 'on' : ''} onClick={() => act({ action: 'free', companyId: x.companyId, on: !x.freeForever })}>{x.freeForever ? 'Offert à vie' : 'Offrir à vie'}</button>
                   </div>
                 </div>
               )}

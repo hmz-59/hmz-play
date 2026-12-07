@@ -21,16 +21,26 @@ export async function billingFor(companyId) {
   const { data: owner } = await svc.from('company_members').select('user_id').eq('company_id', companyId).eq('role', 'owner').maybeSingle();
   const { data: viaHotel } = owner ? await svc.from('partner_drivers').select('partner_id').eq('driver_id', owner.user_id).eq('via_invite', true).limit(1) : { data: [] };
   const trialEnd = s.trial_ends_at ? new Date(s.trial_ends_at).getTime() : 0;
-  const inTrial = s.status === 'trial' && trialEnd > Date.now();
+  // gratuit tant que l'app ne lui a pas envoyé ses premières courses (10 par défaut) ; certains chauffeurs gratuits à vie
+  const { data: set } = await svc.from('billing_settings').select('free_rides').eq('id', 1).maybeSingle();
+  const freeRides = set?.free_rides ?? 10;
+  const { data: got } = await svc.rpc('rides_received', { c: companyId });
+  const received = Number(got) || 0;
+  const freeForever = Boolean(s.free_forever);
   const paying = s.status === 'active' || Boolean(s.stripe_subscription && ['trial', 'active'].includes(s.status));
+  const inTrial = !paying && (freeForever || received < freeRides);
   return {
     status: s.status,
     founder: s.founder,
     priceCents: s.price_cents,
     trialEndsAt: s.trial_ends_at,
-    daysLeft: inTrial ? Math.ceil((trialEnd - Date.now()) / DAY) : 0,
+    daysLeft: inTrial && trialEnd > Date.now() ? Math.ceil((trialEnd - Date.now()) / DAY) : 0,
     inTrial,
     paying,
+    freeForever,
+    freeRides,
+    received,
+    ridesLeft: Math.max(0, freeRides - received),
     hasPayment: Boolean(s.stripe_subscription),
     periodEnd: s.current_period_end,
     code: s.referral_code,
@@ -42,7 +52,7 @@ export async function billingFor(companyId) {
     stripeReady,
     // carte ou IBAN exigés : tant qu'aucun moyen de paiement n'est enregistré, pas de nouvelles courses
     // (un statut « Payé » posé à la main dans l'admin débloque toujours)
-    locked: stripeReady && !paying,
+    locked: stripeReady && !paying && !freeForever && received >= freeRides,
     blocked: s.referral_blocked || null,
   };
 }

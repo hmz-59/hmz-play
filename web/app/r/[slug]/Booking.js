@@ -61,17 +61,17 @@ export function ClientTools({ id, lang, onCancelled }) {
   const ask = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, check: true }) }).then((x) => x.json()).catch(() => null); if (r) setFee(r.fee); };
   const cancel = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null); if (r?.ok) onCancelled(); };
   return (
-    <div className="col" style={{ gap: 8 }}>
-      {push !== 'on' && push !== 'unsupported' && <button className="btn full" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={async () => setPush((await enablePush(id)).ok ? 'on' : 'denied')}>{en ? 'Notify me on this phone' : 'Me prévenir sur ce téléphone'}</button>}
-      {push === 'on' && <div className="small" style={{ color: '#0b7a55', fontWeight: 600 }}>● {en ? 'Notifications on' : 'Vous serez prévenu sur ce téléphone'}</div>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {push !== 'on' && push !== 'unsupported' && <button className="cu-btn quiet full" onClick={async () => setPush((await enablePush(id)).ok ? 'on' : 'denied')}>{en ? 'Notify me on this phone' : 'Me prévenir sur ce téléphone'}</button>}
+      {push === 'on' && <div className="cu-ok">{en ? 'Notifications on' : 'Vous serez prévenu sur ce téléphone'}</div>}
       {fee === null
-        ? <button className="btn ghost small full" style={{ borderColor: '#c9d1db', color: '#3d4652' }} onClick={ask}>{en ? 'Cancel my booking' : 'Annuler ma réservation'}</button>
+        ? <button className="cu-btn text" style={{ alignSelf: 'flex-start' }} onClick={ask}>{en ? 'Cancel my booking' : 'Annuler ma réservation'}</button>
         : (
-          <div style={{ background: '#fff', borderRadius: 14, padding: 12, border: '1px solid #dde3ea' }}>
+          <div className="cu-panel">
             <div style={{ fontWeight: 600 }}>{fee ? (en ? `Late cancellation fee: €${fee}` : `Frais d'annulation : ${fee} € (moins de 2 h avant)`) : (en ? 'Free cancellation' : 'Annulation gratuite')}</div>
-            <div className="row" style={{ marginTop: 8 }}>
-              <button className="btn small grow" style={{ background: '#c0392b', color: '#fff' }} onClick={cancel}>{en ? 'Confirm' : 'Confirmer l’annulation'}</button>
-              <button className="btn small grow" style={{ background: '#e3e8ee', color: '#07090b' }} onClick={() => setFee(null)}>{en ? 'Keep it' : 'Garder ma course'}</button>
+            <div className="cu-row" style={{ marginTop: 10 }}>
+              <button className="cu-btn danger sm grow" onClick={cancel}>{en ? 'Confirm' : 'Confirmer l’annulation'}</button>
+              <button className="cu-btn quiet sm grow" onClick={() => setFee(null)}>{en ? 'Keep it' : 'Garder ma course'}</button>
             </div>
           </div>
         )}
@@ -183,111 +183,122 @@ export default function Booking({ d }) {
     if (navigator.share) navigator.share({ title: `${d.name} · ${t.driver}`, url }).catch(() => {}); else navigator.clipboard?.writeText(url);
   };
   const st = sent?.status;
-  const dark = { background: '#07090b', color: '#f4f6f8' };
-  const soft = { background: '#e3e8ee', color: '#07090b' };
+  const step = { pending: 1, accepted: 2, enroute: 3, arrived: 4, done: 4 }[st] || 0;
+  const tone = st === 'refused' || st === 'cancelled' ? 'bad' : st === 'pending' ? 'wait' : 'ok';
 
   return (
-    <div className="light-page">
-      <div className="wrap">
-        <header style={{ ...dark, padding: '20px 20px 20px', borderRadius: '0 0 28px 28px' }}>
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <div className="seg" style={{ width: 120, background: '#13181e', borderColor: '#2d343c' }}>
-              <button className={lang === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button>
-              <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
+    <div className="cu" lang={lang}>
+      <div className="cu-wrap">
+        <header className="cu-driver">
+          <div className="cu-house-top">
+            <span className="cu-small" style={{ opacity: 0.7 }}>{t.driver}</span>
+            <div className="cu-lang on-ink" role="group" aria-label="Langue / Language">
+              <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
+              <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
             </div>
           </div>
-          <div className="row" style={{ gap: 14, marginTop: 6 }}>
-            <div className="num" style={{ width: 56, height: 56, borderRadius: 99, background: 'var(--accent)', color: 'var(--on-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>{d.name[0]}</div>
-            <div><div style={{ fontSize: 22, fontWeight: 700 }}>{d.name}</div><div className="muted" style={{ fontSize: 14 }}>{[t.driver, car, d.city].filter(Boolean).join(' · ')}</div></div>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 20 }}>
+            <div className="cu-avatar lg">{d.name[0]}</div>
+            <div style={{ minWidth: 0 }}>
+              <h1 className="cu-display" style={{ fontSize: 30 }}>{d.name}</h1>
+              <div className="cu-small" style={{ opacity: 0.75, marginTop: 4 }}>{[car, d.city].filter(Boolean).join(' · ')}</div>
+            </div>
           </div>
-          <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
-            <span className="badge">{t.direct}</span><span className="badge">{t.onboard}</span><span className="badge">{t.noapp}</span>
-          </div>
+          <div className="cu-facts"><span>{t.direct}</span><span>{t.onboard}</span><span>{t.noapp}</span></div>
         </header>
 
         {!sent && (
-          <form onSubmit={submit} className="col" style={{ padding: 20 }}>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>{t.title}</div>
+          <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <h2 className="cu-h">{t.title}</h2>
             <Address required label={t.from} value={f.from} placeholder={t.fromPh} onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
             <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
-            <div className="row">
+            <div className="cu-row">
               <label className="field grow">{t.day}<input required type="date" value={f.date} min={todayStr()} onChange={set('date')} /></label>
               <label className="field grow">{t.hour}<input required type="time" value={f.time} onChange={set('time')} /></label>
             </div>
+            {est && (
+              <div className="cu-panel" aria-live="polite">
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+                  <span style={{ fontWeight: 600, flex: 1 }}>{t.estimate}</span>
+                  <span className="cu-price">{est.price} €</span>
+                </div>
+                <div className="cu-faint">
+                  {est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}
+                </div>
+                {est.detail?.booking ? <div className="cu-faint">{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</div> : null}
+                <div className="cu-faint" style={{ marginTop: 6 }}>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</div>
+              </div>
+            )}
             <label className="field">{t.name}<input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
-            <div className="row">
+            <div className="cu-row">
               <label className="field grow">{t.phone}<input required type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></label>
-              <label className="field" style={{ width: 110 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
+              <label className="field" style={{ width: 112 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
             </div>
             <label className="field">{t.email}<input type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
             <label className="field">{t.flight}<input value={f.flight} onChange={set('flight')} placeholder="AF1234 / TGV 7012" /></label>
-            {f.flight && <div className="small" style={{ color: '#3d4652', marginTop: -6 }}>{t.flightHelp}</div>}
+            {f.flight && <div className="cu-faint" style={{ marginTop: -6 }}>{t.flightHelp}</div>}
             <label className="check"><input type="checkbox" checked={f.weekly} onChange={set('weekly')} />{t.weekly}</label>
             <label className="field">{t.note}<textarea value={f.note} onChange={set('note')} placeholder={t.notePh} /></label>
-            {error && <div style={{ color: '#c0392b', fontWeight: 600 }}>{error}</div>}
-            {est && (
-              <div style={{ background: '#fff', borderRadius: 16, padding: 14, border: '1px solid #dde3ea' }}>
-                <div className="row" style={{ alignItems: 'baseline' }}>
-                  <span style={{ fontWeight: 700, flex: 1 }}>{t.estimate}</span>
-                  <span className="num" style={{ fontSize: 28 }}>{est.price} €</span>
-                </div>
-                <div className="small" style={{ color: '#3d4652' }}>
-                  {est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}
-                </div>
-                {est.detail?.booking ? <div className="small" style={{ color: '#3d4652' }}>{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</div> : null}
-                <div className="small" style={{ color: '#3d4652' }}>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</div>
-              </div>
-            )}
-            <button className="btn big full" disabled={sending} style={dark}>{sending ? t.sending : t.send}</button>
-            <div className="small" style={{ color: '#3d4652' }}>{lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</div>
-            <div className="small" style={{ color: '#3d4652', textAlign: 'center' }}>{t.noPay(d.name)}</div>
+            {error && <div className="cu-error" role="alert">{error}</div>}
+            <button className="cu-btn big full" disabled={sending}>{sending ? t.sending : t.send}</button>
+            <p className="cu-faint" style={{ margin: 0, textAlign: 'center' }}>{t.noPay(d.name)}</p>
+            <p className="cu-faint" style={{ margin: 0 }}>{lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</p>
             {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (
-              <div style={{ background: '#fff', borderRadius: 16, padding: 14, fontSize: 14 }}>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>{t.fares}</div>
-                {d.rates.fixed?.map((x) => <div key={x.label} className="row"><span className="grow">{x.label}</span><b>{x.price} €</b></div>)}
-                {d.rates.perKm > 0 && <div style={{ color: '#3d4652', marginTop: 4 }}>{t.pickup} {d.rates.pickup} € · {d.rates.perKm} € {t.km} · {t.min} {d.rates.minimum} €</div>}
+              <div className="cu-panel cu-small">
+                <div style={{ fontWeight: 600, marginBottom: 6 }}>{t.fares}</div>
+                {d.rates.fixed?.map((x) => <div key={x.label} style={{ display: 'flex', gap: 10, padding: '3px 0' }}><span style={{ flex: 1 }}>{x.label}</span><b>{x.price} €</b></div>)}
+                {d.rates.perKm > 0 && <div className="cu-muted" style={{ marginTop: 4 }}>{t.pickup} {d.rates.pickup} € · {d.rates.perKm} € {t.km} · {t.min} {d.rates.minimum} €</div>}
               </div>
             )}
           </form>
         )}
 
         {sent && (
-          <div className="col" style={{ padding: 24 }}>
-            <div style={{ width: 64, height: 64, borderRadius: 99, background: st === 'refused' ? '#ffd9d4' : 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, fontWeight: 700 }}>{st === 'refused' ? '×' : st === 'enroute' ? '→' : '✓'}</div>
-            <div style={{ fontSize: 26, fontWeight: 700 }}>{t.st[st] || st}</div>
-            <div style={{ color: '#3d4652', fontSize: 16 }}>
-              {st === 'pending' && t.pendingTxt(d.name)}
-              {st === 'accepted' && t.acceptedTxt(d.name, sent.price)}
-              {st === 'enroute' && t.enrouteTxt(d.name)}
-              {st === 'arrived' && t.arrivedTxt(d.name, car)}
-              {st === 'refused' && t.refusedTxt(d.name)}
-              {st === 'done' && t.doneTxt}
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <section className="cu-status" aria-live="polite">
+              <span className={`cu-pill ${tone}`}>{t.st[st] || st}</span>
+              <h2 className="cu-display" style={{ fontSize: 30, marginTop: 10 }}>
+                {st === 'pending' && t.pendingTxt(d.name)}
+                {st === 'accepted' && t.acceptedTxt(d.name, sent.price)}
+                {st === 'enroute' && t.enrouteTxt(d.name)}
+                {st === 'arrived' && t.arrivedTxt(d.name, car)}
+                {st === 'refused' && t.refusedTxt(d.name)}
+                {st === 'cancelled' && t.st.cancelled}
+                {st === 'done' && t.doneTxt}
+              </h2>
+              {!['refused', 'cancelled'].includes(st) && <div className="cu-steps" aria-hidden="true">{[1, 2, 3, 4].map((n) => <span key={n} className={n <= step ? 'on' : ''} />)}</div>}
+            </section>
             {st === 'enroute' && live && (
-              <div style={{ background: '#fff', borderRadius: 16, padding: 16 }}>
-                {me && <div className="num" style={{ fontSize: 26 }}>{t.away(km(me, live))}</div>}
-                <a className="btn full" style={{ ...soft, marginTop: 10 }} href={`https://www.google.com/maps/search/?api=1&query=${live.lat},${live.lon}`} target="_blank" rel="noreferrer">{t.map}</a>
+              <div className="cu-panel">
+                {me && <div className="cu-price">{t.away(km(me, live))}</div>}
+                <a className="cu-btn quiet full" style={{ marginTop: 10 }} href={`https://www.google.com/maps/search/?api=1&query=${live.lat},${live.lon}`} target="_blank" rel="noreferrer">{t.map}</a>
               </div>
             )}
-            {st === 'done' && d.googleReview && <a className="btn big full" style={dark} href={d.googleReview} target="_blank" rel="noreferrer">★ {t.review}</a>}
-            {sent.route && <div style={{ background: '#fff', borderRadius: 16, padding: '14px 16px' }}>{sent.route}<br />{sent.when}</div>}
+            {st === 'done' && d.googleReview && <a className="cu-btn big full" href={d.googleReview} target="_blank" rel="noreferrer">{t.review}</a>}
+            {sent.route && (
+              <div className="cu-panel">
+                <div className="cu-route">
+                  <span className="dot" /><span className="stop">{sent.from || sent.route}</span>
+                  {sent.to && <><span className="line" /><span /><span className="dot end" /><span className="stop">{sent.to}</span></>}
+                </div>
+                <div className="cu-muted cu-small" style={{ marginTop: 10 }}>{sent.when}</div>
+              </div>
+            )}
             {['pending', 'accepted', 'enroute'].includes(st) && <ClientTools id={sent.id} lang={lang} onCancelled={() => setSent({ ...sent, status: 'cancelled' })} />}
             {st !== 'refused' && st !== 'cancelled' && (
               <>
-                <div style={{ fontWeight: 700, marginTop: 4 }}>{t.chat(d.name)}</div>
+                <h2 className="cu-h">{t.chat(d.name)}</h2>
                 <Chat light me="client" messages={msgs} quick={t.quick} onSend={sendMsg} placeholder={t.chatPh} sendLabel={t.sendMsg} />
               </>
             )}
-            {st === 'done' && <a className="btn full" style={soft} href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
+            {st === 'done' && <a className="cu-btn quiet full" href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
             <Guide booking={sent.id} name={d.name} lang={lang} />
             <InstallApp lang={lang} />
-            <button className="btn full" onClick={again} style={soft}>{t.again}</button>
-            <a href="/client" className="btn full" style={dark}>{t.space}</a>
+            <button className="cu-btn quiet full" onClick={again}>{t.again}</button>
+            <a href="/client" className="cu-btn full">{t.space}</a>
           </div>
         )}
-        <div style={{ padding: '0 20px 24px' }}>
-          <button className="btn ghost full small" style={{ borderColor: '#c9d1db', color: '#07090b' }} onClick={share}>{t.share}</button>
-        </div>
+        <button className="cu-btn text" style={{ alignSelf: 'center' }} onClick={share}>{t.share}</button>
       </div>
     </div>
   );

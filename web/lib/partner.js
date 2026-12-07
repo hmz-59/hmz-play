@@ -76,7 +76,8 @@ export async function partnerSnapshot(uid, user) {
   const msgs = bookings.length ? must(await svc.from('booking_messages').select('*').in('booking_id', bookings.filter((b) => !['done', 'refused', 'cancelled'].includes(b.status)).map((b) => b.id)).order('created_at')) : [];
   return {
     partner: { id: p.id, name: p.name, kind: p.kind, siret: p.siret || '', address: p.address || '', billingEmail: p.billing_email || '', monthly: p.monthly_billing,
-      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled), guideOn: p.guide_on !== false, guideBlurb: p.guide_blurb || '' },
+      publicCode: p.public_code || '', qrEnabled: p.qr_enabled !== false, network: p.network_fallback !== false, account: Boolean(p.account_enabled), guideOn: p.guide_on !== false, guideBlurb: p.guide_blurb || '',
+      brand: { color: p.brand_color || '', logo: p.logo_url || '', cover: p.cover_url || '', tagline: p.tagline || '' } },
     report: { ...partnerReport(bookings, reviews, who, month), guide: guideFor(month), concierge: ccFor(month) }, lastReport: { ...partnerReport(bookings, reviews, who, prev), guide: guideFor(prev), concierge: ccFor(prev) }, aiOn,
     concierge: { on: p.concierge_on !== false, info: p.concierge_info || '', services: p.concierge_services || [], website: p.website || '', googleReview: p.google_review_url || '', bookingUrl: p.booking_url || '' },
     requests: requests.map((r) => ({ id: r.id, kind: r.kind, body: r.body, original: r.original && r.original !== r.body ? r.original : '', lang: r.lang || '', room: r.room || '', guest: r.guest_name || '', service: r.service_name || '', price: r.price != null ? Number(r.price) : null, status: r.status, reply: r.reply || '', checkin: r.checkin, checkout: r.checkout, guests: r.guests, contact: r.contact || '', amount: r.amount != null ? Number(r.amount) : null, canReply: Boolean(r.guest_token), at: r.created_at })),
@@ -85,14 +86,14 @@ export async function partnerSnapshot(uid, user) {
     drivers: links.map((l) => ({ ...who(l.driver_id), position: l.position, status: l.status, note: l.pro_note || '' })),
     bookings: bookings.map((b) => {
       const o = offers.filter((x) => x.booking_id === b.id);
-      const cur = o.find((x) => x.status === 'offered');
+      const cur = o.filter((x) => x.status === 'offered');
       return {
         id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at), from: b.from_address, to: b.to_address,
         guest: b.guest_name || '', phone: b.guest_phone || '', room: b.room || '', flight: b.flight_number || '', passengers: b.passengers, status: b.status,
         price: b.price_final ?? b.price_estimate ?? null, driver: b.driver_id ? who(b.driver_id) : null,
         payMode: b.pay_mode || 'driver', via: b.booked_via || 'desk', network: Boolean(b.network), rating: reviews.find((r) => r.booking_id === b.id)?.rating || null,
         eta: etaMin(positions.find((x) => x.booking_id === b.id), b),
-        waiting: cur ? (b.network ? 'un chauffeur du réseau' : who(cur.driver_id).name) : null, offersLeft: o.filter((x) => x.status === 'waiting').length,
+        waiting: cur.length ? (b.network ? 'les chauffeurs du réseau' : cur.length === 1 ? who(cur[0].driver_id).name : `vos ${cur.length} chauffeurs`) : null, offersLeft: o.filter((x) => x.status === 'waiting').length,
         messages: msgs.filter((m) => m.booking_id === b.id).map((m) => ({ id: m.id, sender: m.sender, body: m.body, at: m.created_at, read: Boolean(m.read_at) })),
       };
     }),
@@ -113,6 +114,15 @@ export async function partnerAct(uid, user, a) {
         qr_enabled: a.qrEnabled !== false, network_fallback: a.network !== false, account_enabled: Boolean(a.account),
         guide_on: a.guideOn !== false, guide_blurb: clean(a.guideBlurb, 120) || null,
       }).eq('id', P));
+      break;
+    }
+    case 'brand': {
+      if (!pm.is_admin) throw new Error('Réservé à l’administrateur');
+      const color = /^#[0-9a-fA-F]{6}$/.test(a.color || '') ? a.color : null;
+      const upd = { brand_color: color, tagline: clean(a.tagline, 90) || null };
+      if (a.removeLogo) upd.logo_url = null;
+      if (a.removeCover) upd.cover_url = null;
+      must(await svc.from('partners').update(upd).eq('id', P));
       break;
     }
     case 'invite': { // par le lien du chauffeur (…/r/prenom) ou son identifiant

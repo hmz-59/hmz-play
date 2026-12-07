@@ -1,0 +1,175 @@
+/* Pages des particuliers : QR d'établissement, concierge, suivi, réservation chauffeur, « Mes chauffeurs ».
+   Fond pierre froide, encre profonde, une seule couleur : celle de l'établissement (--brand). */
+.cu {
+  --paper: #f2f4f3;
+  --surface: #ffffff;
+  --ink: #14181b;
+  --ink-2: #4a535b;
+  --ink-3: #6f7880;
+  --hair: #dadfe2;
+  --hair-2: #e8ecee;
+  --ok: #1f6b4a;
+  --bad: #b3261e;
+  --brand: #1f3a33;
+  --on-brand: #ffffff;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.cu a { color: inherit; }
+.cu-wrap { max-width: 520px; margin: 0 auto; padding: 0 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+.cu-display { font-family: "Inter Tight", Inter, system-ui, sans-serif; font-weight: 300; letter-spacing: -.025em; line-height: 1.05; margin: 0; }
+.cu-h { font-family: "Inter Tight", Inter, system-ui, sans-serif; font-weight: 500; font-size: 20px; letter-spacing: -.01em; margin: 8px 0 0; }
+.cu-muted { color: var(--ink-2); }
+.cu-faint { color: var(--ink-3); font-size: 13px; }
+.cu-small { font-size: 14px; }
+
+/* La carte de l'établissement : la seule chose forte de la page */
+.cu-house { position: relative; margin: 0 -20px; padding: 18px 20px 26px; background: var(--brand); color: var(--on-brand); overflow: hidden; }
+.cu-house.has-cover { min-height: 260px; display: flex; flex-direction: column; justify-content: space-between; }
+.cu-house-cover { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.cu-house-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.05) 35%, var(--brand) 100%); }
+.cu-house > * { position: relative; }
+.cu-house-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.cu-logo { height: 40px; max-width: 160px; object-fit: contain; display: block; }
+.cu-logo-chip { background: rgba(255,255,255,.92); border-radius: 10px; padding: 6px 10px; display: inline-flex; }
+.cu-house-name { font-size: 34px; margin-top: 28px; overflow-wrap: anywhere; }
+.cu-house-tag { opacity: .86; margin-top: 8px; font-size: 15px; }
+.cu-house-rule { width: 44px; height: 2px; background: currentColor; opacity: .5; margin-top: 18px; border: 0; }
+
+/* Sélecteur de langue */
+.cu-lang { display: inline-flex; border: 1px solid currentColor; border-radius: 999px; padding: 2px; opacity: .9; }
+.cu-lang button { background: none; border: 0; color: inherit; font: inherit; font-size: 13px; font-weight: 600; padding: 4px 11px; border-radius: 999px; min-height: 30px; cursor: pointer; }
+.cu-lang button[aria-pressed="true"] { background: var(--on-brand); color: var(--brand); }
+.cu-lang.on-ink button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.cu-lang.on-paper button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* Les deux grandes portes de la page QR */
+.cu-doors { display: grid; gap: 10px; margin-top: -2px; }
+.cu-door { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; text-align: left; width: 100%; background: var(--surface); color: var(--ink); border: 1px solid var(--hair); border-radius: 16px; padding: 18px 18px; font: inherit; cursor: pointer; text-decoration: none; transition: border-color .15s ease, transform .08s ease; }
+.cu-door:hover { border-color: var(--ink-3); }
+.cu-door:active { transform: scale(.99); }
+.cu-door b { font-family: "Inter Tight", Inter, sans-serif; font-weight: 500; font-size: 20px; letter-spacing: -.01em; }
+.cu-door span { grid-column: 1; color: var(--ink-2); font-size: 14px; }
+.cu-door i { grid-row: 1 / span 2; grid-column: 2; font-style: normal; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--paper); color: var(--ink); }
+.cu-door.primary { background: var(--brand); color: var(--on-brand); border-color: transparent; }
+.cu-door.primary span { color: inherit; opacity: .82; }
+.cu-door.primary i { background: rgba(255,255,255,.14); color: inherit; }
+.cu-door svg { width: 22px; height: 22px; }
+
+/* Boutons */
+.cu-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 20px; border-radius: 14px; border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 16px; text-decoration: none; cursor: pointer; background: var(--ink); color: #fff; transition: filter .15s ease, transform .08s ease; }
+.cu-btn:hover { filter: brightness(1.12); }
+.cu-btn:active { transform: scale(.985); }
+.cu-btn:disabled { opacity: .45; pointer-events: none; }
+.cu-btn.brand { background: var(--brand); color: var(--on-brand); }
+.cu-btn.quiet { background: var(--surface); color: var(--ink); border-color: var(--hair); }
+.cu-btn.quiet:hover { filter: none; border-color: var(--ink-3); }
+.cu-btn.text { background: none; color: var(--ink-2); min-height: 44px; padding: 0 4px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.cu-btn.danger { background: var(--bad); color: #fff; }
+.cu-btn.full { width: 100%; }
+.cu-btn.big { min-height: 58px; font-size: 17px; }
+.cu-btn.sm { min-height: 40px; padding: 0 14px; font-size: 14px; border-radius: 11px; }
+.cu-back { background: none; border: 0; padding: 0; font: inherit; font-weight: 500; color: inherit; cursor: pointer; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+.cu-back svg { width: 18px; height: 18px; }
+
+/* Focus visible partout */
+.cu :focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 55%, #4d90fe); outline-offset: 2px; border-radius: 10px; }
+
+/* Surfaces */
+.cu-panel { background: var(--surface); border: 1px solid var(--hair); border-radius: 16px; padding: 16px; }
+.cu-panel.tight { padding: 12px 14px; }
+.cu-list { background: var(--surface); border: 1px solid var(--hair); border-radius: 16px; overflow: hidden; }
+.cu-list > * + * { border-top: 1px solid var(--hair-2); }
+.cu-item { padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+
+/* Champs */
+.cu .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink-2); min-width: 0; }
+.cu .field input, .cu .field select, .cu .field textarea { height: 52px; width: 100%; min-width: 0; border: 1px solid var(--hair); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 0 14px; font: inherit; font-size: 16px; transition: border-color .15s ease; }
+.cu .field textarea { height: 84px; padding: 12px 14px; resize: vertical; }
+.cu .field input:focus, .cu .field select:focus, .cu .field textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+.cu .field input::placeholder, .cu .field textarea::placeholder { color: #9aa2a9; }
+.cu-row { display: flex; gap: 10px; }
+.cu-row > .grow { flex: 1; min-width: 0; }
+.cu .check { display: flex; gap: 10px; align-items: center; font-size: 15px; min-height: 44px; color: var(--ink); font-weight: 500; }
+.cu .check input { width: 22px; height: 22px; accent-color: var(--brand); }
+.cu-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--hair-2); border-radius: 12px; padding: 4px; gap: 4px; }
+.cu-seg button { min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+.cu-seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(20,24,27,.12); }
+
+/* Suggestions d'adresse */
+.cu-suggest { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 6px; background: var(--surface); border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; box-shadow: 0 16px 40px rgba(20,24,27,.14); }
+.cu-suggest button { display: block; width: 100%; text-align: left; padding: 13px 14px; border: 0; border-bottom: 1px solid var(--hair-2); background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; min-height: 48px; cursor: pointer; }
+.cu-suggest button:last-child { border-bottom: 0; }
+.cu-suggest button:hover, .cu-suggest button:focus { background: var(--paper); }
+
+/* Itinéraire : départ et arrivée reliés par un trait */
+.cu-route { display: grid; grid-template-columns: 14px 1fr; column-gap: 12px; }
+.cu-route .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); margin-top: 7px; background: var(--surface); }
+.cu-route .dot.end { background: var(--ink); }
+.cu-route .line { width: 2px; background: var(--hair); justify-self: center; min-height: 14px; }
+.cu-route .stop { font-weight: 500; overflow-wrap: anywhere; }
+
+/* Statut de course */
+.cu-status { padding: 26px 0 4px; }
+.cu-status .cu-display { font-size: 34px; }
+.cu-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 16px; }
+.cu-steps span { height: 4px; border-radius: 4px; background: var(--hair); }
+.cu-steps span.on { background: var(--brand); }
+.cu-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--hair-2); color: var(--ink-2); }
+.cu-pill.ok { background: #e3f1ea; color: var(--ok); }
+.cu-pill.bad { background: #f8e3e1; color: var(--bad); }
+.cu-pill.wait { background: #f6ecd9; color: #7a4f00; }
+.cu-price { font-family: "Inter Tight", Inter, sans-serif; font-weight: 400; font-size: 30px; letter-spacing: -.02em; }
+.cu-avatar { width: 48px; height: 48px; border-radius: 50%; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; font-family: "Inter Tight", Inter, sans-serif; font-size: 20px; font-weight: 500; flex: none; }
+.cu-avatar.lg { width: 60px; height: 60px; font-size: 24px; }
+.cu-map { border-radius: 16px; overflow: hidden; border: 1px solid var(--hair); background: var(--hair-2); }
+.cu-map iframe { width: 100%; height: 230px; border: 0; display: block; }
+.cu-map div { font-size: 12px; color: var(--ink-3); padding: 8px 12px; background: var(--surface); }
+.cu-stars { display: flex; gap: 4px; }
+.cu-stars button { font-size: 32px; line-height: 1; background: none; border: 0; padding: 4px; cursor: pointer; color: #c9ced3; }
+.cu-stars button.on { color: #c58a12; }
+.cu-error { color: var(--bad); font-weight: 600; font-size: 15px; }
+.cu-ok { color: var(--ok); font-weight: 600; font-size: 14px; }
+
+/* Concierge */
+.cu-chat { display: flex; flex-direction: column; gap: 10px; }
+.cu-msg { max-width: 86%; padding: 11px 15px; border-radius: 18px; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cu-msg.them { align-self: flex-start; background: var(--surface); border: 1px solid var(--hair); border-bottom-left-radius: 6px; }
+.cu-msg.me { align-self: flex-end; background: var(--brand); color: var(--on-brand); border-bottom-right-radius: 6px; }
+.cu-msg.front { border-color: var(--ok); }
+.cu-msg.typing { color: var(--ink-3); }
+.cu-msg-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.cu-listen { background: none; border: 0; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 0; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
+.cu-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.cu-chip { border: 1px solid var(--hair); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 14px; cursor: pointer; min-height: 40px; }
+.cu-chip:hover { border-color: var(--ink-3); }
+.cu-composer { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(242,244,243,0) 0, var(--paper) 14px); display: flex; gap: 8px; align-items: center; }
+.cu-composer input { flex: 1; min-width: 0; height: 52px; border-radius: 26px; border: 1px solid var(--hair); background: var(--surface); color: var(--ink); padding: 0 18px; font: inherit; font-size: 16px; }
+.cu-composer input:focus { outline: none; border-color: var(--ink); }
+.cu-round { width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none; background: var(--brand); color: var(--on-brand); }
+.cu-round.soft { background: var(--surface); color: var(--ink); border: 1px solid var(--hair); }
+.cu-round.rec { background: var(--bad); color: #fff; }
+.cu-round:disabled { opacity: .4; }
+.cu-round svg { width: 22px; height: 22px; }
+
+/* Bonnes adresses */
+.cu-places { display: grid; gap: 0; }
+.cu-place { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 14px 16px; font: inherit; color: var(--ink); cursor: pointer; }
+.cu-place:hover { background: var(--paper); }
+.cu-place b { font-weight: 600; }
+.cu-place .k { color: var(--ink-3); font-size: 13px; font-weight: 400; margin-left: 6px; }
+.cu-place p { grid-column: 1; margin: 0; color: var(--ink-2); font-size: 14px; }
+.cu-place small { grid-column: 1; color: var(--ink-3); font-size: 13px; }
+.cu-place .go { grid-row: 1 / span 3; grid-column: 2; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+
+/* En-tête chauffeur (page /r) */
+.cu-driver { margin: 0 -20px; padding: 18px 20px 24px; background: var(--ink); color: #fff; }
+.cu-driver .cu-avatar { background: #fff; color: var(--ink); }
+.cu-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; font-size: 13px; color: rgba(255,255,255,.78); }
+.cu-facts span::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin-right: 7px; vertical-align: middle; opacity: .7; }
+
+@media (prefers-reduced-motion: reduce) { .cu * { transition: none !important; } }

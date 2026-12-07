@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import '../../client-ui.css';
 
 // Champ d'adresse avec suggestions (Géoplateforme IGN : adresses, gares, aéroports, hôtels…)
 export default function Address({ label, value, placeholder, onChange, required }) {
@@ -22,10 +23,9 @@ export default function Address({ label, value, placeholder, onChange, required 
       {label}
       <input required={required} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => type(e.target.value)} onFocus={() => list.length && setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} />
       {open && list.length > 0 && (
-        <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, background: '#fff', border: '1px solid #c9d1db', borderRadius: 14, marginTop: 4, overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,.12)' }}>
+        <div className="cu-suggest" role="listbox">
           {list.map((x) => (
-            <button type="button" key={x.text} onMouseDown={(e) => { e.preventDefault(); onChange(x); setOpen(false); }}
-              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', border: 'none', borderBottom: '1px solid #eef2f6', background: '#fff', color: '#07090b', fontSize: 15, minHeight: 44 }}>
+            <button type="button" role="option" aria-selected="false" key={x.text} onMouseDown={(e) => { e.preventDefault(); onChange(x); setOpen(false); }}>
               {x.text}
             </button>
           ))}

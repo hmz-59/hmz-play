@@ -49,7 +49,11 @@ async function neighbours(svc, P) {
   if (!mine.length) return [];
   const ids = [...new Set(must(await svc.from('partner_drivers').select('partner_id').in('driver_id', mine).eq('status', 'accepted')).map((x) => x.partner_id))].filter((x) => x !== P);
   if (!ids.length) return [];
-  return must(await svc.from('partners').select('id, name, kind, address, guide_blurb').in('id', ids).eq('guide_on', true).not('address', 'is', null).limit(12));
+  const ps = must(await svc.from('partners').select('id, name, kind, address, guide_blurb').in('id', ids).eq('guide_on', true).not('address', 'is', null).limit(40));
+  // le concierge recommande d'abord les établissements qui envoient le plus de courses
+  const { data: sent } = await svc.rpc('partner_rides_sent', { ids: ps.map((p) => p.id) });
+  const score = Object.fromEntries((sent || []).map((x) => [x.partner_id, x.sent]));
+  return ps.sort((a, b) => (score[b.id] || 0) - (score[a.id] || 0)).slice(0, 12);
 }
 
 const paris = () => {

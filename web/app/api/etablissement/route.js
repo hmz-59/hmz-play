@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const codeOf = (v) => clean(v, 12).toUpperCase().replace(/[^0-9A-F]/g, '');
 async function partnerByCode(code) {
   if (code.length !== 8) return null;
-  const { data } = await serviceClient().from('partners').select('id, name, kind, address, qr_enabled, concierge_on').eq('public_code', code).maybeSingle();
+  const { data } = await serviceClient().from('partners').select('id, name, kind, address, qr_enabled, concierge_on, brand_color, logo_url, cover_url, tagline').eq('public_code', code).maybeSingle();
   return data && data.qr_enabled ? data : null;
 }
 
@@ -27,7 +27,7 @@ export async function GET(req) {
   }
   const p = await partnerByCode(codeOf(q.get('code')));
   if (!p) return NextResponse.json({ error: 'Ce QR code n’est plus actif' }, { status: 404 });
-  return NextResponse.json({ name: p.name, kind: p.kind, address: p.address || '', concierge: aiOn && p.concierge_on !== false });
+  return NextResponse.json({ name: p.name, kind: p.kind, address: p.address || '', concierge: aiOn && p.concierge_on !== false, brand: { color: p.brand_color || null, logo: p.logo_url || null, cover: p.cover_url || null, tagline: p.tagline || '' } });
 }
 
 // Le client réserve lui-même : la course part aux chauffeurs de l'établissement, la réception est prévenue.

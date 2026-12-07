@@ -1,3 +1,4 @@
+import '../client-ui.css';
 // Pages des particuliers : elles s'installent comme l'appli « Mes chauffeurs », pas comme l'appli chauffeur.
 export const metadata = {
   title: { absolute: 'Mes chauffeurs' },
