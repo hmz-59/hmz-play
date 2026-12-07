@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { IMap } from './ppIcons';
+import '../app/particulier.css';
 
 // « Les bonnes adresses de votre chauffeur » : ses établissements partenaires, sur les pages client.
 export default function Guide({ booking, slug, name, lang = 'fr' }) {
@@ -16,15 +18,16 @@ export default function Guide({ booking, slug, name, lang = 'fr' }) {
   const en = lang === 'en';
   return (
     <section aria-label={en ? 'Recommended places' : 'Bonnes adresses'}>
-      <h2 className="cu-h" style={{ marginBottom: 4 }}>{en ? `${name ? `${name}’s` : 'Your driver’s'} favourite places` : `Les bonnes adresses ${name ? `de ${name}` : 'de votre chauffeur'}`}</h2>
-      <p className="cu-faint" style={{ margin: '0 0 10px' }}>{en ? 'Places your driver knows and recommends.' : 'Des lieux que votre chauffeur connaît et recommande.'}</p>
-      <div className="cu-list cu-places">
+      <h2 className="pp-h2" style={{ marginBottom: 4 }}>{en ? `${name ? `${name}’s` : 'Your driver’s'} favourite places` : `Les bonnes adresses ${name ? `de ${name}` : 'de votre chauffeur'}`}</h2>
+      <p className="pp-note" style={{ margin: '0 2px 12px' }}>{en ? 'Places your driver knows and recommends.' : 'Des lieux que votre chauffeur connaît et recommande.'}</p>
+      <div className="pp-places">
         {places.map((p) => (
-          <button key={p.id} type="button" className="cu-place" onClick={() => go(p)}>
-            <span><b>{p.name}</b><span className="k">{p.kind}</span></span>
+          <button key={p.id} type="button" className="pp-place" onClick={() => go(p)}>
+            <span className="k">{p.kind}</span>
+            <b>{p.name}</b>
             {p.blurb && <p>{p.blurb}</p>}
             <small>{p.address}</small>
-            <span className="go">{en ? 'Directions' : 'Itinéraire'}</span>
+            <span className="go"><IMap />{en ? 'Directions' : 'Itinéraire'}</span>
           </button>
         ))}
       </div>

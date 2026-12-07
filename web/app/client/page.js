@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import InstallApp from '@/components/InstallApp';
+import { brandStyle } from '@/components/brandStyle';
+import { IClose } from '@/components/ppIcons';
+import '../particulier.css';
 
 const LABEL = { pending: 'En attente de réponse', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Effectuée', refused: 'Indisponible', cancelled: 'Annulée' };
 const FINAL = ['done', 'refused', 'cancelled'];
@@ -27,71 +30,99 @@ export default function ClientSpace() {
       try { localStorage.setItem('hmz-mine', JSON.stringify(n)); } catch {}
     });
   }, []);
-  if (!mine) return <div className="cu" />;
+  if (!mine) return <div className="cu pp" style={brandStyle(null)} />;
   const weekly = mine.bookings.filter((b) => b.weekly && b.status !== 'refused').filter((b, i, a) => a.findIndex((x) => x.route === b.route && x.slug === b.slug) === i);
   const removeDriver = (slug) => { const n = { ...mine, drivers: mine.drivers.filter((x) => x.slug !== slug) }; setMine(n); try { localStorage.setItem('hmz-mine', JSON.stringify(n)); } catch {} };
   const saveMe = () => { try { localStorage.setItem('hmz-me', JSON.stringify(me)); } catch {} setEdit(false); };
   const tone = (st) => (['refused', 'cancelled'].includes(st) ? 'bad' : st === 'pending' ? 'wait' : 'ok');
+  const live = mine.bookings.filter((b) => !FINAL.includes(b.status));
+  const past = mine.bookings.filter((b) => FINAL.includes(b.status));
+  const next = live[0];
+  const first = (me.name || '').trim().split(' ')[0];
+  const priceTxt = (b) => (b.price && !['cancelled', 'refused'].includes(b.status) ? `${b.price} €${b.payMode && b.payMode !== 'driver' ? `, réglé par ${b.place || 'l’établissement'}` : ' à bord'}` : '');
+  const Ride = ({ b }) => (
+    <div className="pp-ride">
+      <b>{b.route}</b>
+      <span>{[b.when, b.driver, priceTxt(b)].filter(Boolean).join(' · ')}</span>
+      <div className="side"><span className={`cu-pill ${tone(b.status)}`}>{LABEL[b.status] || b.status}</span></div>
+      <div className="links">
+        {!FINAL.includes(b.status) && <a href={`/suivi/${b.id}`}>Suivre</a>}
+        {b.status === 'done' && <a href={`/suivi/${b.id}`}>Détails et avis</a>}
+        {b.from && b.slug && <a href={`${rebook(b)}&src=client`}>Refaire ce trajet</a>}
+      </div>
+    </div>
+  );
   return (
-    <div className="cu">
-      <div className="cu-wrap">
-        <header style={{ paddingTop: 34 }}>
-          <h1 className="cu-display" style={{ fontSize: 38 }}>Mes chauffeurs</h1>
-          <p className="cu-muted" style={{ margin: '10px 0 0' }}>Vos chauffeurs habituels en un geste, vos courses suivies en direct. Sans compte, sans mot de passe.</p>
-        </header>
-        <InstallApp />
+    <div className="cu pp" style={brandStyle(null)}>
+      <header className="pp-hero">
+        <div className="pp-hero-top"><span className="pp-kicker">Mes chauffeurs</span></div>
+        <div className="pp-status">
+          <h1>{first ? `Bonjour ${first}` : 'Bonjour'}</h1>
+          <p>Vos chauffeurs habituels en un geste, vos courses suivies en direct. Sans compte, sans mot de passe.</p>
+        </div>
+      </header>
 
+      <div className="pp-sheet short">
+        {next ? (
+          <a className="pp-next" href={`/suivi/${next.id}`} style={{ marginTop: 0 }}>
+            <small>Prochaine course · {LABEL[next.status] || next.status}</small>
+            <b>{next.route}</b>
+            <span>{[next.when, next.driver].filter(Boolean).join(' · ')}</span>
+          </a>
+        ) : null}
+
+        <h2 className="pp-h2" style={next ? undefined : { marginTop: 4 }}>Mes chauffeurs</h2>
         {mine.drivers.length === 0
-          ? <div className="cu-panel cu-muted">Scannez le QR code ou la carte NFC dans la voiture de votre chauffeur, ou ouvrez le lien qu’il vous a envoyé : il apparaîtra ici et vous pourrez le réserver à nouveau en un geste.</div>
+          ? <div className="pp-card pp-empty">Scannez le QR code ou la carte NFC dans la voiture de votre chauffeur, ou ouvrez le lien qu’il vous a envoyé : il apparaîtra ici et vous le réserverez à nouveau en un geste.</div>
           : (
-            <div className="cu-list">
+            <div className="pp-drivers">
               {mine.drivers.map((d) => (
-                <div key={d.slug} className="cu-item">
-                  <div className="cu-avatar">{d.name[0]}</div>
-                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 17 }}>{d.name}</div><div className="cu-faint">{[d.car, d.city].filter(Boolean).join(' · ')}</div></div>
-                  <a href={`/r/${d.slug}?src=client`} className="cu-btn sm">Réserver</a>
-                  <button className="cu-btn text sm" onClick={() => removeDriver(d.slug)} aria-label={`Retirer ${d.name}`}>Retirer</button>
+                <div key={d.slug} className="pp-dcard">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <span className="mono" aria-hidden="true">{d.name[0]}</span>
+                    <button className="pp-x" onClick={() => removeDriver(d.slug)} aria-label={`Retirer ${d.name}`}><IClose /></button>
+                  </div>
+                  <b>{d.name}</b>
+                  <span>{[d.car, d.city].filter(Boolean).join(' · ')}</span>
+                  <div className="row"><a href={`/r/${d.slug}?src=client`} className="cu-btn brand">Réserver</a></div>
                 </div>
               ))}
             </div>
           )}
 
         {weekly.length > 0 && <>
-          <h2 className="cu-h">Mes trajets réguliers</h2>
-          <div className="cu-list">
+          <h2 className="pp-h2">Mes trajets habituels</h2>
+          <div className="pp-rides">
             {weekly.map((b) => (
-              <div key={b.id} className="cu-item">
-                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600 }}>{b.route}</div><div className="cu-faint">Chaque semaine vers {b.time} · {b.driver}</div></div>
-                <a className="cu-btn sm" href={`${rebook(b)}&src=client`}>Refaire</a>
+              <div key={b.id} className="pp-ride">
+                <b>{b.route}</b>
+                <span>Chaque semaine vers {b.time} · {b.driver}</span>
+                <div className="side"><a className="cu-btn brand sm" href={`${rebook(b)}&src=client`}>Refaire</a></div>
               </div>
             ))}
           </div>
         </>}
 
-        {mine.bookings.length > 0 && <h2 className="cu-h">Mes réservations</h2>}
-        {mine.bookings.map((b) => (
-          <div key={b.id} className="cu-panel">
-            <span className={`cu-pill ${tone(b.status)}`}>{LABEL[b.status] || b.status}</span>
-            <div style={{ fontWeight: 600, marginTop: 8 }}>{b.when} · {b.driver}</div>
-            <div className="cu-muted cu-small">{b.route}{b.price && !['cancelled', 'refused'].includes(b.status) ? ` · ${b.price} €${b.payMode && b.payMode !== 'driver' ? `, réglé par ${b.place || 'l’établissement'}` : ' à bord'}` : ''}</div>
-            <div className="cu-row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-              {!FINAL.includes(b.status) && <a className="cu-btn sm grow" href={`/suivi/${b.id}`}>Suivre</a>}
-              {b.status === 'done' && <a className="cu-btn quiet sm grow" href={`/suivi/${b.id}`}>Détails et avis</a>}
-              {b.from && b.slug && <a className="cu-btn quiet sm grow" href={`${rebook(b)}&src=client`}>Refaire ce trajet</a>}
-            </div>
-          </div>
-        ))}
+        {live.length > 1 && <>
+          <h2 className="pp-h2">À venir</h2>
+          <div className="pp-rides">{live.slice(1).map((b) => <Ride key={b.id} b={b} />)}</div>
+        </>}
+        {past.length > 0 && <>
+          <h2 className="pp-h2">Historique</h2>
+          <div className="pp-rides">{past.map((b) => <Ride key={b.id} b={b} />)}</div>
+        </>}
 
-        <div className="cu-panel" style={{ marginTop: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><h2 className="cu-h" style={{ margin: 0, flex: 1 }}>Mes coordonnées</h2><button className="cu-btn quiet sm" onClick={() => (edit ? saveMe() : setEdit(true))}>{edit ? 'Enregistrer' : 'Modifier'}</button></div>
+        <section className="pp-card" style={{ marginTop: 10 }}>
+          <div className="pp-card-h"><b>Mes coordonnées</b><button className="cu-btn quiet sm" onClick={() => (edit ? saveMe() : setEdit(true))}>{edit ? 'Enregistrer' : 'Modifier'}</button></div>
           {edit ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+            <>
               <label className="field">Nom<input value={me.name || ''} onChange={(e) => setMe({ ...me, name: e.target.value })} autoComplete="name" /></label>
               <label className="field">Téléphone<input type="tel" value={me.phone || ''} onChange={(e) => setMe({ ...me, phone: e.target.value })} autoComplete="tel" /></label>
               <label className="field">E-mail<input type="email" value={me.email || ''} onChange={(e) => setMe({ ...me, email: e.target.value })} autoComplete="email" /></label>
-            </div>
-          ) : <div className="cu-muted cu-small" style={{ marginTop: 6 }}>{[me.name, me.phone, me.email].filter(Boolean).join(' · ') || 'Remplies automatiquement à votre première réservation.'}</div>}
-        </div>
+            </>
+          ) : <p className="pp-note" style={{ fontSize: 14 }}>{[me.name, me.phone, me.email].filter(Boolean).join(' · ') || 'Remplies automatiquement à votre première réservation.'}</p>}
+        </section>
+        <InstallApp />
       </div>
     </div>
   );

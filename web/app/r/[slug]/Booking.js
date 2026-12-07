@@ -5,6 +5,9 @@ import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
 import Guide from '@/components/Guide';
 import InstallApp from '@/components/InstallApp';
+import { brandStyle } from '@/components/brandStyle';
+import { ITrain, IPlane, IShield, ITag, ICard, IUndo, IMap } from '@/components/ppIcons';
+import '../../particulier.css';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
 const T = {
@@ -25,6 +28,11 @@ const T = {
     share: 'Recommander ce chauffeur', err: 'Pas de connexion, réessayez.',
     chat: (n) => `Écrire à ${n}`, chatPh: 'Votre message…', sendMsg: 'Envoyer', quick: ["Je suis devant l'entrée", "J'arrive", 'Pouvez-vous m’appeler ?'],
     estimate: 'Prix estimé', fixed: 'forfait', minimum: 'course minimum', confirmPrice: (n) => `${n} confirme le prix en acceptant. Paiement à bord.`,
+    pro: 'Chauffeur professionnel', taxi: 'Taxi', trip: 'Votre trajet', when: 'Quand ?', who: 'Vos coordonnées', extra: 'Passagers et options',
+    dests: [['Gare Lille Flandres', 'Gare Lille Flandres, Lille', 'train'], ['Gare Lille Europe', 'Gare Lille Europe, Lille', 'train'], ['Aéroport de Lille', 'Aéroport de Lille-Lesquin', 'plane']],
+    tPrice: 'Prix annoncé avant le départ', tPriceS: 'Le chauffeur confirme le prix en acceptant.', tPay: 'Vous payez à bord', tPayS: 'Carte ou espèces, aucun paiement en ligne.',
+    tCancel: 'Annulation simple', tCancelS: 'Gratuite jusqu’à 2 h avant la prise en charge.', tPro: 'Chauffeur professionnel', tProS: 'Carte professionnelle et véhicule assuré.',
+    dockNo: 'Prix dès que le trajet est saisi', steps: ['Envoyée', 'Confirmée', 'En route', 'Sur place'], track: 'Votre réservation',
   },
   en: {
     driver: 'Private driver', direct: 'Direct booking', onboard: 'Pay on board', noapp: 'No app needed',
@@ -43,6 +51,11 @@ const T = {
     share: 'Recommend this driver', err: 'No connection, please retry.',
     chat: (n) => `Message ${n}`, chatPh: 'Your message…', sendMsg: 'Send', quick: ["I'm at the entrance", "I'm coming", 'Can you call me?'],
     estimate: 'Estimated price', fixed: 'flat rate', minimum: 'minimum fare', confirmPrice: (n) => `${n} confirms the price when accepting. Pay on board.`,
+    pro: 'Professional driver', taxi: 'Taxi', trip: 'Your trip', when: 'When?', who: 'Your details', extra: 'Passengers and options',
+    dests: [['Lille Flandres station', 'Gare Lille Flandres, Lille', 'train'], ['Lille Europe station', 'Gare Lille Europe, Lille', 'train'], ['Lille airport', 'Aéroport de Lille-Lesquin', 'plane']],
+    tPrice: 'Price shown upfront', tPriceS: 'Your driver confirms the price when accepting.', tPay: 'Pay on board', tPayS: 'Card or cash, no online payment.',
+    tCancel: 'Easy cancellation', tCancelS: 'Free up to 2 hours before pick-up.', tPro: 'Professional driver', tProS: 'Licensed driver, insured vehicle.',
+    dockNo: 'Price as soon as your trip is set', steps: ['Sent', 'Confirmed', 'On the way', 'Arrived'], track: 'Your booking',
   },
 };
 
@@ -184,122 +197,165 @@ export default function Booking({ d }) {
   };
   const st = sent?.status;
   const step = { pending: 1, accepted: 2, enroute: 3, arrived: 4, done: 4 }[st] || 0;
-  const tone = st === 'refused' || st === 'cancelled' ? 'bad' : st === 'pending' ? 'wait' : 'ok';
+
+  const Q = { train: ITrain, plane: IPlane };
+  const pickTo = (to) => { setF((v) => ({ ...v, to })); setGeo((g) => ({ ...g, to: null })); };
+  const LangSw = () => (
+    <div className="cu-lang" role="group" aria-label="Langue / Language">
+      <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
+      <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
+    </div>
+  );
+  const statusText = st === 'pending' ? t.pendingTxt(d.name) : st === 'accepted' ? t.acceptedTxt(d.name, sent?.price) : st === 'enroute' ? t.enrouteTxt(d.name)
+    : st === 'arrived' ? t.arrivedTxt(d.name, car) : st === 'refused' ? t.refusedTxt(d.name) : st === 'done' ? t.doneTxt : '';
 
   return (
-    <div className="cu" lang={lang}>
-      <div className="cu-wrap">
-        <header className="cu-driver">
-          <div className="cu-house-top">
-            <span className="cu-small" style={{ opacity: 0.7 }}>{t.driver}</span>
-            <div className="cu-lang on-ink" role="group" aria-label="Langue / Language">
-              <button type="button" aria-pressed={lang === 'fr'} onClick={() => setLang('fr')}>FR</button>
-              <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
+    <div className="cu pp" lang={lang} style={brandStyle(null)}>
+      <header className="pp-hero">
+        <div className="pp-hero-top"><span className="pp-kicker">{d.taxi ? t.taxi : t.driver}</span><LangSw /></div>
+        {!sent ? (
+          <>
+            <div className="pp-who">
+              <span className="pp-mono" aria-hidden="true">{d.name[0]}</span>
+              <div style={{ minWidth: 0 }}>
+                <h1 className="pp-name">{d.name}</h1>
+                {(car || d.city) && <div className="pp-sub">{[car, d.city].filter(Boolean).join(' · ')}</div>}
+              </div>
             </div>
-          </div>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 20 }}>
-            <div className="cu-avatar lg">{d.name[0]}</div>
-            <div style={{ minWidth: 0 }}>
-              <h1 className="cu-display" style={{ fontSize: 30 }}>{d.name}</h1>
-              <div className="cu-small" style={{ opacity: 0.75, marginTop: 4 }}>{[car, d.city].filter(Boolean).join(' · ')}</div>
+            <div className="pp-badges">
+              <span className="pp-badge"><IShield />{t.pro}</span>
+              <span className="pp-badge"><ICard />{t.onboard}</span>
+              <span className="pp-badge">{t.noapp}</span>
             </div>
+          </>
+        ) : (
+          <div className="pp-status" aria-live="polite">
+            <div className="pp-kicker" style={{ marginBottom: 8 }}>{t.track} · {d.name}</div>
+            <h1>{t.st[st] || st}</h1>
+            {statusText && <p>{statusText}</p>}
+            {!['refused', 'cancelled'].includes(st) && <div className="pp-track" aria-hidden="true">{t.steps.map((l, i) => <div key={l} className={i + 1 <= step ? 'on' : ''}>{l}</div>)}</div>}
           </div>
-          <div className="cu-facts"><span>{t.direct}</span><span>{t.onboard}</span><span>{t.noapp}</span></div>
-        </header>
+        )}
+      </header>
 
-        {!sent && (
-          <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h2 className="cu-h">{t.title}</h2>
-            <Address required label={t.from} value={f.from} placeholder={t.fromPh} onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
-            <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
+      {!sent && (
+        <form className="pp-sheet" onSubmit={submit}>
+          <section className="pp-card first">
+            <div className="pp-card-h"><span className="n">1</span><b>{t.trip}</b></div>
+            <div className="pp-legs">
+              <div className="rail" aria-hidden="true"><i /><span /><i className="end" /></div>
+              <div className="stack">
+                <Address required label={t.from} value={f.from} placeholder={t.fromPh} onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
+                <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
+              </div>
+            </div>
+            <div className="pp-quick">
+              {t.dests.map(([l, to, k]) => { const I = Q[k]; return <button key={l} type="button" aria-pressed={f.to === to} onClick={() => pickTo(to)}><I />{l}</button>; })}
+            </div>
+          </section>
+
+          <section className="pp-card">
+            <div className="pp-card-h"><span className="n">2</span><b>{t.when}</b></div>
             <div className="cu-row">
               <label className="field grow">{t.day}<input required type="date" value={f.date} min={todayStr()} onChange={set('date')} /></label>
               <label className="field grow">{t.hour}<input required type="time" value={f.time} onChange={set('time')} /></label>
             </div>
-            {est && (
-              <div className="cu-panel" aria-live="polite">
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-                  <span style={{ fontWeight: 600, flex: 1 }}>{t.estimate}</span>
-                  <span className="cu-price">{est.price} €</span>
-                </div>
-                <div className="cu-faint">
-                  {est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}
-                </div>
-                {est.detail?.booking ? <div className="cu-faint">{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</div> : null}
-                <div className="cu-faint" style={{ marginTop: 6 }}>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</div>
-              </div>
-            )}
-            <label className="field">{t.name}<input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
-            <div className="cu-row">
-              <label className="field grow">{t.phone}<input required type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></label>
-              <label className="field" style={{ width: 112 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
-            </div>
-            <label className="field">{t.email}<input type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
-            <label className="field">{t.flight}<input value={f.flight} onChange={set('flight')} placeholder="AF1234 / TGV 7012" /></label>
-            {f.flight && <div className="cu-faint" style={{ marginTop: -6 }}>{t.flightHelp}</div>}
-            <label className="check"><input type="checkbox" checked={f.weekly} onChange={set('weekly')} />{t.weekly}</label>
-            <label className="field">{t.note}<textarea value={f.note} onChange={set('note')} placeholder={t.notePh} /></label>
-            {error && <div className="cu-error" role="alert">{error}</div>}
-            <button className="cu-btn big full" disabled={sending}>{sending ? t.sending : t.send}</button>
-            <p className="cu-faint" style={{ margin: 0, textAlign: 'center' }}>{t.noPay(d.name)}</p>
-            <p className="cu-faint" style={{ margin: 0 }}>{lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</p>
-            {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (
-              <div className="cu-panel cu-small">
-                <div style={{ fontWeight: 600, marginBottom: 6 }}>{t.fares}</div>
-                {d.rates.fixed?.map((x) => <div key={x.label} style={{ display: 'flex', gap: 10, padding: '3px 0' }}><span style={{ flex: 1 }}>{x.label}</span><b>{x.price} €</b></div>)}
-                {d.rates.perKm > 0 && <div className="cu-muted" style={{ marginTop: 4 }}>{t.pickup} {d.rates.pickup} € · {d.rates.perKm} € {t.km} · {t.min} {d.rates.minimum} €</div>}
-              </div>
-            )}
-          </form>
-        )}
+          </section>
 
-        {sent && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <section className="cu-status" aria-live="polite">
-              <span className={`cu-pill ${tone}`}>{t.st[st] || st}</span>
-              <h2 className="cu-display" style={{ fontSize: 30, marginTop: 10 }}>
-                {st === 'pending' && t.pendingTxt(d.name)}
-                {st === 'accepted' && t.acceptedTxt(d.name, sent.price)}
-                {st === 'enroute' && t.enrouteTxt(d.name)}
-                {st === 'arrived' && t.arrivedTxt(d.name, car)}
-                {st === 'refused' && t.refusedTxt(d.name)}
-                {st === 'cancelled' && t.st.cancelled}
-                {st === 'done' && t.doneTxt}
-              </h2>
-              {!['refused', 'cancelled'].includes(st) && <div className="cu-steps" aria-hidden="true">{[1, 2, 3, 4].map((n) => <span key={n} className={n <= step ? 'on' : ''} />)}</div>}
+          {est && (
+            <div className="pp-price" aria-live="polite">
+              <div className="l">
+                <b>{t.estimate}</b>
+                <small>{est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}</small>
+                {est.detail?.booking ? <small>{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</small> : null}
+                <small>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</small>
+              </div>
+              <span className="v">{est.price} €</span>
+            </div>
+          )}
+
+          <section className="pp-card">
+            <div className="pp-card-h"><span className="n">3</span><b>{t.extra}</b></div>
+            <div className="cu-row">
+              <label className="field" style={{ width: 120 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
+              <label className="field grow">{t.flight}<input value={f.flight} onChange={set('flight')} placeholder="AF1234 / TGV 7012" /></label>
+            </div>
+            {f.flight && <p className="pp-note">{t.flightHelp}</p>}
+            <label className="field">{t.note}<textarea value={f.note} onChange={set('note')} placeholder={t.notePh} /></label>
+            <label className="check"><input type="checkbox" checked={f.weekly} onChange={set('weekly')} />{t.weekly}</label>
+          </section>
+
+          <section className="pp-card">
+            <div className="pp-card-h"><span className="n">4</span><b>{t.who}</b></div>
+            <label className="field">{t.name}<input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
+            <label className="field">{t.phone}<input required type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></label>
+            <label className="field">{t.email}<input type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
+          </section>
+
+          <ul className="pp-trust">
+            <li><span className="ico"><ITag /></span><span><b>{t.tPrice}</b>{t.tPriceS}</span></li>
+            <li><span className="ico"><ICard /></span><span><b>{t.tPay}</b>{t.tPayS}</span></li>
+            <li><span className="ico"><IUndo /></span><span><b>{t.tCancel}</b>{t.tCancelS}</span></li>
+            <li><span className="ico"><IShield /></span><span><b>{t.tPro}</b>{t.tProS}</span></li>
+          </ul>
+
+          {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (
+            <section className="pp-card">
+              <div className="pp-card-h"><b>{t.fares}</b></div>
+              {d.rates.fixed?.map((x) => <div key={x.label} style={{ display: 'flex', gap: 10 }}><span style={{ flex: 1 }}>{x.label}</span><b>{x.price} €</b></div>)}
+              {d.rates.perKm > 0 && <p className="pp-note">{t.pickup} {d.rates.pickup} € · {d.rates.perKm} € {t.km} · {t.min} {d.rates.minimum} €</p>}
             </section>
-            {st === 'enroute' && live && (
-              <div className="cu-panel">
-                {me && <div className="cu-price">{t.away(km(me, live))}</div>}
-                <a className="cu-btn quiet full" style={{ marginTop: 10 }} href={`https://www.google.com/maps/search/?api=1&query=${live.lat},${live.lon}`} target="_blank" rel="noreferrer">{t.map}</a>
-              </div>
-            )}
-            {st === 'done' && d.googleReview && <a className="cu-btn big full" href={d.googleReview} target="_blank" rel="noreferrer">{t.review}</a>}
-            {sent.route && (
-              <div className="cu-panel">
-                <div className="cu-route">
-                  <span className="dot" /><span className="stop">{sent.from || sent.route}</span>
-                  {sent.to && <><span className="line" /><span /><span className="dot end" /><span className="stop">{sent.to}</span></>}
-                </div>
-                <div className="cu-muted cu-small" style={{ marginTop: 10 }}>{sent.when}</div>
-              </div>
-            )}
-            {['pending', 'accepted', 'enroute'].includes(st) && <ClientTools id={sent.id} lang={lang} onCancelled={() => setSent({ ...sent, status: 'cancelled' })} />}
-            {st !== 'refused' && st !== 'cancelled' && (
-              <>
-                <h2 className="cu-h">{t.chat(d.name)}</h2>
-                <Chat light me="client" messages={msgs} quick={t.quick} onSend={sendMsg} placeholder={t.chatPh} sendLabel={t.sendMsg} />
-              </>
-            )}
-            {st === 'done' && <a className="cu-btn quiet full" href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
-            <Guide booking={sent.id} name={d.name} lang={lang} />
-            <InstallApp lang={lang} />
-            <button className="cu-btn quiet full" onClick={again}>{t.again}</button>
-            <a href="/client" className="cu-btn full">{t.space}</a>
+          )}
+
+          {error && <div className="cu-error" role="alert">{error}</div>}
+          <p className="pp-note" style={{ textAlign: 'center' }}>{t.noPay(d.name)} {lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</p>
+          <button type="button" className="cu-btn text" style={{ alignSelf: 'center' }} onClick={share}>{t.share}</button>
+
+          <div className="pp-dock">
+            <div className="pp-dock-in">
+              <div className="sum">{est ? <><b>{est.price} €</b><small>{t.estimate}</small></> : <small style={{ display: 'block', maxWidth: 120 }}>{t.dockNo}</small>}</div>
+              <button className="cu-btn brand" disabled={sending}>{sending ? t.sending : t.send}</button>
+            </div>
           </div>
-        )}
-        <button className="cu-btn text" style={{ alignSelf: 'center' }} onClick={share}>{t.share}</button>
-      </div>
+        </form>
+      )}
+
+      {sent && (
+        <div className="pp-sheet short">
+          {sent.route && (
+            <section className="pp-card first">
+              <div className="pp-legs">
+                <div className="rail" aria-hidden="true" style={{ paddingTop: 6 }}><i /><span style={{ minHeight: 22 }} /><i className="end" /></div>
+                <div className="stack" style={{ gap: 18 }}>
+                  <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{sent.from || sent.route}</div>
+                  {sent.to && <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{sent.to}</div>}
+                </div>
+              </div>
+              <p className="pp-note">{sent.when}{sent.price ? ` · ${sent.price} €, ${lang === 'en' ? 'paid on board' : 'à régler à bord'}` : ''}</p>
+            </section>
+          )}
+          {st === 'enroute' && live && (
+            <section className="pp-card">
+              {me && <div className="pp-serif" style={{ fontSize: 26 }}>{t.away(km(me, live))}</div>}
+              <a className="cu-btn quiet full" href={`https://www.google.com/maps/search/?api=1&query=${live.lat},${live.lon}`} target="_blank" rel="noreferrer"><IMap />{t.map}</a>
+            </section>
+          )}
+          {st === 'done' && d.googleReview && <a className="cu-btn brand big full" href={d.googleReview} target="_blank" rel="noreferrer">{t.review}</a>}
+          {['pending', 'accepted', 'enroute'].includes(st) && <ClientTools id={sent.id} lang={lang} onCancelled={() => setSent({ ...sent, status: 'cancelled' })} />}
+          {st !== 'refused' && st !== 'cancelled' && (
+            <>
+              <h2 className="pp-h2">{t.chat(d.name)}</h2>
+              <Chat light me="client" messages={msgs} quick={t.quick} onSend={sendMsg} placeholder={t.chatPh} sendLabel={t.sendMsg} />
+            </>
+          )}
+          {st === 'done' && <a className="cu-btn quiet full" href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
+          <Guide booking={sent.id} name={d.name} lang={lang} />
+          <InstallApp lang={lang} />
+          <button className="cu-btn brand full" onClick={again}>{t.again}</button>
+          <a href="/client" className="cu-btn quiet full">{t.space}</a>
+          <button className="cu-btn text" style={{ alignSelf: 'center' }} onClick={share}>{t.share}</button>
+        </div>
+      )}
     </div>
   );
 }

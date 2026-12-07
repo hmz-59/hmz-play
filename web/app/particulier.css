@@ -1,0 +1,142 @@
+/* Pages des particuliers (réservation chauffeur, suivi, « Mes chauffeurs »), version premium.
+   Même langage que la page QR : pierre chaude, cartes blanches à filets fins, titres en serif,
+   une seule couleur d'accent (--brand, vert bouteille par défaut). */
+.cu, .pp {
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --stone: #f4f3f0; --card: #ffffff; --edge: #ebe9e4; --field: #faf9f7; --field-edge: #e3e0d9;
+}
+.pp { background: var(--stone); min-height: 100dvh; color: var(--ink); }
+.pp .field input, .pp .field select, .pp .field textarea { background: var(--field); border-color: var(--field-edge); }
+.pp-serif { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; }
+
+/* En-tête : chauffeur, établissement ou espace client */
+.pp-hero { position: relative; overflow: hidden; padding: calc(16px + env(safe-area-inset-top)) 22px 58px; color: var(--on-brand);
+  background: radial-gradient(120% 100% at 90% 0%, color-mix(in srgb, var(--brand) 72%, #fff) 0%, var(--brand) 52%, color-mix(in srgb, var(--brand) 78%, #000) 100%); }
+.pp-hero::after { content: ""; position: absolute; inset: auto -60px -120px auto; width: 280px; height: 280px; border-radius: 50%; border: 1px solid currentColor; opacity: .08; pointer-events: none; }
+.pp-hero > * { position: relative; z-index: 1; }
+.pp-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.pp-kicker { font-size: 13px; opacity: .82; letter-spacing: .01em; }
+.pp-hero .cu-lang button[aria-pressed="true"] { background: var(--on-brand); color: var(--brand); }
+.pp-who { display: flex; align-items: center; gap: 16px; margin-top: 26px; }
+.pp-mono { width: 68px; height: 68px; border-radius: 22px; background: #fff; color: var(--brand); display: grid; place-items: center; font-family: var(--serif); font-size: 34px; flex: none; box-shadow: 0 10px 26px rgba(0,0,0,.18); overflow: hidden; }
+.pp-mono img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+.pp-mono.sm { width: 44px; height: 44px; border-radius: 14px; font-size: 22px; box-shadow: none; }
+.pp-name { font-family: var(--serif); font-weight: 400; font-size: clamp(32px, 8.5vw, 42px); line-height: 1.04; margin: 0; overflow-wrap: anywhere; }
+.pp-sub { margin-top: 6px; font-size: 15px; opacity: .85; }
+.pp-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.pp-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 550; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,.14); }
+.pp-badge svg { width: 15px; height: 15px; }
+
+/* Feuille blanche qui chevauche l'en-tête */
+.pp-sheet { position: relative; z-index: 2; max-width: 560px; margin: -30px auto 0; padding: 18px 16px calc(120px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.pp-sheet.short { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+.pp-card { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(20,24,27,.03); }
+.pp-card.first { box-shadow: 0 -10px 30px rgba(0,0,0,.06), 0 1px 2px rgba(20,24,27,.03); }
+.pp-card-h { display: flex; align-items: center; gap: 10px; }
+.pp-card-h b { font-size: 16px; font-weight: 650; flex: 1; }
+.pp-card-h .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--brand) 12%, #fff); color: var(--brand); flex: none; }
+.pp-h2 { font-family: var(--serif); font-weight: 400; font-size: 24px; letter-spacing: -.01em; margin: 14px 2px 0; }
+.pp-note { font-size: 13px; color: var(--ink-3); margin: 0; }
+
+/* Trajet : départ et arrivée reliés */
+.pp-legs { display: grid; grid-template-columns: 18px 1fr; column-gap: 12px; }
+.pp-legs .rail { display: flex; flex-direction: column; align-items: center; padding-top: 36px; }
+.pp-legs .rail i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--brand); background: #fff; flex: none; }
+.pp-legs .rail i.end { background: var(--brand); }
+.pp-legs .rail span { width: 2px; flex: 1; min-height: 50px; background: repeating-linear-gradient(180deg, var(--field-edge) 0 4px, transparent 4px 8px); margin: 4px 0; }
+.pp-legs .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pp-quick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+.pp-quick::-webkit-scrollbar { display: none; }
+.pp-quick button { flex: none; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--field-edge); background: var(--field); color: var(--ink); border-radius: 999px; padding: 8px 13px; font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; min-height: 40px; }
+.pp-quick button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: transparent; }
+.pp-quick svg { width: 17px; height: 17px; }
+
+/* Prix */
+.pp-price { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 22px; background: color-mix(in srgb, var(--brand) 7%, #fff); border: 1px solid color-mix(in srgb, var(--brand) 18%, #fff); }
+.pp-price .v { font-family: var(--serif); font-size: 38px; line-height: 1; color: var(--brand); }
+.pp-price .l { flex: 1; min-width: 0; }
+.pp-price .l b { display: block; font-size: 15px; }
+.pp-price .l small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+
+/* Rassurances */
+.pp-trust { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.pp-trust li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; font-size: 14px; color: var(--ink-2); }
+.pp-trust li b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; }
+.pp-trust .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--brand) 10%, #fff); color: var(--brand); }
+.pp-trust .ico svg { width: 18px; height: 18px; }
+
+/* Barre d'action fixe en bas */
+.pp-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.94); backdrop-filter: blur(16px); border-top: 1px solid var(--edge); }
+.pp-dock-in { max-width: 528px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+.pp-dock .sum { flex: none; min-width: 0; }
+.pp-dock .sum b { display: block; font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1.1; }
+.pp-dock .sum small { font-size: 12px; color: var(--ink-3); }
+.pp-dock .cu-btn { flex: 1; min-height: 54px; border-radius: 16px; }
+
+/* Suivi : statut et étapes nommées */
+.pp-status { margin-top: 28px; }
+.pp-status h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(32px, 8.5vw, 42px); line-height: 1.05; margin: 0; }
+.pp-status p { margin: 10px 0 0; font-size: 15px; opacity: .88; max-width: 34ch; }
+.pp-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 22px; }
+.pp-track div { display: flex; flex-direction: column; gap: 7px; font-size: 12px; opacity: .55; }
+.pp-track div::before { content: ""; height: 4px; border-radius: 4px; background: currentColor; opacity: .35; }
+.pp-track div.on { opacity: 1; font-weight: 600; }
+.pp-track div.on::before { opacity: 1; }
+.pp-live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.16); }
+.pp-live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pp-pulse 1.6s ease-in-out infinite; }
+@keyframes pp-pulse { 50% { opacity: .25; } }
+
+/* Chauffeur dans le suivi */
+.pp-driver { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+.pp-driver .who b { display: block; font-size: 18px; font-weight: 650; }
+.pp-driver .who span { font-size: 14px; color: var(--ink-2); }
+.pp-driver .amount { text-align: right; }
+.pp-driver .amount b { display: block; font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1; }
+.pp-driver .amount small { font-size: 12px; color: var(--ink-3); }
+.pp-plate { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 7px; background: var(--field); border: 1px solid var(--field-edge); color: var(--ink); }
+.pp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pp-actions .cu-btn { min-height: 48px; border-radius: 14px; }
+
+/* Listes « Mes chauffeurs » */
+.pp-drivers { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; scroll-snap-type: x mandatory; }
+.pp-drivers::-webkit-scrollbar { display: none; }
+.pp-dcard { flex: none; width: 210px; scroll-snap-align: start; background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pp-dcard .mono { width: 48px; height: 48px; border-radius: 15px; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; font-family: var(--serif); font-size: 24px; }
+.pp-dcard b { font-size: 17px; font-weight: 650; }
+.pp-dcard span { font-size: 13px; color: var(--ink-3); min-height: 18px; }
+.pp-dcard .row { display: flex; gap: 6px; margin-top: auto; }
+.pp-dcard .row .cu-btn { flex: 1; min-height: 42px; border-radius: 12px; font-size: 15px; }
+.pp-rides { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; overflow: hidden; }
+.pp-ride { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 15px 16px; align-items: center; }
+.pp-ride + .pp-ride { border-top: 1px solid #f0eee9; }
+.pp-ride b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.pp-ride span { font-size: 13px; color: var(--ink-3); }
+.pp-ride .side { grid-row: 1 / span 2; grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.pp-ride .links { grid-column: 1 / -1; display: flex; gap: 14px; margin-top: 6px; }
+.pp-ride .links a { font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: none; }
+.pp-next { background: var(--brand); color: var(--on-brand); border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; box-shadow: 0 14px 30px color-mix(in srgb, var(--brand) 30%, transparent); }
+.pp-next small { font-size: 13px; opacity: .8; }
+.pp-next b { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 1.15; }
+.pp-next span { font-size: 14px; opacity: .88; }
+.pp-empty { text-align: left; color: var(--ink-2); font-size: 15px; }
+
+/* Bonnes adresses et installation */
+.pp-places { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; scroll-snap-type: x mandatory; }
+.pp-places::-webkit-scrollbar { display: none; }
+.pp-place { flex: none; width: 236px; scroll-snap-align: start; text-align: left; background: var(--card); border: 1px solid var(--edge); border-radius: 20px; padding: 16px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.pp-place .k { font-size: 12px; font-weight: 600; color: var(--brand); }
+.pp-place b { font-family: var(--serif); font-weight: 400; font-size: 20px; line-height: 1.15; }
+.pp-place p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.pp-place small { font-size: 13px; color: var(--ink-3); }
+.pp-place .go { margin-top: auto; padding-top: 8px; font-size: 14px; font-weight: 600; color: var(--brand); display: inline-flex; align-items: center; gap: 6px; }
+.pp-place .go svg { width: 16px; height: 16px; }
+.pp-install { background: var(--card); border: 1px solid var(--edge); border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.pp-install-top { display: flex; gap: 14px; align-items: center; }
+.pp-install-top img { width: 48px; height: 48px; border-radius: 14px; flex: none; }
+.pp-install-top b { display: block; font-size: 16px; font-weight: 650; }
+.pp-install-top span { font-size: 14px; color: var(--ink-2); }
+.pp-x { background: none; border: 0; width: 40px; height: 40px; border-radius: 12px; color: var(--ink-3); cursor: pointer; display: grid; place-items: center; flex: none; }
+.pp-x svg { width: 18px; height: 18px; }
+
+@media (min-width: 640px) { .pp-hero { padding-left: max(22px, calc(50% - 258px)); padding-right: max(22px, calc(50% - 258px)); } }
+@media (prefers-reduced-motion: reduce) { .pp-live i { animation: none; } }
