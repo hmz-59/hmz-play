@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import InstallApp from '@/components/InstallApp';
+import AddressBook from '@/components/AddressBook';
 import { brandStyle } from '@/components/brandStyle';
 import { IClose } from '@/components/ppIcons';
 import '../particulier.css';
@@ -71,7 +72,9 @@ export default function ClientSpace() {
           </a>
         ) : null}
 
-        <h2 className="pp-h2" style={next ? undefined : { marginTop: 4 }}>Mes chauffeurs</h2>
+        <AddressBook driver={mine.drivers[0]?.slug} />
+
+        <h2 className="pp-h2">Mes chauffeurs</h2>
         {mine.drivers.length === 0
           ? <div className="pp-card pp-empty">Scannez le QR code ou la carte NFC dans la voiture de votre chauffeur, ou ouvrez le lien qu’il vous a envoyé : il apparaîtra ici et vous le réserverez à nouveau en un geste.</div>
           : (

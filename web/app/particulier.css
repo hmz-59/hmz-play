@@ -145,3 +145,25 @@
 .pp-hero.photo { color: #fff; background-size: cover; background-position: center; }
 .pp-hero.photo::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(8,10,12,.55) 0%, rgba(8,10,12,.2) 40%, rgba(8,10,12,.82) 100%); }
 .pp-hero.photo::after { display: none; }
+
+/* Le carnet d'adresses : grandes cartes photo qu'on fait défiler */
+.ab { display: flex; flex-direction: column; gap: 12px; }
+.ab-head p { margin: 4px 0 0; color: #5d656d; font-size: 14.5px; }
+.ab-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 82%; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 2px 20px 16px; scrollbar-width: none; }
+.ab-rail::-webkit-scrollbar { display: none; }
+.ab-rail:has(> :only-child) { grid-auto-columns: 100%; }
+.ab-card { scroll-snap-align: start; background: #fff; border: 1px solid #ebe9e4; border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 40px -30px rgba(20,24,27,.55); }
+.ab-photo { position: relative; height: 200px; background-size: cover; background-position: center; }
+.ab-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 40%, rgba(0,0,0,.18) 100%); }
+.ab-photo.plain::after { background: radial-gradient(120% 90% at 85% 0%, rgba(255,255,255,.22), transparent 60%); }
+.ab-initial { position: absolute; right: 14px; bottom: -34px; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-size: 160px; line-height: 1; color: #fff; opacity: .16; }
+.ab-kind { position: absolute; z-index: 1; top: 12px; left: 12px; font-size: 12px; font-weight: 600; color: #14181b; background: rgba(255,255,255,.92); border-radius: 999px; padding: 5px 10px; }
+.ab-logo { position: absolute; z-index: 1; left: 14px; bottom: -22px; width: 48px; height: 48px; border-radius: 14px; background: #fff; display: grid; place-items: center; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+.ab-logo img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.ab-body { padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.ab-photo:has(.ab-logo) + .ab-body { padding-top: 30px; }
+.ab-name { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 400; font-size: 24px; line-height: 1.12; }
+.ab-blurb { margin: 0; color: #3f474e; font-size: 14.5px; line-height: 1.45; }
+.ab-addr { color: #8a9097; font-size: 13px; }
+.ab-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
+.ab-actions .cu-btn { flex: 1; }
