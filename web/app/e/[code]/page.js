@@ -62,7 +62,6 @@ export default function Etablissement() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return setP({ dead: true });
       setP(j); setF((v) => ({ ...v, from: j.address || '', name: me.name || '', phone: me.phone || '' }));
-      if (!j.concierge) setMode('car');
     }).catch(() => setP({ dead: true }));
   }, [code]);
   useEffect(() => { if (typeof window !== 'undefined') window.scrollTo(0, 0); }, [mode]);
@@ -107,9 +106,7 @@ export default function Etablissement() {
   ) : (
     <header className="cu-house" style={{ paddingBottom: 18 }}>
       <div className="cu-house-top">
-        {p.concierge
-          ? <button type="button" className="cu-back" onClick={() => setMode('home')}><IconBack />{t.back}</button>
-          : (logo ? <span className="cu-logo-chip"><img className="cu-logo" src={logo} alt={p.name} style={{ height: 30 }} /></span> : <span />)}
+        <button type="button" className="cu-back" onClick={() => setMode('home')}><IconBack />{t.back}</button>
         <Lang lang={lang} setLang={setLang} />
       </div>
       <div className="cu-display" style={{ fontSize: 26, marginTop: 14 }}>{mode === 'chat' ? t.concierge : t.title}</div>
@@ -127,9 +124,11 @@ export default function Etablissement() {
             <button type="button" className="cu-door primary" onClick={() => setMode('car')}>
               <b>{t.carT}</b><span>{t.carS}</span><i><IconCar /></i>
             </button>
-            <button type="button" className="cu-door" onClick={() => setMode('chat')}>
-              <b>{t.askT}</b><span>{t.askS}</span><i><IconChat /></i>
-            </button>
+            {p.concierge && (
+              <button type="button" className="cu-door" onClick={() => setMode('chat')}>
+                <b>{t.askT}</b><span>{t.askS}</span><i><IconChat /></i>
+              </button>
+            )}
           </nav>
         )}
 
