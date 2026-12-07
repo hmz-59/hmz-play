@@ -167,3 +167,5 @@
 .ab-addr { color: #8a9097; font-size: 13px; }
 .ab-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
 .ab-actions .cu-btn { flex: 1; }
+.ab-actions .cu-btn { white-space: nowrap; }
+.ab:first-child { margin-top: 6px; }

@@ -32,7 +32,7 @@ export default function AddressBook({ driver }) {
                 <small className="ab-addr">{p.address}</small>
                 <div className="ab-actions">
                   {driver
-                    ? <a className="cu-btn brand sm" href={`/r/${driver}?to=${encodeURIComponent(p.address)}&src=carnet`} onClick={() => hit(p)}>Y aller en voiture</a>
+                    ? <a className="cu-btn brand sm" href={`/r/${driver}?to=${encodeURIComponent(p.address)}&src=carnet`} onClick={() => hit(p)}>Y aller</a>
                     : null}
                   <a className="cu-btn quiet sm" href={maps(p)} target="_blank" rel="noopener" onClick={() => hit(p)}>Itinéraire</a>
                 </div>
