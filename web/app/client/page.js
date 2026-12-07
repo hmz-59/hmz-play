@@ -1,5 +1,4 @@
 'use client';
-import CarArt from '@/components/CarArt';
 import { useEffect, useState } from 'react';
 import InstallApp from '@/components/InstallApp';
 import { brandStyle } from '@/components/brandStyle';
@@ -76,25 +75,17 @@ export default function ClientSpace() {
         {mine.drivers.length === 0
           ? <div className="pp-card pp-empty">Scannez le QR code ou la carte NFC dans la voiture de votre chauffeur, ou ouvrez le lien qu’il vous a envoyé : il apparaîtra ici et vous le réserverez à nouveau en un geste.</div>
           : (
-            <div className="pp-garage">
-              {mine.drivers.map((d, i) => (
-                <article key={d.slug} className="pp-gcard">
-                  <div className="pp-gstage">
-                    <span className="pp-gname-bg" aria-hidden="true">{d.name}</span>
-                    <CarArt color={d.color} seats={d.seats} id={`car${i}`} />
-                    <button className="pp-x pp-gx" onClick={() => removeDriver(d.slug)} aria-label={`Retirer ${d.name}`}><IClose /></button>
+            <div className="pp-drivers">
+              {mine.drivers.map((d) => (
+                <div key={d.slug} className="pp-dcard">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <span className="mono" aria-hidden="true">{d.name[0]}</span>
+                    <button className="pp-x" onClick={() => removeDriver(d.slug)} aria-label={`Retirer ${d.name}`}><IClose /></button>
                   </div>
-                  <div className="pp-gbody">
-                    <div className="pp-gtop">
-                      <div>
-                        <b className="pp-gname">{d.name}</b>
-                        <span className="pp-gcar">{[d.car, d.color].filter(Boolean).join(' · ') || 'Chauffeur privé'}</span>
-                      </div>
-                      {d.city && <span className="pp-gcity">{d.city}</span>}
-                    </div>
-                    <a href={`/r/${d.slug}?src=client`} className="cu-btn brand full">Réserver {d.name}</a>
-                  </div>
-                </article>
+                  <b>{d.name}</b>
+                  <span>{[d.car, d.city].filter(Boolean).join(' · ')}</span>
+                  <div className="row"><a href={`/r/${d.slug}?src=client`} className="cu-btn brand">Réserver</a></div>
+                </div>
               ))}
             </div>
           )}
