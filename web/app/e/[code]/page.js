@@ -88,57 +88,84 @@ export default function Etablissement() {
   const cover = safeImg(brand.cover);
   const ref = REF[lang][p.kind] || REF[lang].autre;
 
-  // En-tête de l'établissement : grand sur l'accueil, compact dans le concierge et la commande
+  const initial = (p.name || '?').trim()[0]?.toUpperCase();
+  const DESTS = lang === 'fr'
+    ? [['Gare Lille Flandres', 'Gare Lille Flandres, Lille', 'train'], ['Gare Lille Europe', 'Gare Lille Europe, Lille', 'train'], ['Aéroport de Lille', 'Aéroport de Lille-Lesquin', 'plane'], ['Autre adresse', '', 'pin']]
+    : [['Lille Flandres station', 'Gare Lille Flandres, Lille', 'train'], ['Lille Europe station', 'Gare Lille Europe, Lille', 'train'], ['Lille airport', 'Aéroport de Lille-Lesquin', 'plane'], ['Another address', '', 'pin']];
+  const goCar = (to) => { if (to) { setF((v) => ({ ...v, to })); setGeo((g) => ({ ...g, to: null })); } setMode('car'); };
+  const Glyph = ({ k }) => k === 'train'
+    ? <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="3" width="12" height="13" rx="3" /><path d="M6 10h12M9 20l-1.5 1.5M15 20l1.5 1.5" /><circle cx="9.5" cy="13" r=".6" fill="currentColor" /><circle cx="14.5" cy="13" r=".6" fill="currentColor" /></svg>
+    : k === 'plane'
+      ? <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10.5 13.5L3 11l1.5-1.5 7.5 1L16.5 6a2 2 0 013 3L15 13.5l1 7.5-1.5 1.5-2.5-7.5" /></svg>
+      : <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>;
+  const Mark = ({ big }) => (logo
+    ? <span className={`qx-mark${big ? ' big' : ''}`}><img src={logo} alt={p.name} /></span>
+    : <span className={`qx-mark mono${big ? ' big' : ''}`} aria-hidden="true">{initial}</span>);
+
   const header = mode === 'home' ? (
-    <header className={`cu-house${cover ? ' has-cover' : ''}`}>
-      {cover && <div className="cu-house-cover" style={{ backgroundImage: `url("${cover}")` }} aria-hidden="true" />}
-      <div className="cu-house-top">
-        {logo ? <span className="cu-logo-chip"><img className="cu-logo" src={logo} alt={p.name} /></span> : <span />}
-        <Lang lang={lang} setLang={setLang} />
-      </div>
-      <div>
-        <div className="cu-small" style={{ opacity: 0.8, marginTop: 28 }}>{t.welcome}</div>
-        <h1 className="cu-display cu-house-name" style={{ marginTop: 4 }}>{p.name}</h1>
-        {brand.tagline && <div className="cu-house-tag">{brand.tagline}</div>}
-        <hr className="cu-house-rule" />
+    <header className={`qx-hero${cover ? ' photo' : ''}`} style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+      {!cover && <span className="qx-watermark" aria-hidden="true">{initial}</span>}
+      <div className="qx-hero-top"><Mark /><Lang lang={lang} setLang={setLang} /></div>
+      <div className="qx-hero-text">
+        <div className="qx-eyebrow">{t.welcome}</div>
+        <h1 className="qx-name">{p.name}</h1>
+        {brand.tagline && <p className="qx-tag">{brand.tagline}</p>}
       </div>
     </header>
   ) : (
-    <header className="cu-house" style={{ paddingBottom: 18 }}>
-      <div className="cu-house-top">
-        <button type="button" className="cu-back" onClick={() => setMode('home')}><IconBack />{t.back}</button>
-        <Lang lang={lang} setLang={setLang} />
-      </div>
-      <div className="cu-display" style={{ fontSize: 26, marginTop: 14 }}>{mode === 'chat' ? t.concierge : t.title}</div>
-      <div className="cu-small" style={{ opacity: 0.82, marginTop: 4 }}>{p.name}</div>
+    <header className="qx-bar">
+      <button type="button" className="qx-backbtn" onClick={() => setMode('home')} aria-label={t.back}><IconBack /></button>
+      <div className="qx-bar-t"><b>{mode === 'chat' ? t.concierge : t.title}</b><span>{p.name}</span></div>
+      <Mark />
     </header>
   );
 
   return (
-    <div className="cu" style={style} lang={lang}>
-      <div className="cu-wrap">
-        {header}
-
+    <div className="cu qx" style={style} lang={lang}>
+      {header}
+      <div className={mode === 'home' ? 'qx-sheet' : 'qx-page'}>
         {mode === 'home' && (
-          <nav className="cu-doors" aria-label={p.name}>
-            <button type="button" className="cu-door primary" onClick={() => setMode('car')}>
-              <b>{t.carT}</b><span>{t.carS}</span><i><IconCar /></i>
+          <>
+            <button type="button" className="qx-cta" onClick={() => goCar('')}>
+              <span className="qx-cta-ico"><IconCar /></span>
+              <span className="qx-cta-t"><b>{t.carT}</b><small>{t.carS}</small></span>
+              <svg className="qx-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
             </button>
+            <div className="qx-label">{lang === 'fr' ? 'Où allez-vous ?' : 'Where to?'}</div>
+            <div className="qx-dests">
+              {DESTS.map(([l, to, k]) => (
+                <button key={l} type="button" className="qx-dest" onClick={() => goCar(to)}>
+                  <span className="qx-dest-ico"><Glyph k={k} /></span><span>{l}</span>
+                </button>
+              ))}
+            </div>
             {p.concierge && (
-              <button type="button" className="cu-door" onClick={() => setMode('chat')}>
-                <b>{t.askT}</b><span>{t.askS}</span><i><IconChat /></i>
+              <button type="button" className="qx-row" onClick={() => setMode('chat')}>
+                <span className="qx-row-ico"><IconChat /></span>
+                <span className="qx-cta-t"><b>{t.askT}</b><small>{t.askS}</small></span>
+                <svg className="qx-chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
               </button>
             )}
-          </nav>
+            <ul className="qx-trust">
+              <li>{lang === 'fr' ? 'Chauffeurs professionnels' : 'Professional drivers'}</li>
+              <li>{lang === 'fr' ? 'Prix annoncé avant le départ' : 'Price shown upfront'}</li>
+              <li>{lang === 'fr' ? 'Vous payez à bord' : 'Pay on board'}</li>
+            </ul>
+            <p className="qx-foot">{lang === 'fr' ? `Un service offert par ${p.name}` : `A service from ${p.name}`}</p>
+          </>
         )}
 
         {mode === 'chat' && <Concierge code={code} name={p.name} lang={lang} kind={p.kind} onCar={() => setMode('car')} />}
 
         {mode === 'car' && (
-          <form className="cu-wrap" style={{ padding: 0, gap: 14 }} onSubmit={submit}>
-            <p className="cu-muted" style={{ margin: 0 }}>{t.sub}</p>
+          <form className="qx-form" onSubmit={submit}>
+            <section className="qx-card">
+              <div className="qx-card-t">{lang === 'fr' ? 'Votre trajet' : 'Your trip'}</div>
             <Address required label={t.from} value={f.from} onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
             <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
+            </section>
+            <section className="qx-card">
+              <div className="qx-card-t">{lang === 'fr' ? 'Quand ?' : 'When?'}</div>
             <div className="cu-seg" role="group" aria-label={t.hour}>
               <button type="button" aria-pressed={when === 'now'} onClick={() => setWhen('now')}>{t.now}</button>
               <button type="button" aria-pressed={when === 'later'} onClick={() => setWhen('later')}>{t.later}</button>
@@ -149,6 +176,9 @@ export default function Etablissement() {
                 <label className="field grow">{t.hour}<input required type="time" value={f.time} onChange={set('time')} /></label>
               </div>
             )}
+            </section>
+            <section className="qx-card">
+              <div className="qx-card-t">{lang === 'fr' ? 'Pour le chauffeur' : 'For your driver'}</div>
             <div className="cu-row">
               <label className="field grow">{t.name}<input required autoComplete="name" value={f.name} onChange={set('name')} /></label>
               <label className="field" style={{ width: 112 }}>{ref}<input value={f.room} onChange={set('room')} /></label>
@@ -158,9 +188,10 @@ export default function Etablissement() {
               <label className="field" style={{ width: 112 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}</select></label>
             </div>
             <label className="field">{t.note}<input value={f.note} onChange={set('note')} /></label>
+            </section>
             <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={set('website')} style={{ position: 'absolute', left: -9999, width: 1, height: 1 }} />
             {err && <div className="cu-error" role="alert">{err}</div>}
-            <button className="cu-btn brand big full" disabled={busy}>{busy ? '…' : t.go}</button>
+            <div className="qx-submit"><button className="cu-btn brand big full" disabled={busy}>{busy ? '…' : t.go}</button></div>
             <p className="cu-faint" style={{ margin: 0 }}>{t.pay} {lang === 'en' ? <>By booking you accept our <a href="/conditions">terms</a> and <a href="/confidentialite">privacy policy</a>.</> : <>En réservant, vous acceptez les <a href="/conditions">conditions</a> et la <a href="/confidentialite">politique de confidentialité</a>.</>}</p>
           </form>
         )}
