@@ -1,4 +1,5 @@
 'use client';
+import CarArt from '@/components/CarArt';
 import { useEffect, useState } from 'react';
 import Address from './Address';
 import Chat from '@/components/Chat';
@@ -183,7 +184,7 @@ export default function Booking({ d }) {
       localStorage.setItem('hmz-me', JSON.stringify({ name: f.name, phone: f.phone, email: f.email }));
       const mine = JSON.parse(localStorage.getItem('hmz-mine') || '{"drivers":[],"bookings":[]}');
       mine.drivers = mine.drivers.filter((x) => x.slug !== d.slug);
-      mine.drivers.unshift({ slug: d.slug, name: d.name, car: d.car, city: d.city, googleReview: d.googleReview });
+      mine.drivers.unshift({ slug: d.slug, name: d.name, car: d.car, color: d.color, seats: d.seats, city: d.city, googleReview: d.googleReview });
       mine.bookings.unshift({ ...s, slug: d.slug, driver: d.name });
       mine.bookings = mine.bookings.slice(0, 50);
       localStorage.setItem('hmz-mine', JSON.stringify(mine));
@@ -222,6 +223,7 @@ export default function Booking({ d }) {
                 {(car || d.city) && <div className="pp-sub">{[car, d.city].filter(Boolean).join(' · ')}</div>}
               </div>
             </div>
+            {d.car && <div className="pp-herocar"><CarArt color={d.color} seats={d.seats} id="hero" /></div>}
             <div className="pp-badges">
               <span className="pp-badge"><IShield />{t.pro}</span>
               <span className="pp-badge"><ICard />{t.onboard}</span>
