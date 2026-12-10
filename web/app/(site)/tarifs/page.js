@@ -1,17 +1,17 @@
 import { Final, Faq } from '@/components/site/Chrome';
 import { Seats } from '@/components/site/Live';
-import { PRICE_MONTH, LAUNCH_PRICE, LAUNCH_SEATS } from '@/lib/brand';
+import { PRICE_MONTH, LAUNCH_PRICE, LAUNCH_SEATS, FREE_RIDES } from '@/lib/brand';
 
 export const metadata = { title: 'Tarifs et parrainage', description: '19 € par mois à vie pour les 100 premiers chauffeurs, puis 39 €. Zéro commission, gratuit pour les établissements, parrainage sans limite.', alternates: { canonical: '/tarifs' } };
 
 const REF = [
   ['Vous partagez votre code', 'Dans l’appli, votre code de parrainage est prêt à envoyer par WhatsApp ou SMS à un collègue chauffeur.'],
-  ['Il s’inscrit avec votre code', 'Grâce à vous, il a 30 jours d’essai au lieu de 14.'],
+  ['Il s’inscrit avec votre code', `Comme tout le monde, il ne paie rien avant ses ${FREE_RIDES} premières courses reçues.`],
   ['Il paie son premier mois', 'Le jour où il paie, votre prochain prélèvement saute.'],
 ];
 
 const FAQ = [
-  ['Quand suis-je prélevé ?', `Rien pendant l’essai gratuit (14 jours, ou 30 si vous avez été invité). Ensuite, ${LAUNCH_PRICE} € chaque mois à la même date, par carte ou prélèvement bancaire.`],
+  ['Quand suis-je prélevé ?', `Rien tant que l’appli ne vous a pas envoyé vos ${FREE_RIDES} premières courses. Ensuite, ${LAUNCH_PRICE} € chaque mois à la même date, par carte ou prélèvement bancaire.`],
   ['Comment j’arrête ?', 'Depuis l’appli, en un clic, à tout moment. Si vous arrêtez pendant l’essai, vous ne payez rien.'],
   ['Pourquoi demander ma carte pour un essai gratuit ?', 'Pour que votre abonnement continue sans coupure à la fin de l’essai. Rien n’est prélevé avant, et vous pouvez arrêter avant sans rien payer.'],
   ['J’ai un code promo.', 'Vous le saisissez sur la page de paiement, au moment d’enregistrer votre carte ou votre IBAN.'],
@@ -38,7 +38,7 @@ export default function Tarifs() {
             <div className="pm-price"><b>{LAUNCH_PRICE} €</b><span>par mois <s>{PRICE_MONTH} €</s></span></div>
             <p>Réservé aux {LAUNCH_SEATS} premiers inscrits. Une fois les places parties, c’est {PRICE_MONTH} €.</p>
             <ul>
-              <li>14 jours offerts, 30 si vous êtes invité</li>
+              <li>Gratuit jusqu’à {FREE_RIDES} courses reçues</li>
               <li>Carte NFC de réservation offerte dès le premier mois payé</li>
               <li>Réservations directes illimitées</li>
               <li>Papiers automatiques taxi et VTC</li>
@@ -74,7 +74,7 @@ export default function Tarifs() {
           <ol className="pm-steps">{REF.map(([t, d], i) => <li key={t} data-reveal><span className="pm-step-n">{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}</ol>
           <div className="pm-example">
             <b>Exemple</b>
-            <p>Vous invitez Karim et Yanis en janvier. Ils ont 30 jours d’essai grâce à votre code, puis paient leur premier mois en février. Vos prélèvements de mars et d’avril sont offerts.</p>
+            <p>Vous invitez Karim et Yanis en janvier. Ils reçoivent leurs premières courses gratuitement, puis paient leur premier mois en février. Vos prélèvements de mars et d’avril sont offerts.</p>
           </div>
         </div>
       </section>

@@ -1,6 +1,8 @@
 // Nom du produit : à changer ici quand le nom définitif sera choisi.
 export const BRAND = 'HMZ Pro';
 export const PRICE_MONTH = 39;
+// Gratuit tant que l'appli n'a pas envoyé ses premières courses au chauffeur (réglable dans l'admin).
+export const FREE_RIDES = 10;
 // Offre de lancement : 14 jours offerts (30 si invité), puis prix fondateur bloqué à vie.
 export const TRIAL_DAYS = 14;
 export const TRIAL_DAYS_INVITED = 30;

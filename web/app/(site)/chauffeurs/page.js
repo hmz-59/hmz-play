@@ -4,7 +4,7 @@ const ICONS = ['link', 'tag', 'chart', 'doc', 'eye', 'car'];
 import { Seats } from '@/components/site/Live';
 import { BookingMock, DocMock, AlertsMock, CarMock } from '@/components/site/Mocks';
 import { Final, Faq } from '@/components/site/Chrome';
-import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
+import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS, FREE_RIDES } from '@/lib/brand';
 
 export const metadata = { title: 'Chauffeurs VTC et taxis', description: 'Fixez votre prix au kilomètre, recevez les réservations des hôtels et de vos clients en direct, gardez 100 % de vos courses. 14 jours offerts.', alternates: { canonical: '/chauffeurs' } };
 
@@ -33,7 +33,7 @@ export default function Chauffeurs() {
             <h1>Fixez votre prix. Gardez tout.</h1>
             <p>Vos clients réservent en direct, au tarif que vous avez choisi au kilomètre. Pas de commission : la course est payée à bord, à vous.</p>
             <div className="pm-ctas"><a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place à {LAUNCH_PRICE} €</a><a className="pm-btn line" href="#prix">Faire le calcul</a></div>
-            <p className="pm-fine">14 jours offerts (30 si vous êtes invité), carte NFC offerte. Prix réservé aux {LAUNCH_SEATS} premiers, ensuite {PRICE_MONTH} €.</p>
+            <p className="pm-fine">Gratuit jusqu’à {FREE_RIDES} courses reçues, carte NFC offerte. Prix réservé aux {LAUNCH_SEATS} premiers, ensuite {PRICE_MONTH} €.</p>
             <div className="pm-perks">
               <a href="/tarifs" className="pm-perk"><span className="pm-perk-nfc"><b>NFC</b></span><span><b>Carte NFC offerte</b><small>Envoyée dès votre premier mois.</small></span></a>
               <a href="/#pack" className="pm-perk"><span className="pm-perk-box"><i /></span><span><b>Pack voiture <em>Bientôt</em></b><small>Liste d’attente ouverte.</small></span></a>

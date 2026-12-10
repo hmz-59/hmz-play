@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import { useEffect, useState } from 'react';
 
 export default function Connexion() {
@@ -40,7 +41,7 @@ export default function Connexion() {
   return (
     <form className="wrap col" style={{ padding: 24, justifyContent: 'center', gap: 14 }} onSubmit={submit}>
       <div className="num" style={{ width: 56, height: 56, borderRadius: 16, background: 'var(--accent)', color: 'var(--on-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>HMZ</div>
-      <div className="num" style={{ fontSize: 34 }}>HMZ Pro</div>
+      <div className="num" style={{ fontSize: 34 }}>{BRAND}</div>
       <div className="seg">
         <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Se connecter</button>
         <button type="button" className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>Créer mon compte</button>

@@ -2,7 +2,7 @@ import { CarScreen, BookingMock, DocMock, AlertsMock, CarMock, QrCard } from '@/
 import { Final } from '@/components/site/Chrome';
 import { Seats } from '@/components/site/Live';
 import Pack from '@/components/site/Pack';
-import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS } from '@/lib/brand';
+import { LAUNCH_PRICE, PRICE_MONTH, LAUNCH_SEATS, FREE_RIDES, BRAND } from '@/lib/brand';
 
 const STEPS = [
   ['Vous réglez vos tarifs', 'Prise en charge, prix au kilomètre, course minimum. Vous le faites une fois.'],
@@ -18,7 +18,7 @@ const SHOW = [
 ];
 
 const LD = {
-  '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'HMZ Pro', applicationCategory: 'BusinessApplication', operatingSystem: 'Web, iOS, Android',
+  '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: BRAND, applicationCategory: 'BusinessApplication', operatingSystem: 'Web, iOS, Android',
   description: 'Application pour chauffeurs VTC et taxis : réservations directes au prix fixé au kilomètre, papiers automatiques, zéro commission.',
   offers: { '@type': 'Offer', price: String(LAUNCH_PRICE), priceCurrency: 'EUR', description: `Prix de lancement pour les ${LAUNCH_SEATS} premiers chauffeurs` },
 };
@@ -30,7 +30,7 @@ export default function Home() {
       <section className="pm-hero">
         <div className="pm-in pm-hero-txt">
           <h1>Arrêtez de laisser 25 % de vos courses.</h1>
-          <p>Avec HMZ Pro, vos clients réservent chez vous, au prix que vous avez fixé au kilomètre. Vous encaissez tout, à bord.</p>
+          <p>Avec {BRAND}, vos clients réservent chez vous, au prix que vous avez fixé au kilomètre. Vous encaissez tout, à bord.</p>
           <div className="pm-ctas">
             <a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place à {LAUNCH_PRICE} €</a>
             <a className="pm-btn line" href="/chauffeurs">Voir comment ça marche</a>
@@ -39,7 +39,7 @@ export default function Home() {
             <a href="/tarifs" className="pm-perk"><span className="pm-perk-nfc"><b>NFC</b></span><span><b>Carte NFC offerte</b><small>Envoyée dès votre premier mois. Vos clients l’approchent de leur téléphone et vous réservent.</small></span></a>
             <a href="#pack" className="pm-perk"><span className="pm-perk-box"><i /></span><span><b>Pack voiture <em>Bientôt</em></b><small>Boîtier CarPlay et tablette client. Inscrivez-vous sur la liste.</small></span></a>
           </div>
-          <p className="pm-fine">14 jours offerts, 30 si un hôtel ou un collègue vous invite. Prix réservé aux {LAUNCH_SEATS} premiers chauffeurs, ensuite {PRICE_MONTH} € par mois.</p>
+          <p className="pm-fine">Gratuit jusqu’à vos {FREE_RIDES} premières courses reçues. Prix réservé aux {LAUNCH_SEATS} premiers chauffeurs, ensuite {PRICE_MONTH} € par mois.</p>
           <Seats className="pm-seats" />
         </div>
         <div className="pm-in pm-stage"><CarScreen /></div>
@@ -100,7 +100,7 @@ export default function Home() {
           </div>
           <div className="pm-copy">
             <p>Les {LAUNCH_SEATS} premiers chauffeurs inscrits gardent ce prix tant qu’ils restent abonnés. Ensuite, l’abonnement passe à {PRICE_MONTH} € par mois pour tout le monde.</p>
-            <p>Vous avez 14 jours pour essayer avec vos vrais clients, 30 jours si un hôtel ou un collègue vous invite. Et votre carte NFC de réservation vous est offerte dès votre premier mois payé.</p>
+            <p>Vous ne payez rien tant que l’appli ne vous a pas envoyé vos {FREE_RIDES} premières courses. Et votre carte NFC de réservation vous est offerte dès votre premier mois payé.</p>
             <a className="pm-btn mint" href="/connexion?mode=signup">Prendre ma place</a>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { NextResponse } from 'next/server';
 import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
@@ -22,7 +23,7 @@ export async function POST(req) {
   if (a.action === 'enroll') {
     if (verified) return NextResponse.json({ error: 'Déjà activée' }, { status: 400 });
     for (const old of (f?.all || []).filter((x) => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: old.id });
-    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'HMZ Pro admin' });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: `${BRAND} admin` });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
   }

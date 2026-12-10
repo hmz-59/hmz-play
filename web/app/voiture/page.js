@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDriver, setKey } from '@/lib/carkey';
 
@@ -56,7 +57,7 @@ export default function Car() {
   if (needKey) {
     return (
       <form className="wrap col" style={{ padding: 24, justifyContent: 'center' }} onSubmit={(e) => { e.preventDefault(); setKey(k.trim()); load(); }}>
-        <div className="num" style={{ fontSize: 36 }}>HMZ Pro · voiture</div>
+        <div className="num" style={{ fontSize: 36 }}>{BRAND} · voiture</div>
         <div className="muted">Entre le code de liaison affiché dans ton appli chauffeur (onglet Profil).</div>
         <label className="field">Code de liaison<input value={k} onChange={(e) => setK(e.target.value.toUpperCase())} autoFocus autoCapitalize="characters" /></label>
         {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
@@ -148,7 +149,7 @@ export default function Car() {
           )}
           <div className="card">
             <div className="label" style={{ color: 'var(--orange)' }}>Alertes de demande</div>
-            <div className="muted small" style={{ marginTop: 4 }}>Trains, avions et fins d'événements : dans l'appli HMZ Pro de l'autoradio.</div>
+            <div className="muted small" style={{ marginTop: 4 }}>Trains, avions et fins d’événements : dans l’appli {BRAND} de l’autoradio.</div>
           </div>
           <div className="row" style={{ marginTop: 'auto' }}>
             <a className="btn main grow" href="/voiture/client" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>Mode client</a>

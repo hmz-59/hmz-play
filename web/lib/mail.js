@@ -14,11 +14,15 @@ export async function sendMail({ to, subject, html, replyTo }) {
   return Boolean(r?.ok);
 }
 
-const layout = (title, body, cta) => `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,sans-serif;color:#07090b">
-<div style="max-width:520px;margin:0 auto;padding:24px"><div style="background:#fff;border-radius:16px;padding:24px">
-<h1 style="font-size:22px;margin:0 0 12px">${esc(title)}</h1>${body}
-${cta ? `<p style="margin:20px 0 0"><a href="${cta.href}" style="background:#07090b;color:#fff;text-decoration:none;padding:12px 18px;border-radius:12px;display:inline-block;font-weight:bold">${esc(cta.label)}</a></p>` : ''}
-</div><p style="font-size:12px;color:#6b7480;text-align:center">Réservation directe avec votre chauffeur · paiement à bord</p></div></body></html>`;
+// Gabarit des e-mails clients : même univers que l'appli (en-tête nuit, détail champagne, bouton encre).
+const layout = (title, body, cta) => `<!doctype html><html lang="fr"><body style="margin:0;background:#eef0f3;font-family:Arial,Helvetica,sans-serif;color:#14181b">
+<div style="max-width:540px;margin:0 auto;padding:24px 16px">
+<div style="background:#0f1318;border-radius:20px 20px 0 0;padding:26px 26px 22px;border-bottom:2px solid #c8a35f">
+<div style="font-size:13px;color:#c8a35f;letter-spacing:.04em;margin-bottom:10px">Votre chauffeur privé</div>
+<h1 style="font-size:26px;line-height:1.15;margin:0;color:#f4f1ea;font-weight:bold">${esc(title)}</h1></div>
+<div style="background:#ffffff;border-radius:0 0 20px 20px;padding:24px 26px;font-size:15px;line-height:1.55">${body}
+${cta ? `<p style="margin:22px 0 0"><a href="${cta.href}" style="background:#0f1318;color:#f4f1ea;text-decoration:none;padding:14px 20px;border-radius:14px;display:inline-block;font-weight:bold">${esc(cta.label)}</a></p>` : ''}
+</div><p style="font-size:12px;color:#6f7880;text-align:center;margin:16px 0 0">Réservation directe avec votre chauffeur, paiement à bord</p></div></body></html>`;
 
 async function context(bookingId) {
   const svc = serviceClient();

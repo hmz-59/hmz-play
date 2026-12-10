@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
@@ -999,8 +1000,8 @@ function ReferralCard({ b, act }) {
   const [copied, setCopied] = useState(false);
   if (!b?.code) return null;
   const link = `${typeof window !== 'undefined' ? location.origin : ''}/?ref=${b.code}`;
-  const text = `Je t’invite sur HMZ Pro, l’appli des chauffeurs VTC et taxis sans commission. 30 jours d’essai au lieu de 14 avec mon code ${b.code} : ${link}`;
-  const share = () => { if (navigator.share) navigator.share({ title: 'HMZ Pro', text }).catch(() => {}); else { navigator.clipboard?.writeText(text); setCopied(true); } };
+  const text = `Je t’invite sur ${BRAND}, l’appli des chauffeurs VTC et taxis sans commission. Gratuit jusqu’à tes 10 premières courses reçues, inscris-toi avec mon code ${b.code} : ${link}`;
+  const share = () => { if (navigator.share) navigator.share({ title: `${BRAND}`, text }).catch(() => {}); else { navigator.clipboard?.writeText(text); setCopied(true); } };
   return (
     <div className="card col">
       <div className="label">Parrainage</div>
@@ -1053,7 +1054,7 @@ function VerifyCard({ v, reload }) {
   return (
     <div className={`card col${v.status === 'verified' ? '' : ' hi'}`}>
       <div className="row"><div className="label grow">Vérification de mon compte</div><span className="small" style={{ color, fontWeight: 700 }}>{st}</span></div>
-      {v.status !== 'verified' && <div className="muted small">Les hôtels et établissements ne travaillent qu’avec des chauffeurs vérifiés. Envoie une photo nette de chaque pièce. Elles restent privées : seule l’équipe {''}HMZ Pro les voit.</div>}
+      {v.status !== 'verified' && <div className="muted small">Les hôtels et établissements ne travaillent qu’avec des chauffeurs vérifiés. Envoie une photo nette de chaque pièce. Elles restent privées : seule l’équipe {BRAND} les voit.</div>}
       {v.note && <div className="warn">{v.note}</div>}
       {v.list.map((d) => {
         const ds = d.doc ? DSTATE[d.doc.status] : null;
