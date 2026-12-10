@@ -29,7 +29,7 @@ end $$;
 create or replace function norm_digits(t text) returns text language sql immutable as $$ select nullif(regexp_replace(coalesce(t, ''), '\D', '', 'g'), '') $$;
 create or replace function norm_code(t text) returns text language sql immutable as $$ select nullif(upper(regexp_replace(coalesce(t, ''), '[^A-Za-z0-9]', '', 'g')), '') $$;
 create or replace function norm_phone(t text) returns text language sql immutable as $$
-  select case when length(norm_digits(t)) >= 9 then right(norm_digits(t), 9) end $$;
+  select case when length(public.norm_digits(t)) >= 9 then right(public.norm_digits(t), 9) end $$;
 
 create or replace function identity_conflict(u uuid, c uuid, siret text, evtc text, card text, phone text) returns text
 language sql stable security definer set search_path = public as $$
