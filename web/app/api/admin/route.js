@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { docsFor } from '@/lib/docs';
+import { FRAUD } from '@/lib/fraud';
 import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
 import { logSecurity, ipOf, sameOrigin, forbidden } from '@/lib/guard';
@@ -28,7 +29,7 @@ export async function GET() {
   const svc = serviceClient();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const [members, profiles, companies, subs, bookings, partners, devices, pushes] = await Promise.all([
-    svc.from('company_members').select('company_id, user_id, role, slug, city, joined_at').eq('active', true),
+    svc.from('company_members').select('company_id, user_id, role, slug, city, joined_at, suspended_at, suspended_reason').eq('active', true),
     svc.from('profiles').select('id, first_name, last_name, email, phone, role, created_at'),
     svc.from('companies').select('id, name, siret, address'),
     svc.from('subscriptions').select('*'),
@@ -46,7 +47,7 @@ export async function GET() {
       company: co.name, siret: co.siret, role: m.role, since: p.created_at, sub: s.status || 'trial', install: Boolean(s.install_paid), founder: Boolean(s.founder), price: (s.price_cents || 0) / 100, trialEnds: s.trial_ends_at || null, referrals: subs.filter((x) => x.referred_by === m.company_id).length, paid: Boolean(s.stripe_subscription), freeForever: Boolean(s.free_forever),
       bookings30: bk.length, done30: bk.filter((b) => b.status === 'done').length, direct30: bk.filter((b) => ['qr', 'nfc', 'link', 'client_app'].includes(b.source)).length,
       revenue30: bk.filter((b) => b.status === 'done').reduce((a, b) => a + Number(b.price_final ?? b.price_estimate ?? 0), 0),
-      carSeen: car?.last_seen || null, push: pushes.some((x) => x.user_id === m.user_id),
+      carSeen: car?.last_seen || null, push: pushes.some((x) => x.user_id === m.user_id), suspended: Boolean(m.suspended_at), suspendedReason: m.suspended_reason || '',
     };
   }).sort((a, b) => (b.since || '').localeCompare(a.since || ''));
   // anti-triche : comptes qui reprennent le SIRET, le registre VTC, la carte pro ou le téléphone d'un compte plus ancien
@@ -84,6 +85,12 @@ export async function GET() {
     const dm = drivers.find((y) => y.id === id) || {};
     return { driverId: id, phone: p.phone || '', siret: dm.siret || '', company: dm.company || '', duplicateOf: dm.duplicateOf || null, name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email, email: p.email, status: vs?.status || 'pending', note: vs?.note || '', docs: signed };
   }));
+  // détection de fraude : alertes ouvertes et score de risque par compte
+  const { data: fe } = await svc.from('fraud_events').select('*').gte('at', new Date(now - 60 * DAY).toISOString()).order('at', { ascending: false }).limit(400);
+  const who = (uid) => { const p = profiles.find((y) => y.id === uid); return p ? `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email : null; };
+  const fraud = (fe || []).map((x) => ({ id: x.id, kind: x.kind, label: (FRAUD[x.kind] || [x.kind])[0], severity: x.severity, userId: x.user_id, name: who(x.user_id), companyId: drivers.find((y) => y.id === x.user_id)?.companyId || null, bookingId: x.booking_id, detail: x.detail, at: x.at, resolved: Boolean(x.resolved_at) }));
+  const risk = {}; for (const x of fraud) if (!x.resolved && x.userId) risk[x.userId] = (risk[x.userId] || 0) + x.severity;
+  drivers.forEach((x) => { x.risk = risk[x.id] || 0; });
   const { data: survey } = await svc.from('survey_answers').select('*').order('created_at', { ascending: false }).limit(500);
   const { data: wl } = await svc.from('waitlist').select('product, name, email, phone, city, car, has_carplay, created_at').order('created_at', { ascending: false }).limit(1000);
   const settings = (await svc.from('billing_settings').select('*').eq('id', 1).maybeSingle()).data || { launch_seats: 100 };
@@ -121,7 +128,7 @@ export async function GET() {
     waitlist: wl || [],
     survey: survey || [],
     verifications: verifications.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)), mfaOn: Boolean(me.mfaOn),
-    signups, rides, soon, referrers: Object.values(parents).sort((x, y) => y.paid - x.paid || y.invited - x.invited), feed, updated: new Date().toISOString(),
+    fraud, signups, rides, soon, referrers: Object.values(parents).sort((x, y) => y.paid - x.paid || y.invited - x.invited), feed, updated: new Date().toISOString(),
     drivers, partners: partners.map((x) => ({ ...x, bookings30: bookings.filter((b) => b.partner_id === x.id).length })),
   });
 }
@@ -154,6 +161,13 @@ export async function POST(req) {
   }
   if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {
     await svc.from('driver_verification').upsert({ driver_id: a.driverId, status: a.status, note: a.status === 'rejected' ? String(a.note || 'Des pièces sont à corriger').slice(0, 300) : null, verified_at: a.status === 'verified' ? new Date().toISOString() : null, verified_by: a.status === 'verified' ? me.id : null, updated_at: new Date().toISOString() });
+  }
+  if (a.action === 'fraudResolve' && a.id) {
+    await svc.from('fraud_events').update({ resolved_at: new Date().toISOString(), resolved_by: me.id }).eq('id', Number(a.id));
+  }
+  if (a.action === 'suspend' && a.userId) {
+    await svc.from('company_members').update(a.on ? { suspended_at: new Date().toISOString(), suspended_reason: String(a.reason || 'Fraude').slice(0, 200) } : { suspended_at: null, suspended_reason: null }).eq('user_id', a.userId);
+    if (a.on) await svc.from('driver_sessions').update({ revoked: true }).eq('user_id', a.userId);
   }
   if (a.action === 'freeDays') {
     const n = Number(a.days);

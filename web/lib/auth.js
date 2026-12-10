@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import crypto from 'crypto';
 import { userClient, serviceClient, configured } from './supa';
 import { logSecurity } from './guard';
+import { flag } from './fraud';
 
 // Un appareil = un seul compte chauffeur : témoin d'appareil posé une fois pour toutes (5 ans).
 // Renvoie l'id d'un autre compte chauffeur déjà utilisé sur cet appareil, sinon null.
@@ -40,9 +41,12 @@ export async function authDriver(req) {
     const sid = session?.access_token ? JSON.parse(Buffer.from(session.access_token.split('.')[1], 'base64url').toString()).session_id : null;
     if (sid) {
       const { data: ok } = await serviceClient().rpc('touch_session', { u: user.id, s: String(sid), agent: req.headers.get('user-agent') || '' });
-      if (ok === false) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
+      if (ok === false) { await flag('session-cut', { userId: user.id }); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
     }
-    if (await deviceConflict(user.id)) { await logSecurity('device-shared', user.id).catch(() => {}); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
+    { const other = await deviceConflict(user.id); if (other) { await flag('device-shared', { userId: user.id, detail: `autre compte ${other}` }); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; } }
+    // compte suspendu par l'admin : plus d'accès
+    const { data: sus } = await serviceClient().from('company_members').select('suspended_at').eq('user_id', user.id).not('suspended_at', 'is', null).limit(1);
+    if (sus?.length) return null;
   } catch { /* en cas de souci technique, on ne bloque pas le chauffeur */ }
   return { sb, uid: user.id, user };
 }

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { translate } from './ai';
 import { serviceClient } from './supa';
+import { flag } from './fraud';
 import { notifyUser } from './push';
 import { mailAccepted, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
@@ -347,6 +348,16 @@ export async function act(ctx, a) {
   };
   const setStatus = async (id, patch) => { must(await sb.from('bookings').update(patch).eq('id', id).eq('driver_id', uid)); if (patch.status) await pushStatus(id, patch.status).catch(() => {}); };
   const pos = async (id) => {
+    // position impossible (plus de 250 km/h entre deux points) : GPS truqué
+    if (a.lat && a.lon) {
+      const { data: prev } = await serviceClient().from('live_positions').select('lat, lon, at').eq('booking_id', id).maybeSingle();
+      if (prev) {
+        const R = 6371, rad = (x) => (x * Math.PI) / 180;
+        const h = Math.sin(rad(num(a.lat) - prev.lat) / 2) ** 2 + Math.cos(rad(prev.lat)) * Math.cos(rad(num(a.lat))) * Math.sin(rad(num(a.lon) - prev.lon) / 2) ** 2;
+        const km = 2 * R * Math.asin(Math.sqrt(h)), hours = Math.max(1 / 3600, (Date.now() - Date.parse(prev.at)) / 36e5);
+        if (km > 1 && km / hours > 250) await flag('gps-jump', { userId: uid, bookingId: id, detail: `${km.toFixed(1)} km en ${Math.round(hours * 3600)} s` });
+      }
+    }
     if (a.lat && a.lon) must(await sb.from('live_positions').upsert({ booking_id: id, lat: num(a.lat), lon: num(a.lon), at: new Date().toISOString() }));
   };
 
@@ -369,6 +380,8 @@ export async function act(ctx, a) {
       if (b.status !== 'pending') throw new Error('Déjà traitée');
       const patch = { status: 'accepted' };
       if (a.price !== undefined && a.price !== '') patch.price_estimate = Math.max(0, num(a.price));
+      // protection des clients : prix relevé de plus de 50 % au moment d'accepter
+      if (patch.price_estimate && b.price_estimate && patch.price_estimate > Number(b.price_estimate) * 1.5) await flag('price-hike', { userId: uid, bookingId: b.id, detail: `${b.price_estimate} € → ${patch.price_estimate} € à l’acceptation` });
       await setStatus(b.id, patch); // le bon de commande est créé par la base
       await mailAccepted(b.id).catch(() => {});
       break;
@@ -395,6 +408,7 @@ export async function act(ctx, a) {
     case 'done': {
       const b = await booking();
       const price = a.price !== undefined && a.price !== '' ? Math.max(0, num(a.price)) : (b.price_final ?? b.price_estimate);
+      if (price && b.price_estimate && Number(price) > Number(b.price_estimate) * 1.5) await flag('price-hike', { userId: uid, bookingId: b.id, detail: `${b.price_estimate} € annoncé → ${price} € facturé` });
       await setStatus(b.id, { status: 'done', price_final: price, payment_method: PAY.includes(a.payment) ? a.payment : b.payment_method });
       await mailNote(b.id).catch(() => {});
       break; // la note client est créée par la base (dès 25 €, ou toujours si le chauffeur l'a choisi)
@@ -531,7 +545,7 @@ export async function act(ctx, a) {
       const idNow = { siret: m.role === 'owner' && p.company ? clean(p.company.siret, 20).replace(/\s/g, '') : null, evtc: m.role === 'owner' && p.company ? clean(p.evtc, 40) : null, card: clean(p.vtcCard, 40), phone: clean(p.phone, 30) };
       const { data: clash } = await svc.rpc('identity_conflict', { u: uid, c: m.company_id, siret: idNow.siret, evtc: idNow.evtc, card: idNow.card, phone: idNow.phone });
       if (clash) {
-        await svc.from('security_events').insert({ kind: 'identity-clash', ip: uid, detail: clash }).then(() => {}, () => {});
+        await flag('identity-clash', { userId: uid, detail: clash });
         throw new Error({ siret: 'Ce SIRET est déjà utilisé par un autre compte.', evtc: 'Ce numéro de registre VTC est déjà utilisé par un autre compte.', card: 'Cette carte professionnelle est déjà utilisée par un autre compte.', phone: 'Ce numéro de téléphone est déjà utilisé par un autre compte.' }[clash] + ' Un seul compte par chauffeur : contacte le support si c’est une erreur.');
       }
       // changer son identité après vérification oblige à repasser la vérification
@@ -543,7 +557,10 @@ export async function act(ctx, a) {
         const norm = (x) => String(x || '').replace(/\s/g, '').toUpperCase();
         const changed = norm(pr0?.first_name) !== norm(clean(p.firstName, 40)) || norm(pr0?.last_name) !== norm(clean(p.lastName, 40)) || norm(m.pro_card) !== norm(idNow.card)
           || (idNow.siret !== null && norm(co0?.siret) !== norm(idNow.siret)) || (idNow.evtc !== null && norm(co0?.evtc_number) !== norm(idNow.evtc));
-        if (changed) await svc.from('driver_verification').update({ status: 'pending', note: 'Identité modifiée : vérification à refaire', updated_at: new Date().toISOString() }).eq('driver_id', uid).eq('status', 'verified');
+        if (changed) {
+          const { data: was } = await svc.from('driver_verification').update({ status: 'pending', note: 'Identité modifiée : vérification à refaire', updated_at: new Date().toISOString() }).eq('driver_id', uid).eq('status', 'verified').select('driver_id');
+          if (was?.length) await flag('doc-renamed', { userId: uid });
+        }
       }
       must(await svc.from('profiles').update({ first_name: clean(p.firstName, 40), last_name: clean(p.lastName, 40), phone: clean(p.phone, 30) || null }).eq('id', uid));
       must(await svc.from('company_members').update({
@@ -635,7 +652,7 @@ export async function act(ctx, a) {
 export async function driverBySlug(slug) {
   const svc = serviceClient();
   const m = must(await svc.from('company_members').select('*').eq('slug', clean(slug, 40).toLowerCase()).eq('active', true).maybeSingle());
-  if (!m) return null;
+  if (!m || m.suspended_at) return null; // compte suspendu : page de réservation fermée
   const [p, vehicles, rates, fixed, ver] = await Promise.all([
     svc.from('profiles').select('first_name').eq('id', m.user_id).single().then(must),
     svc.from('vehicles').select('*').eq('driver_id', m.user_id).limit(1).then(must),

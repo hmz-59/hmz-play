@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { flag } from '@/lib/fraud';
 import { serviceClient, configured } from '@/lib/supa';
 import { notifyUser, notifyBooking, once } from '@/lib/push';
 import { pushOffers } from '@/lib/notify';
@@ -163,6 +164,20 @@ export async function POST(req) {
         await nudge(x.driver_id, `expiring:${x.kind}:${x.expires_on}:${days}`, { title: `${what[0].toUpperCase()}${what.slice(1)} expire dans ${days} jours`, body: 'Envoie la nouvelle version à temps pour ne pas couper tes réservations', url: '/app?tab=profil', tag: 'docs' });
       }
     }
+  }
+  // g) détection de fraude : passage complet une fois par jour (4 h du matin)
+  if (new Date(now).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) < '04:05' && new Date(now).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit' }) === '04') {
+    const { data: owners } = await svc.from('company_members').select('user_id, company_id').eq('role', 'owner');
+    for (const o of owners || []) { const { data: dup } = await svc.rpc('duplicate_of', { c: o.company_id }); if (dup) await flag('duplicate-account', { userId: o.user_id, detail: `même identité, carte ou appareil qu’un compte plus ancien` }); }
+    const { data: docs } = await svc.from('driver_documents').select('driver_id, sha256, kind');
+    const byHash = {}; for (const x of docs || []) (byHash[x.sha256] = byHash[x.sha256] || []).push(x);
+    for (const list of Object.values(byHash)) if (new Set(list.map((x) => x.driver_id)).size > 1) for (const x of list) await flag('doc-reused', { userId: x.driver_id, detail: x.kind });
+    const { data: stuck } = await svc.from('bookings').select('driver_id').in('status', ['accepted', 'enroute', 'arrived']).lt('pickup_at', new Date(now - 864e5).toISOString());
+    const nStuck = {}; for (const b of stuck || []) nStuck[b.driver_id] = (nStuck[b.driver_id] || 0) + 1;
+    for (const [uid, n] of Object.entries(nStuck)) if (n >= 3) await flag('stuck-rides', { userId: uid, detail: `${n} courses acceptées jamais terminées` });
+    const { data: late } = await svc.from('bookings').select('guest_phone, pickup_at, cancelled_at').eq('status', 'cancelled').gte('cancelled_at', new Date(now - 30 * 864e5).toISOString());
+    const nLate = {}; for (const b of late || []) if (b.guest_phone && b.cancelled_at && Date.parse(b.cancelled_at) >= Date.parse(b.pickup_at) - 15 * 60e3) { const k = String(b.guest_phone).replace(/\D/g, '').slice(-9); nLate[k] = (nLate[k] || 0) + 1; }
+    for (const [ph, n] of Object.entries(nLate)) if (n >= 3) await flag('client-no-show', { detail: `client …${ph.slice(-4)} : ${n} annulations de dernière minute en 30 jours` });
   }
   // e) client : demande d'avis 30 min après la course
   const { data: ended } = await svc.from('bookings').select('id, driver_id, done_at').eq('status', 'done').gte('done_at', new Date(now - 90 * 60e3).toISOString()).lte('done_at', new Date(now - 30 * 60e3).toISOString());

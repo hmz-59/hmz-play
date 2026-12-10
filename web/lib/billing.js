@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { serviceClient } from './supa';
+import { flag } from './fraud';
 
 // Paiement : actif dès que les clés Stripe sont posées sur Vercel (STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET).
 export const stripeReady = Boolean(process.env.STRIPE_SECRET_KEY);
@@ -79,6 +80,8 @@ export async function rewardReferrer(childCompanyId) {
   const { data: c } = await svc.from('subscriptions').select('pm_fingerprint').eq('company_id', childCompanyId).maybeSingle();
   if (c?.pm_fingerprint && p.pm_fingerprint && c.pm_fingerprint === p.pm_fingerprint) {
     await svc.from('subscriptions').update({ referral_blocked: 'même moyen de paiement que le parrain' }).eq('company_id', childCompanyId);
+    const { data: o } = await svc.from('company_members').select('user_id').eq('company_id', childCompanyId).eq('role', 'owner').maybeSingle();
+    await flag('referral-abuse', { userId: o?.user_id || null });
     return false;
   }
   const st = stripeClient();

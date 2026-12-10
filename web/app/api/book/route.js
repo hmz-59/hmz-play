@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { flag } from '@/lib/fraud';
 import { driverBySlug, clean, parisToISO } from '@/lib/db';
 import { serviceClient, userClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
@@ -42,5 +44,14 @@ export async function POST(req) {
   const { data, error } = await serviceClient().from('bookings').insert(row).select('*').single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   await pushNewBooking(data).catch(() => {});
+  // détection : le chauffeur qui se réserve lui-même (même téléphone, ou même appareil que son compte)
+  try {
+    const svc = serviceClient();
+    const { data: dp } = await svc.from('profiles').select('phone').eq('id', d.member.user_id).maybeSingle();
+    const n = (x) => String(x || '').replace(/\D/g, '').slice(-9);
+    const dev = (await cookies()).get('hmz_dev')?.value;
+    const { data: same } = dev ? await svc.from('device_links').select('user_id').eq('device_id', dev).eq('user_id', d.member.user_id).limit(1) : { data: [] };
+    if ((n(dp?.phone) && n(dp?.phone) === n(row.guest_phone)) || same?.length) await flag('self-booking', { userId: d.member.user_id, bookingId: data.id });
+  } catch { /* rien */ }
   return NextResponse.json({ id: data.id, price: data.price_estimate, app: Boolean(q?.app) });
 }

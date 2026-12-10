@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { userClient, serviceClient, configured } from '@/lib/supa';
+import { flag } from '@/lib/fraud';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
 import { limit, sameOrigin, forbidden, logSecurity, ipOf } from '@/lib/guard';
@@ -18,7 +19,7 @@ export async function POST(req) {
   const email = clean(b.email, 120).toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: 'Adresse e-mail invalide' }, { status: 400 });
   // adresses jetables refusées : chaque compte doit être rattaché à une vraie personne
-  if (TEMP.has(email.split('@')[1])) return NextResponse.json({ error: 'Utilise ton adresse e-mail habituelle (les adresses temporaires ne sont pas acceptées)' }, { status: 400 });
+  if (TEMP.has(email.split('@')[1])) { await flag('signup-temp-mail', { detail: email }); return NextResponse.json({ error: 'Utilise ton adresse e-mail habituelle (les adresses temporaires ne sont pas acceptées)' }, { status: 400 }); }
   if (String(b.password || '').length < 8) return NextResponse.json({ error: 'Mot de passe : 8 caractères minimum' }, { status: 400 });
   if (b.type !== 'hotel') {
     // chauffeurs : 2 inscriptions par jour et par connexion, un numéro de téléphone = un seul compte
@@ -26,7 +27,7 @@ export async function POST(req) {
     const phone = clean(b.phone, 30);
     if (!phone || phone.replace(/\D/g, '').length < 9) return NextResponse.json({ error: 'Numéro de téléphone obligatoire' }, { status: 400 });
     const { data: taken } = await serviceClient().rpc('phone_taken', { phone });
-    if (taken) { await logSecurity('signup-phone-taken', ipOf(req), phone); return NextResponse.json({ error: 'Un compte existe déjà avec ce numéro de téléphone. Un seul compte par chauffeur : connecte-toi ou contacte le support.' }, { status: 400 }); }
+    if (taken) { await flag('signup-phone-taken', { detail: `${phone} · ${email}` }); return NextResponse.json({ error: 'Un compte existe déjà avec ce numéro de téléphone. Un seul compte par chauffeur : connecte-toi ou contacte le support.' }, { status: 400 }); }
   }
   const sb = await userClient();
   const { data, error } = await sb.auth.signUp({

@@ -91,7 +91,7 @@ export default function Admin() {
         <div className="ad-in ad-row">
           <div><b className="ad-title">Tableau de bord</b><span className="ad-live"><i />En direct, mis à jour {ago(data.updated)}</span></div>
           <nav className="ad-tabs">
-            {[['vue', 'Vue d’ensemble'], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['nfc', `Cartes NFC (${data.nfc.filter((n) => n.status === 'to_send').length})`], ['parrainage', 'Parrainage'], ['enquete', `Enquête (${data.survey.length})`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+            {[['vue', 'Vue d’ensemble'], ['fraude', `Fraude (${(data.fraud || []).filter((x) => !x.resolved).length})`], ['verif', `Vérifications (${data.verifications.filter((v) => v.status === 'pending').length})`], ['chauffeurs', `Chauffeurs (${owners.length})`], ['hotels', `Établissements (${data.partners.length})`], ['pack', `Pack (${data.waitlist.length})`], ['nfc', `Cartes NFC (${data.nfc.filter((n) => n.status === 'to_send').length})`], ['parrainage', 'Parrainage'], ['enquete', `Enquête (${data.survey.length})`]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
           </nav>
         </div>
       </header>
@@ -203,6 +203,32 @@ export default function Admin() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'fraude' && (
+        <div className="ad-in ad-col">
+          <div className="ad-panel">
+            <b>Comptes à risque</b>
+            {owners.filter((x) => x.risk > 0 || x.suspended).sort((a, b) => b.risk - a.risk).map((x) => (
+              <div key={x.id} className="ad-row" style={{ marginTop: 10 }}>
+                <div className="ad-who"><b>{x.name || x.email}</b><span>{x.suspended ? `Suspendu : ${x.suspendedReason}` : `Score de risque ${x.risk} (${x.risk >= 6 ? 'élevé' : x.risk >= 3 ? 'moyen' : 'faible'})`}</span></div>
+                <div className="ad-chips"><button onClick={() => { if (x.suspended) act({ action: 'suspend', userId: x.id, on: false }); else { const reason = prompt('Motif de la suspension (gardé dans l’admin)', 'Tentative de fraude'); if (reason !== null) act({ action: 'suspend', userId: x.id, on: true, reason }); } }}>{x.suspended ? 'Réactiver' : 'Suspendre'}</button></div>
+              </div>
+            ))}
+            {owners.filter((x) => x.risk > 0 || x.suspended).length === 0 && <p className="ad-empty">Aucun compte à risque.</p>}
+          </div>
+          <div className="ad-panel">
+            <b>Alertes</b>
+            {(data.fraud || []).length === 0 && <p className="ad-empty">Aucune alerte sur 60 jours.</p>}
+            {(data.fraud || []).map((x) => (
+              <div key={x.id} className="ad-row" style={{ marginTop: 10, opacity: x.resolved ? 0.5 : 1 }}>
+                <span className="ad-pill" style={{ background: x.severity === 3 ? 'rgba(255,107,94,.18)' : x.severity === 2 ? 'rgba(255,159,10,.18)' : 'rgba(255,255,255,.08)', color: x.severity === 3 ? '#ff6b5e' : x.severity === 2 ? '#ff9f0a' : 'inherit' }}>{x.severity === 3 ? 'Grave' : x.severity === 2 ? 'Suspect' : 'À surveiller'}</span>
+                <div className="ad-who" style={{ flex: 1 }}><b>{x.label}</b><span>{[x.name, x.detail, ago(x.at)].filter(Boolean).join(' · ')}</span></div>
+                {!x.resolved && <div className="ad-chips"><button onClick={() => act({ action: 'fraudResolve', id: x.id })}>Traité</button></div>}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
