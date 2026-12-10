@@ -5,9 +5,9 @@ export const metadata = { title: 'Mentions légales', alternates: { canonical: '
 
 export default function Page() {
   return (
-    <LegalPage title="Mentions légales" updated="6 décembre 2026">
+    <LegalPage title="Mentions légales" updated="11 décembre 2026">
       <h2>Éditeur du site et de l’application</h2>
-      <p>{BRAND} est édité par {LEGAL.editor}.<br />SIRET : {val(LEGAL.siret, 'SIRET')}<br />Adresse : {val(LEGAL.address, 'adresse')}<br />Contact : {contact()}<br />{LEGAL.vat}.</p>
+      <p>{BRAND} est édité par {LEGAL.editor}.<br />SIREN : {val(LEGAL.siret, 'SIREN')}<br />Adresse : {val(LEGAL.address, 'adresse')}<br />Contact : {contact()}<br />{LEGAL.vat}.</p>
       <p>Directeur de la publication : Hamza El Ayadi.</p>
       <h2>Hébergement</h2>
       <p>Site et application : Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis.<br />Base de données et fichiers : Supabase Inc. (supabase.com).</p>

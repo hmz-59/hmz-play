@@ -1,5 +1,5 @@
 import LegalPage, { contact } from '@/components/site/Legal';
-import { BRAND, PRICE_MONTH, LAUNCH_PRICE, LAUNCH_SEATS, TRIAL_DAYS, TRIAL_DAYS_INVITED, LEGAL } from '@/lib/brand';
+import { BRAND, PRICE_MONTH, LAUNCH_PRICE, LAUNCH_SEATS, LEGAL, FREE_RIDES } from '@/lib/brand';
 
 export const metadata = { title: 'Conditions générales', alternates: { canonical: '/conditions' } };
 
@@ -25,11 +25,12 @@ export default function Page() {
         <li>Envoyer ses pièces pour la vérification du compte. Seuls les comptes vérifiés reçoivent les courses du réseau.</li>
         <li>Respecter le code des transports : réservation préalable pour les VTC, prix annoncé à l’avance, documents remis au client.</li>
       </ul>
-      <p>Un compte peut être suspendu en cas de document faux ou expiré, de fraude, d’abus du parrainage ou de plaintes répétées de clients.</p>
+      <p>Un compte par chauffeur : il est personnel, ne se partage pas et ne s’utilise que sur un appareil à la fois. Le même téléphone, SIRET, numéro de registre VTC, carte professionnelle, moyen de paiement ou appareil ne peut servir qu’à un seul compte. Toute modification de son identité après vérification impose une nouvelle vérification.</p>
+      <p>Un compte peut être suspendu en cas de document faux ou expiré, de fraude ou de tentative de fraude, de partage de compte, d’abus du parrainage ou de plaintes répétées de clients.</p>
 
       <h2>4. Abonnement chauffeur</h2>
       <ul>
-        <li>Essai gratuit de {TRIAL_DAYS} jours ({TRIAL_DAYS_INVITED} jours si vous êtes invité par un établissement ou parrainé). Une carte ou un IBAN est demandé à l’inscription ; rien n’est prélevé pendant l’essai.</li>
+        <li>Gratuit jusqu’à {FREE_RIDES} courses reçues via l’appli. Une course compte dès qu’elle a été acceptée et que son heure est passée. Ensuite, une carte ou un IBAN est demandé pour continuer à accepter des courses.</li>
         <li>Prix : {PRICE_MONTH} € par mois. Offre de lancement : {LAUNCH_PRICE} € par mois, garanti tant que l’abonnement reste actif, pour les {LAUNCH_SEATS} premiers chauffeurs. {LEGAL.vat}.</li>
         <li>Prélèvement mensuel par carte ou prélèvement SEPA, via notre prestataire de paiement Stripe. Nous ne voyons jamais vos numéros de carte.</li>
         <li>Résiliation à tout moment depuis l’appli : l’abonnement s’arrête à la fin du mois en cours, sans remboursement au prorata. En cas de défaut de paiement, l’accès aux nouvelles réservations est suspendu.</li>

@@ -13,7 +13,7 @@ export const LAUNCH_SEATS = 100;
 // À compléter : SIRET, adresse publique, e-mail de contact.
 export const LEGAL = {
   editor: 'Hamza El Ayadi, entrepreneur individuel (EI)',
-  siret: '',
+  siret: '937 505 907',
   address: '',
   email: '',
   vat: 'TVA non applicable, article 293 B du CGI',
