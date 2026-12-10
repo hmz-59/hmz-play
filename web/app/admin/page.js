@@ -116,7 +116,9 @@ export default function Admin() {
         <div className="ad-in ad-col">
           <div className="ad-hero">
             <div><span>Revenu mensuel</span><b>{eur(t.mrr)}</b><small>{eur(t.arr)} sur un an · {eur(t.mrrNext)} de plus quand les essais avec carte passeront payants</small></div>
-            <div className="ad-seats"><span>Places de lancement</span><b>{t.seats - t.seatsLeft}<em> / {t.seats}</em></b><div className="ad-meter"><i style={{ width: `${((t.seats - t.seatsLeft) / Math.max(1, t.seats)) * 100}%` }} /></div><small>{t.seatsLeft} restantes à {t.launchPrice} €, ensuite {t.price} €</small></div>
+            <div className="ad-seats"><span>Places de lancement</span><b>{t.seats - t.seatsLeft}<em> / {t.seats}</em></b><div className="ad-meter"><i style={{ width: `${((t.seats - t.seatsLeft) / Math.max(1, t.seats)) * 100}%` }} /></div><small>{t.seatsLeft} restantes à {t.launchPrice} €, ensuite {t.price} €</small>
+              <small style={{ display: 'block', marginTop: 8 }}>Gratuit : {t.freeRides} courses reçues{t.freeDays ? ` ou ${t.freeDays} jours, au premier des deux` : ', sans limite de temps'}.{' '}
+                <button type="button" style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }} onClick={() => { const v = prompt('Limite en jours après l’inscription (vide = aucune limite)', t.freeDays || ''); if (v !== null) act({ action: 'freeDays', days: v.trim() === '' ? null : Number(v) }); }}>Modifier</button></small></div>
           </div>
 
           <div className="ad-kpis">
@@ -190,7 +192,7 @@ export default function Admin() {
               {x.role === 'owner' && (
                 <div className="ad-row ad-sub">
                   <span className={`ad-pill ${x.sub}`}>{SUB[x.sub]}{x.sub === 'trial' ? (x.paid ? ', carte enregistrée' : ', sans carte') : ''}</span>
-                  <span className="ad-muted">{x.price} € / mois{x.founder ? ', prix de lancement' : ''} · {x.freeForever ? 'offert à vie' : 'gratuit jusqu’à 10 courses reçues'} · {x.referrals} filleul{x.referrals > 1 ? 's' : ''}</span>
+                  <span className="ad-muted">{x.price} € / mois{x.founder ? ', prix de lancement' : ''} · {x.freeForever ? 'offert à vie' : x.duplicateOf ? `compte en double de ${x.duplicateOf} : pas de courses gratuites` : 'gratuit jusqu’à 10 courses reçues'} · {x.referrals} filleul{x.referrals > 1 ? 's' : ''}</span>
                   <div className="ad-chips">
                     {Object.entries(SUB).map(([k, l]) => <button key={k} className={x.sub === k ? 'on' : ''} onClick={() => set(x.companyId, k)}>{l}</button>)}
                     <button className={x.install ? 'on' : ''} onClick={() => set(x.companyId, x.sub, !x.install)}>{x.install ? 'Pose payée' : 'Pose à payer'}</button>

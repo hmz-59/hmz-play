@@ -22,13 +22,20 @@ export async function billingFor(companyId) {
   const { data: viaHotel } = owner ? await svc.from('partner_drivers').select('partner_id').eq('driver_id', owner.user_id).eq('via_invite', true).limit(1) : { data: [] };
   const trialEnd = s.trial_ends_at ? new Date(s.trial_ends_at).getTime() : 0;
   // gratuit tant que l'app ne lui a pas envoyé ses premières courses (10 par défaut) ; certains chauffeurs gratuits à vie
-  const { data: set } = await svc.from('billing_settings').select('free_rides').eq('id', 1).maybeSingle();
-  const freeRides = set?.free_rides ?? 10;
+  const { data: set } = await svc.from('billing_settings').select('free_rides, free_days').eq('id', 1).maybeSingle();
+  // anti-triche : un compte en double (même SIRET, registre VTC, carte pro ou téléphone qu'un compte plus ancien) n'a pas de courses gratuites
+  const { data: dupOf } = await svc.rpc('duplicate_of', { c: companyId });
+  const duplicate = Boolean(dupOf) && !s.free_forever;
+  const freeRides = duplicate ? 0 : (set?.free_rides ?? 10);
+  // limite dans le temps (réglée dans l'admin, vide = aucune) : « 10 courses ou N jours, au premier des deux »
+  const { data: co } = await svc.from('companies').select('created_at').eq('id', companyId).maybeSingle();
+  const freeUntil = set?.free_days && co?.created_at ? new Date(co.created_at).getTime() + set.free_days * DAY : null;
+  const timeOver = Boolean(freeUntil && Date.now() > freeUntil);
   const { data: got } = await svc.rpc('rides_received', { c: companyId });
   const received = Number(got) || 0;
   const freeForever = Boolean(s.free_forever);
   const paying = s.status === 'active' || Boolean(s.stripe_subscription && ['trial', 'active'].includes(s.status));
-  const inTrial = !paying && (freeForever || received < freeRides);
+  const inTrial = !paying && (freeForever || (received < freeRides && !timeOver));
   return {
     status: s.status,
     founder: s.founder,
@@ -41,6 +48,8 @@ export async function billingFor(companyId) {
     freeRides,
     received,
     ridesLeft: Math.max(0, freeRides - received),
+    freeUntil: freeUntil ? new Date(freeUntil).toISOString() : null,
+    duplicate,
     hasPayment: Boolean(s.stripe_subscription),
     periodEnd: s.current_period_end,
     code: s.referral_code,
@@ -52,7 +61,7 @@ export async function billingFor(companyId) {
     stripeReady,
     // carte ou IBAN exigés : tant qu'aucun moyen de paiement n'est enregistré, pas de nouvelles courses
     // (un statut « Payé » posé à la main dans l'admin débloque toujours)
-    locked: stripeReady && !paying && !freeForever && received >= freeRides,
+    locked: stripeReady && !paying && !freeForever && (received >= freeRides || timeOver),
     blocked: s.referral_blocked || null,
   };
 }

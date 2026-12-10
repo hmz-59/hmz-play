@@ -16,6 +16,8 @@ export async function POST(req) {
   const svc = serviceClient();
   const { data: bk } = await svc.from('bookings').select('*').eq('id', b.booking).maybeSingle();
   if (!bk || !['pending', 'accepted'].includes(bk.status)) return NextResponse.json({ error: 'Cette course ne peut plus être annulée' }, { status: 400 });
+  // une course acceptée dont l'heure est passée ne s'annule plus (elle a pu avoir lieu)
+  if (bk.status === 'accepted' && Date.parse(bk.pickup_at) < Date.now()) return NextResponse.json({ error: 'L’heure de la course est passée : contactez votre chauffeur' }, { status: 400 });
   const { data: r } = await svc.from('rates').select('cancel_fee').eq('driver_id', bk.driver_id).maybeSingle();
   const late = bk.status === 'accepted' && Date.parse(bk.pickup_at) - Date.now() < 2 * 36e5;
   const fee = late ? Number(r?.cancel_fee || 0) : 0;

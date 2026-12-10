@@ -48,6 +48,11 @@ export async function GET() {
       carSeen: car?.last_seen || null, push: pushes.some((x) => x.user_id === m.user_id),
     };
   }).sort((a, b) => (b.since || '').localeCompare(a.since || ''));
+  // anti-triche : comptes qui reprennent le SIRET, le registre VTC, la carte pro ou le téléphone d'un compte plus ancien
+  await Promise.all(drivers.filter((x) => x.role === 'owner').map(async (x) => {
+    const { data: dup } = await svc.rpc('duplicate_of', { c: x.companyId });
+    if (dup) x.duplicateOf = drivers.find((y) => y.companyId === dup && y.role === 'owner')?.name || 'un autre compte';
+  }));
   const DAY = 864e5, now = Date.now();
   const dayKey = (t) => new Date(t).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
   const days = (n) => [...Array(n)].map((_, i) => dayKey(now - (n - 1 - i) * DAY));
@@ -95,7 +100,7 @@ export async function GET() {
     totals: {
       drivers: ownerSubs.length, trialNoCard: trialNoCard.length, trialCard: trialCard.length, paying: active.length, pastDue: pastDue.length, cancelled: cancelled.length,
       mrr, mrrNext, arr: mrr * 12, conversion: decided ? Math.round((active.length / decided) * 100) : null,
-      seats: settings.launch_seats, seatsLeft: Math.max(0, settings.launch_seats - founders), launchPrice: (settings.launch_price_cents || 0) / 100, price: (settings.price_cents || 0) / 100,
+      freeDays: settings.free_days || null, freeRides: settings.free_rides ?? 10, seats: settings.launch_seats, seatsLeft: Math.max(0, settings.launch_seats - founders), launchPrice: (settings.launch_price_cents || 0) / 100, price: (settings.price_cents || 0) / 100,
       partners: partners.length, bookings30: bookings.length, done30: bookings.filter((b) => b.status === 'done').length,
       direct30: bookings.filter((b) => ['qr', 'nfc', 'link', 'client_app'].includes(b.source)).length, hotel30: bookings.filter((b) => b.partner_id).length,
       rideRevenue30: bookings.filter((b) => b.status === 'done').reduce((a, b) => a + Number(b.price_final ?? b.price_estimate ?? 0), 0),
@@ -134,6 +139,10 @@ export async function POST(req) {
   }
   if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {
     await svc.from('driver_verification').upsert({ driver_id: a.driverId, status: a.status, note: a.status === 'rejected' ? String(a.note || 'Des pièces sont à corriger').slice(0, 300) : null, verified_at: a.status === 'verified' ? new Date().toISOString() : null, verified_by: a.status === 'verified' ? me.id : null, updated_at: new Date().toISOString() });
+  }
+  if (a.action === 'freeDays') {
+    const n = Number(a.days);
+    await svc.from('billing_settings').update({ free_days: Number.isInteger(n) && n >= 1 && n <= 365 ? n : null }).eq('id', 1);
   }
   if (a.action === 'free' && a.companyId) {
     await serviceClient().from('subscriptions').update({ free_forever: Boolean(a.on) }).eq('company_id', a.companyId);
