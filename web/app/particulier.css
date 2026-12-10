@@ -157,7 +157,7 @@
 .pp-install-top b { display: block; font-family: var(--display); font-size: 17px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; }
 .pp-install-top span { display: block; margin-top: 4px; font-size: 14px; color: var(--ink-2); }
 .pp-install.promo .pp-install-top span { color: #a9b0b8; }
-.pp-install .pp-install-top .pp-install-pct { color: var(--night); margin: 0; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--gold); color: var(--night); display: grid; place-items: center; font-family: var(--display); font-weight: 600; font-size: 18px; letter-spacing: -.03em; }
+.pp-install.promo .pp-install-top .pp-install-pct { color: var(--night); margin: 0; flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--gold); color: var(--night); display: grid; place-items: center; font-family: var(--display); font-weight: 600; font-size: 18px; letter-spacing: -.03em; }
 .pp-install-how { margin: 0; padding: 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
 .pp-install.promo .pp-install-how { color: #c5c0b5; }
 ol.pp-install-how { list-style: none; counter-reset: s; display: grid; gap: 10px; }
