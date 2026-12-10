@@ -236,3 +236,4 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .rd-share b { font-size: 15px; font-weight: 600; }
 .rd-share span { font-size: 13px; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { .rd-car, .rd-me { transition: none; } .rd-car::before { animation: none; } }
+.pp-sheet > .pp-h2:first-child, .pp-sheet > .ab:first-child { margin-top: 46px; }
