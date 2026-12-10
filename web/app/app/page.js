@@ -978,7 +978,7 @@ function BillingCard({ b }) {
       <div className="label">Mon abonnement</div>
       <div className="row" style={{ alignItems: 'baseline' }}>
         <div className="num" style={{ fontSize: 30 }}>{centsFr(b.priceCents)}</div><div className="muted">/ mois</div>
-        {b.founder && <span className="badge" style={{ background: 'rgba(46,230,168,.15)', color: 'var(--accent)', marginLeft: 'auto' }}>Prix de lancement à vie</span>}
+        {b.founder && <span className="badge" style={{ background: 'rgba(210,179,122,.15)', color: 'var(--accent)', marginLeft: 'auto' }}>Prix de lancement à vie</span>}
       </div>
       <div className="small" style={{ color: b.status === 'past_due' || b.locked ? 'var(--orange)' : 'var(--text)' }}>{state}</div>
       {b.freeMonths > 0 && <div className="small" style={{ color: 'var(--accent)' }}>{b.freeMonths} mois offert{b.freeMonths > 1 ? 's' : ''} grâce au parrainage.</div>}
