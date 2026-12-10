@@ -527,6 +527,24 @@ export async function act(ctx, a) {
     case 'profile': {
       const p = a.profile || {};
       const svc = serviceClient(); // écritures limitées à ce chauffeur et à son entreprise
+      // anti-fraude : une identité (SIRET, registre VTC, carte pro, téléphone) ne sert qu'à un seul compte
+      const idNow = { siret: m.role === 'owner' && p.company ? clean(p.company.siret, 20).replace(/\s/g, '') : null, evtc: m.role === 'owner' && p.company ? clean(p.evtc, 40) : null, card: clean(p.vtcCard, 40), phone: clean(p.phone, 30) };
+      const { data: clash } = await svc.rpc('identity_conflict', { u: uid, c: m.company_id, siret: idNow.siret, evtc: idNow.evtc, card: idNow.card, phone: idNow.phone });
+      if (clash) {
+        await svc.from('security_events').insert({ kind: 'identity-clash', ip: uid, detail: clash }).then(() => {}, () => {});
+        throw new Error({ siret: 'Ce SIRET est déjà utilisé par un autre compte.', evtc: 'Ce numéro de registre VTC est déjà utilisé par un autre compte.', card: 'Cette carte professionnelle est déjà utilisée par un autre compte.', phone: 'Ce numéro de téléphone est déjà utilisé par un autre compte.' }[clash] + ' Un seul compte par chauffeur : contacte le support si c’est une erreur.');
+      }
+      // changer son identité après vérification oblige à repasser la vérification
+      {
+        const [{ data: pr0 }, { data: co0 }] = await Promise.all([
+          svc.from('profiles').select('first_name, last_name').eq('id', uid).maybeSingle(),
+          svc.from('companies').select('siret, evtc_number').eq('id', m.company_id).maybeSingle(),
+        ]);
+        const norm = (x) => String(x || '').replace(/\s/g, '').toUpperCase();
+        const changed = norm(pr0?.first_name) !== norm(clean(p.firstName, 40)) || norm(pr0?.last_name) !== norm(clean(p.lastName, 40)) || norm(m.pro_card) !== norm(idNow.card)
+          || (idNow.siret !== null && norm(co0?.siret) !== norm(idNow.siret)) || (idNow.evtc !== null && norm(co0?.evtc_number) !== norm(idNow.evtc));
+        if (changed) await svc.from('driver_verification').update({ status: 'pending', note: 'Identité modifiée : vérification à refaire', updated_at: new Date().toISOString() }).eq('driver_id', uid).eq('status', 'verified');
+      }
       must(await svc.from('profiles').update({ first_name: clean(p.firstName, 40), last_name: clean(p.lastName, 40), phone: clean(p.phone, 30) || null }).eq('id', uid));
       must(await svc.from('company_members').update({
         pro_card: clean(p.vtcCard, 40) || null, google_review_url: clean(p.googleReview, 300) || null, wifi_name: clean(p.wifiName, 60) || null,

@@ -1,5 +1,23 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import crypto from 'crypto';
 import { userClient, serviceClient, configured } from './supa';
+import { logSecurity } from './guard';
+
+// Un appareil = un seul compte chauffeur : témoin d'appareil posé une fois pour toutes (5 ans).
+// Renvoie l'id d'un autre compte chauffeur déjà utilisé sur cet appareil, sinon null.
+export async function deviceConflict(uid) {
+  try {
+    const jar = await cookies();
+    let dev = jar.get('hmz_dev')?.value;
+    if (!dev || !/^[a-f0-9-]{36}$/.test(dev)) {
+      dev = crypto.randomUUID();
+      jar.set('hmz_dev', dev, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 5 * 365 * 86400 });
+    }
+    const { data: other } = await serviceClient().rpc('link_device', { dev, u: uid });
+    return other || null;
+  } catch { return null; }
+}
 
 // Le téléphone : session Supabase (cookies). La voiture : son code de liaison (en-tête x-hmz-key).
 // Renvoie { sb, uid } : le client à utiliser et l'id du chauffeur.
@@ -16,7 +34,7 @@ export async function authDriver(req) {
   const sb = await userClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
-  // pas de partage de compte : 2 appareils connectés au maximum, la connexion la plus récente coupe la plus ancienne
+  // pas de partage de compte : un seul appareil connecté, la connexion la plus récente coupe l'ancienne
   try {
     const { data: { session } } = await sb.auth.getSession();
     const sid = session?.access_token ? JSON.parse(Buffer.from(session.access_token.split('.')[1], 'base64url').toString()).session_id : null;
@@ -24,6 +42,7 @@ export async function authDriver(req) {
       const { data: ok } = await serviceClient().rpc('touch_session', { u: user.id, s: String(sid), agent: req.headers.get('user-agent') || '' });
       if (ok === false) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
     }
+    if (await deviceConflict(user.id)) { await logSecurity('device-shared', user.id).catch(() => {}); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
   } catch { /* en cas de souci technique, on ne bloque pas le chauffeur */ }
   return { sb, uid: user.id, user };
 }

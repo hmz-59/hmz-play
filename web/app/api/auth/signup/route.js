@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { userClient, configured } from '@/lib/supa';
+import { userClient, serviceClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
 import { notConfigured } from '@/lib/auth';
 import { limit, sameOrigin, forbidden, logSecurity, ipOf } from '@/lib/guard';
@@ -20,6 +20,14 @@ export async function POST(req) {
   // adresses jetables refusées : chaque compte doit être rattaché à une vraie personne
   if (TEMP.has(email.split('@')[1])) return NextResponse.json({ error: 'Utilise ton adresse e-mail habituelle (les adresses temporaires ne sont pas acceptées)' }, { status: 400 });
   if (String(b.password || '').length < 8) return NextResponse.json({ error: 'Mot de passe : 8 caractères minimum' }, { status: 400 });
+  if (b.type !== 'hotel') {
+    // chauffeurs : 2 inscriptions par jour et par connexion, un numéro de téléphone = un seul compte
+    { const r = await limit(req, 'signup-driver', 2, 86400); if (r) return r; }
+    const phone = clean(b.phone, 30);
+    if (!phone || phone.replace(/\D/g, '').length < 9) return NextResponse.json({ error: 'Numéro de téléphone obligatoire' }, { status: 400 });
+    const { data: taken } = await serviceClient().rpc('phone_taken', { phone });
+    if (taken) { await logSecurity('signup-phone-taken', ipOf(req), phone); return NextResponse.json({ error: 'Un compte existe déjà avec ce numéro de téléphone. Un seul compte par chauffeur : connecte-toi ou contacte le support.' }, { status: 400 }); }
+  }
   const sb = await userClient();
   const { data, error } = await sb.auth.signUp({
     email, password: String(b.password),

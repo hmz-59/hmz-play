@@ -148,6 +148,8 @@ export async function POST(req) {
     const { data: dd } = await svc.from('driver_documents').select('kind, status, expires_on').eq('driver_id', a.driverId);
     const today = new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
     const miss = docsFor(co?.kind).filter((x) => !x.optional).filter((x) => { const g = (dd || []).find((y) => y.kind === x.kind); return !g || g.status !== 'ok' || (g.expires_on && g.expires_on <= today); });
+    const { data: dupOf } = mem ? await svc.rpc('duplicate_of', { c: mem.company_id }) : { data: null };
+    if (dupOf) return NextResponse.json({ error: 'Impossible de valider : ce compte reprend l’identité, la carte bancaire ou l’appareil d’un autre compte.' }, { status: 400 });
     if (miss.length) return NextResponse.json({ error: `Impossible de valider : pièces manquantes, refusées ou expirées (${miss.map((x) => x.label).join(', ')}). Valide d’abord chaque pièce.` }, { status: 400 });
   }
   if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {

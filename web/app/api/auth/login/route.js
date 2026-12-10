@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { userClient, configured } from '@/lib/supa';
 import { clean } from '@/lib/db';
-import { notConfigured } from '@/lib/auth';
+import { notConfigured, deviceConflict } from '@/lib/auth';
+import { logSecurity, ipOf } from '@/lib/guard';
 import { limit, sameOrigin, forbidden } from '@/lib/guard';
 
 export const dynamic = 'force-dynamic';
@@ -19,5 +20,11 @@ export async function POST(req) {
     return NextResponse.json({ error: msg }, { status: 401 });
   }
   const { data: p } = await sb.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
+  // anti-fraude : un appareil ne sert qu'à un seul compte chauffeur
+  if (p?.role === 'driver' && await deviceConflict(data.user.id)) {
+    await logSecurity('device-shared', ipOf(req), data.user.email).catch(() => {});
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    return NextResponse.json({ error: 'Cet appareil est déjà utilisé par un autre compte chauffeur. Un compte par chauffeur et par téléphone : contacte le support si c’est une erreur.' }, { status: 403 });
+  }
   return NextResponse.json({ ok: true, home: p?.role === 'partner' ? '/hotel' : '/app' });
 }
