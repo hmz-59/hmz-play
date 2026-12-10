@@ -336,7 +336,7 @@ export default function Booking({ d }) {
                   {sent.to && <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{sent.to}</div>}
                 </div>
               </div>
-              <p className="pp-note">{sent.when}{sent.price ? ` · ${sent.price} €, ${lang === 'en' ? 'paid on board' : 'à régler à bord'}` : ''}</p>
+              <p className="pp-note">{sent.date && sent.time ? new Date(`${sent.date}T${sent.time}:00`).toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : sent.when}{sent.price ? ` · ${sent.price} €, ${lang === 'en' ? 'paid on board' : 'à régler à bord'}` : ''}</p>
             </section>
           )}
           {!app && st !== 'cancelled' && <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug, b: sent.id }} persistent />}
