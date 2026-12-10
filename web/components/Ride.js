@@ -18,7 +18,7 @@ export const distKm = (a, b) => {
 export const etaMin = (km) => Math.max(1, Math.round(((km * 1.35) / 27) * 60));
 
 function view(points, w, h) {
-  for (let z = 17; z >= 10; z--) {
+  for (let z = 16; z >= 10; z--) {
     const ps = points.map((p) => px(p.lat, p.lon, z));
     const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
     if (Math.max(...xs) - Math.min(...xs) < w - 110 && Math.max(...ys) - Math.min(...ys) < h - 100) {
@@ -57,8 +57,7 @@ export function MiniMap({ car, pickup, arrived = false, height = 230, lang = 'fr
   for (let tx = Math.floor(ox / T); tx <= Math.floor((ox + w) / T); tx++) {
     for (let ty = Math.floor(oy / T); ty <= Math.floor((oy + height) / T); ty++) {
       if (ty < 0 || ty >= n) continue;
-      const sub = 'abcd'[(tx + ty) & 3];
-      tiles.push(<img key={`${tx}-${ty}`} alt="" draggable="false" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} src={`https://${sub}.basemaps.cartocdn.com/light_all/${vv.z}/${((tx % n) + n) % n}/${ty}@2x.png`} style={{ left: tx * T - ox, top: ty * T - oy }} />);
+      tiles.push(<img key={`${tx}-${ty}`} alt="" draggable="false" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} src={`https://tile.openstreetmap.org/${vv.z}/${((tx % n) + n) % n}/${ty}.png`} style={{ left: tx * T - ox, top: ty * T - oy }} />);
     }
   }
   const at = (p) => { const q = px(p.lat, p.lon, vv.z); return { x: q.x - ox, y: q.y - oy }; };
@@ -73,7 +72,7 @@ export function MiniMap({ car, pickup, arrived = false, height = 230, lang = 'fr
       )}
       {u && <div className="rd-me" style={{ left: u.x, top: u.y }} aria-hidden="true"><span>{en ? 'You' : 'Vous'}</span></div>}
       {c && <div className={`rd-car${arrived ? ' here' : ''}`} style={{ left: c.x, top: c.y }} aria-hidden="true"><i /></div>}
-      <small className="rd-attr">© OpenStreetMap © CARTO</small>
+      <a className="rd-attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
     </div>
   );
 }
