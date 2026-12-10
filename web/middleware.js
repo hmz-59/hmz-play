@@ -17,8 +17,20 @@ export async function middleware(req) {
       },
     },
   });
-  await sb.auth.getUser();
+  const { data: { user } } = await sb.auth.getUser();
+  // l'espace admin n'existe pas pour qui n'est pas admin : page introuvable, aucune trace
+  const p = req.nextUrl.pathname;
+  if (p === '/admin' || p.startsWith('/admin/') || p.startsWith('/api/admin')) {
+    let ok = false;
+    if (user) { const { data } = await sb.from('profiles').select('role').eq('id', user.id).maybeSingle(); ok = data?.role === 'admin'; }
+    if (!ok) {
+      if (p.startsWith('/api/')) return new NextResponse('Not Found', { status: 404 });
+      return NextResponse.rewrite(new URL('/introuvable-' + Date.now(), req.url));
+    }
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    res.headers.set('Cache-Control', 'no-store');
+  }
   return res;
 }
 
-export const config = { matcher: ['/app/:path*', '/hotel/:path*', '/api/driver', '/api/billing', '/api/documents', '/api/partner', '/admin', '/api/admin', '/api/admin/mfa', '/relier', '/api/pair', '/bon', '/doc', '/carte', '/voiture/:path*'] };
+export const config = { matcher: ['/app/:path*', '/hotel/:path*', '/api/driver', '/api/billing', '/api/documents', '/api/partner', '/admin', '/admin/:path*', '/api/admin', '/api/admin/:path*', '/relier', '/api/pair', '/bon', '/doc', '/carte', '/voiture/:path*'] };

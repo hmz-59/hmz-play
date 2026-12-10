@@ -15,7 +15,9 @@ async function admin() {
   const { data } = await serviceClient().from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (data?.role !== 'admin') return null;
   const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') return { mfa: true };
+  // double authentification obligatoire : sans elle, l'admin ne voit rien d'autre que l'écran d'activation
+  if (aal?.nextLevel !== 'aal2') return { setup: true };
+  if (aal?.currentLevel !== 'aal2') return { mfa: true };
   return { ...user, mfaOn: aal?.nextLevel === 'aal2' };
 }
 const mfaNeeded = () => NextResponse.json({ error: 'Code de double authentification requis', mfa: 'verify' }, { status: 401 });
@@ -25,6 +27,7 @@ export async function GET() {
   if (!configured) return notConfigured();
   const me = await admin();
   if (!me) return unauthorized();
+  if (me.setup) return NextResponse.json({ error: 'Active la double authentification', mfa: 'setup' }, { status: 401 });
   if (me.mfa) return mfaNeeded();
   const svc = serviceClient();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -139,7 +142,7 @@ export async function POST(req) {
   const a = await req.json().catch(() => ({}));
   const me = await admin();
   if (!me) return unauthorized();
-  if (me.mfa) return mfaNeeded();
+  if (me.setup || me.mfa) return mfaNeeded();
   await logSecurity('admin', ipOf(req), JSON.stringify({ by: me?.email, ...a }).slice(0, 200));
   const svc = serviceClient();
   if (a.action === 'nfc' && a.companyId) {

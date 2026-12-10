@@ -61,7 +61,7 @@ export default function Admin() {
   const load = useCallback(async () => {
     const r = await fetch('/api/admin', { cache: 'no-store' }).catch(() => null);
     if (!r) return setErr('Pas de connexion');
-    if (r.status === 401) { const j = await r.json().catch(() => ({})); if (j.mfa) { setMfa('verify'); return; } return setErr('Réservé à l’administrateur. Connecte-toi avec ton compte admin.'); }
+    if (r.status === 401) { const j = await r.json().catch(() => ({})); if (j.mfa) { setMfa(j.mfa === 'setup' ? 'setup' : 'verify'); return; } return setErr('Réservé à l’administrateur. Connecte-toi avec ton compte admin.'); }
     setErr(''); setMfa(''); setData(await r.json());
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
@@ -75,6 +75,20 @@ export default function Admin() {
       <button className="btn main">Valider</button>
       {mfaErr && <div className="ad-err">{mfaErr}</div>}
     </form>
+  );
+  if (mfa === 'setup') return (
+    <div className="ad"><div className="ad-in ad-col" style={{ maxWidth: 520, paddingTop: 80 }}>
+      <b className="ad-title">Active la double authentification</b>
+      <p className="ad-muted">Obligatoire pour accéder à l’admin. Installe Google Authenticator (ou une appli équivalente) sur ton téléphone.</p>
+      {!enroll ? <button className="btn main" onClick={async () => { const j = await mfaPost({ action: 'enroll' }); if (j) setEnroll(j); }}>Afficher le QR code</button> : (
+        <div className="ad-col" style={{ paddingTop: 0 }}>
+          <img src={enroll.qr} alt="QR code à scanner" width={200} height={200} style={{ background: '#fff', borderRadius: 12, padding: 8 }} />
+          <span className="ad-muted">Scanne le QR code, puis entre le code à 6 chiffres. Clé manuelle : <code>{enroll.secret}</code></span>
+          {codeForm}
+        </div>
+      )}
+      {mfaErr && !enroll && <div className="ad-err">{mfaErr}</div>}
+    </div></div>
   );
   if (mfa === 'verify') return <div className="ad"><div className="ad-in ad-col" style={{ maxWidth: 440, paddingTop: 80 }}><b className="ad-title">Double authentification</b><p className="ad-muted">Entre le code affiché dans ton application d’authentification.</p>{codeForm}</div></div>;
   if (!data) return <div className="ad"><div className="ad-in" style={{ paddingTop: 60 }}>{err || 'Chargement…'}{err && <div><a className="btn small" href="/connexion?next=/admin" style={{ marginTop: 12 }}>Se connecter</a></div>}</div></div>;

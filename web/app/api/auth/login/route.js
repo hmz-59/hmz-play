@@ -32,5 +32,5 @@ export async function POST(req) {
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     return NextResponse.json({ error: 'Cet appareil est déjà utilisé par un autre compte chauffeur. Un compte par chauffeur et par téléphone : contacte le support si c’est une erreur.' }, { status: 403 });
   }
-  return NextResponse.json({ ok: true, home: p?.role === 'partner' ? '/hotel' : '/app' });
+  return NextResponse.json({ ok: true, home: p?.role === 'partner' ? '/hotel' : p?.role === 'admin' ? '/admin' : '/app' });
 }
