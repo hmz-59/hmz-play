@@ -201,3 +201,38 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .ab-actions .cu-btn { flex: 1; }
 .ab-actions .cu-btn { white-space: nowrap; }
 .ab:first-child { margin-top: 6px; }
+
+/* Suivi premium : approche, mini-carte, plaque, préférences, partage */
+.rd-approach { background: var(--card); border: 1px solid var(--edge); border-radius: 24px; overflow: hidden; box-shadow: 0 24px 48px -30px rgba(15,19,24,.55); }
+.rd-eta { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 18px 20px 14px; }
+.rd-eta b { font-family: var(--display); font-weight: 600; font-size: 34px; letter-spacing: -.035em; line-height: 1; }
+.rd-eta span { font-size: 14px; color: var(--ink-2); }
+.rd-map { position: relative; overflow: hidden; background: #e9ecef; border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge); }
+.rd-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; filter: saturate(.55) contrast(1.02); }
+.rd-line { position: absolute; inset: 0; pointer-events: none; }
+.rd-line line { stroke: var(--night); stroke-width: 2.5; stroke-dasharray: 2 7; stroke-linecap: round; opacity: .55; }
+.rd-car, .rd-me { position: absolute; transform: translate(-50%, -50%); transition: left 9.5s linear, top 9.5s linear; }
+.rd-car i { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--night); border: 3px solid var(--gold); box-shadow: 0 6px 14px rgba(15,19,24,.35); }
+.rd-car::before { content: ""; position: absolute; inset: -12px; border-radius: 50%; background: rgba(200,163,95,.28); animation: rd-halo 2.2s ease-out infinite; }
+.rd-car.here::before { animation-duration: 1.4s; }
+@keyframes rd-halo { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.rd-me { transition: none; }
+.rd-me::before { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 4px solid var(--night); box-shadow: 0 4px 10px rgba(15,19,24,.25); }
+.rd-me span { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); font-size: 12px; font-weight: 600; background: var(--night); color: #f4f1ea; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+.rd-attr { position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: #6f7880; background: rgba(255,255,255,.75); padding: 1px 5px; border-radius: 4px; }
+.rd-spot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; flex-wrap: wrap; }
+.rd-spot.on { background: var(--gold-wash); }
+.rd-spot-car { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rd-spot small { display: block; font-size: 12px; font-weight: 600; color: var(--gold-ink); }
+.rd-spot b { display: block; font-size: 16px; font-weight: 600; }
+.rd-swatch { width: 26px; height: 26px; border-radius: 50%; flex: none; border: 1px solid rgba(15,19,24,.18); box-shadow: inset 0 -6px 10px rgba(0,0,0,.18), inset 0 4px 6px rgba(255,255,255,.35); }
+.rd-plate { display: inline-flex; align-items: stretch; height: 32px; border: 1.5px solid #14181b; border-radius: 6px; background: #fff; font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: .06em; color: #14181b; overflow: hidden; padding-right: 10px; gap: 9px; align-items: center; }
+.rd-plate i { align-self: stretch; display: grid; place-items: end center; width: 18px; padding-bottom: 3px; background: #1f47a6; color: #fff; font-style: normal; font-size: 10px; letter-spacing: 0; }
+.rd-prefs { display: flex; flex-wrap: wrap; gap: 8px; }
+.rd-prefs button { border: 1px solid var(--field-edge); background: #fff; color: var(--ink); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 14px; font-weight: 500; min-height: 40px; cursor: pointer; }
+.rd-prefs button[aria-pressed="true"] { background: var(--night); color: #f4f1ea; border-color: transparent; }
+.rd-prefs button[aria-pressed="true"]::before { content: "✓ "; color: var(--gold); }
+.rd-share { text-align: left; width: 100%; background: var(--card); border: 1px solid var(--edge); border-radius: 20px; padding: 16px 18px; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.rd-share b { font-size: 15px; font-weight: 600; }
+.rd-share span { font-size: 13px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .rd-car, .rd-me { transition: none; } .rd-car::before { animation: none; } }

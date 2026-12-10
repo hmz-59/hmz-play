@@ -6,7 +6,8 @@ import { ClientTools } from '../../r/[slug]/Booking';
 import Guide from '@/components/Guide';
 import { brandStyle, safeImg } from '@/components/brandStyle';
 import InstallApp, { rememberBooking } from '@/components/InstallApp';
-import { IPhone, IMap } from '@/components/ppIcons';
+import { IPhone } from '@/components/ppIcons';
+import { Approach, RidePrefs, ShareTrip } from '@/components/Ride';
 import '../../particulier.css';
 
 const STEP = { pending: 1, accepted: 2, enroute: 3, arrived: 4, done: 4 };
@@ -80,6 +81,7 @@ export default function Suivi() {
       </header>
 
       <div className="pp-sheet short">
+        {d && ['accepted', 'enroute', 'arrived'].includes(s.status) && <Approach s={s} d={d} />}
         {d && (
           <section className="pp-card first">
             <div className="pp-driver">
@@ -99,7 +101,7 @@ export default function Suivi() {
           </section>
         )}
 
-        {s.from && (
+                {s.from && (
           <section className={`pp-card${d ? '' : ' first'}`}>
             <div className="pp-legs">
               <div className="rail" aria-hidden="true" style={{ paddingTop: 6 }}><i /><span style={{ minHeight: 22 }} /><i className="end" /></div>
@@ -115,8 +117,8 @@ export default function Suivi() {
           </section>
         )}
 
-        {s.pos && live && <LiveMap pos={s.pos} />}
-        {s.pos && <a className="cu-btn quiet full" href={`https://www.google.com/maps/search/?api=1&query=${s.pos.lat},${s.pos.lon}`} target="_blank" rel="noreferrer"><IMap />Voir où est mon chauffeur</a>}
+        {d && ['accepted', 'enroute'].includes(s.status) && <RidePrefs id={id} name={d.name} onSend={send} />}
+        {['accepted', 'enroute', 'arrived'].includes(s.status) && <ShareTrip id={id} />}
         {s.status === 'done' && !s.reviewed && <Review id={id} onDone={() => setS({ ...s, reviewed: true })} />}
         {s.status === 'done' && d?.googleReview && <a className="cu-btn brand big full" href={d.googleReview} target="_blank" rel="noreferrer">Laisser un avis Google au chauffeur</a>}
         {s.status === 'done' && s.payMode === 'driver' && <Receipt id={id} />}
@@ -135,18 +137,6 @@ export default function Suivi() {
         <InstallApp promo={d?.appPct || 0} driver={d?.name} start={d?.slug ? { d: d.slug, b: id } : null} persistent={Boolean(d?.appPct)} />
         <a href="/client" className="cu-btn text" style={{ alignSelf: 'center' }}>Toutes mes courses</a>
       </div>
-    </div>
-  );
-}
-
-// Carte en direct : la position du chauffeur, rafraîchie avec le suivi.
-function LiveMap({ pos }) {
-  const lat = Number(pos.lat).toFixed(4), lon = Number(pos.lon).toFixed(4);
-  const box = [Number(lon) - 0.012, Number(lat) - 0.007, Number(lon) + 0.012, Number(lat) + 0.007].map((n) => n.toFixed(4)).join(',');
-  return (
-    <div className="cu-map">
-      <iframe title="Position du chauffeur" src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat},${lon}`} loading="lazy" />
-      <div>Position de votre chauffeur, mise à jour en continu · © OpenStreetMap</div>
     </div>
   );
 }

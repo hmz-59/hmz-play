@@ -5,8 +5,9 @@ import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
 import Guide from '@/components/Guide';
 import InstallApp, { isInstalled } from '@/components/InstallApp';
+import { Approach, RidePrefs, ShareTrip } from '@/components/Ride';
 import { brandStyle } from '@/components/brandStyle';
-import { ITrain, IPlane, IShield, ITag, ICard, IUndo, IMap } from '@/components/ppIcons';
+import { ITrain, IPlane, IShield, ITag, ICard, IUndo } from '@/components/ppIcons';
 import '../../particulier.css';
 
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
@@ -101,9 +102,9 @@ export default function Booking({ d }) {
   const [error, setError] = useState('');
   const [sent, setSent] = useState(null);
   const [live, setLive] = useState(null);
-  const [me, setMe] = useState(null);
   const [msgs, setMsgs] = useState([]);
   const [app, setApp] = useState(false);
+  const [info, setInfo] = useState(null);
   const key = `hmz-booking-${d.slug}`;
   const t = T[lang];
   const car = [d.car, d.color].filter(Boolean).join(' · ');
@@ -126,6 +127,7 @@ export default function Booking({ d }) {
       if (!r || !r.ok) return;
       const j = await r.json();
       setLive(j.pos);
+      setInfo(j);
       if (j.status !== sent.status || j.price !== sent.price) {
         const s = { ...sent, status: j.status, price: j.price };
         setSent(s);
@@ -149,10 +151,6 @@ export default function Booking({ d }) {
     setMsgs((await r.json()).messages); return true;
   };
 
-  useEffect(() => {
-    if (sent?.status !== 'enroute' || !navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((p) => setMe({ lat: p.coords.latitude, lon: p.coords.longitude }), () => {}, { timeout: 8000 });
-  }, [sent?.status]);
 
   // prix estimé dès que départ et arrivée sont choisis
   useEffect(() => {
@@ -328,8 +326,9 @@ export default function Booking({ d }) {
 
       {sent && (
         <div className="pp-sheet short">
+          {['accepted', 'enroute', 'arrived'].includes(st) && <Approach s={{ ...(info || {}), status: st, pos: live }} d={d} />}
           {sent.route && (
-            <section className="pp-card first">
+            <section className={`pp-card${['accepted', 'enroute', 'arrived'].includes(st) ? '' : ' first'}`}>
               <div className="pp-legs">
                 <div className="rail" aria-hidden="true" style={{ paddingTop: 6 }}><i /><span style={{ minHeight: 22 }} /><i className="end" /></div>
                 <div className="stack" style={{ gap: 18 }}>
@@ -341,12 +340,8 @@ export default function Booking({ d }) {
             </section>
           )}
           {!app && st !== 'cancelled' && <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug, b: sent.id }} persistent />}
-          {st === 'enroute' && live && (
-            <section className="pp-card">
-              {me && <div className="pp-serif" style={{ fontSize: 26 }}>{t.away(km(me, live))}</div>}
-              <a className="cu-btn quiet full" href={`https://www.google.com/maps/search/?api=1&query=${live.lat},${live.lon}`} target="_blank" rel="noreferrer"><IMap />{t.map}</a>
-            </section>
-          )}
+          {['accepted', 'enroute'].includes(st) && lang === 'fr' && <RidePrefs id={sent.id} name={d.name} onSend={sendMsg} />}
+          {['accepted', 'enroute', 'arrived'].includes(st) && lang === 'fr' && <ShareTrip id={sent.id} />}
           {st === 'done' && d.googleReview && <a className="cu-btn brand big full" href={d.googleReview} target="_blank" rel="noreferrer">{t.review}</a>}
           {['pending', 'accepted', 'enroute'].includes(st) && <ClientTools id={sent.id} lang={lang} onCancelled={() => setSent({ ...sent, status: 'cancelled' })} />}
           {st !== 'refused' && st !== 'cancelled' && (
