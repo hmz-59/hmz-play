@@ -29,7 +29,8 @@ function view(points, w, h) {
   return { z: 10, cx: p.x, cy: p.y };
 }
 
-export function MiniMap({ car, pickup, arrived = false, height = 230 }) {
+export function MiniMap({ car, pickup, arrived = false, height = 230, lang = 'fr' }) {
+  const en = lang === 'en';
   const box = useRef(null);
   const [w, setW] = useState(360);
   const [v, setV] = useState(null);
@@ -63,14 +64,14 @@ export function MiniMap({ car, pickup, arrived = false, height = 230 }) {
   const at = (p) => { const q = px(p.lat, p.lon, vv.z); return { x: q.x - ox, y: q.y - oy }; };
   const c = car && at(car), u = pickup && at(pickup);
   return (
-    <div className="rd-map" ref={box} style={{ height }} role="img" aria-label={arrived ? 'Votre chauffeur est arrivé au point de prise en charge' : 'Position de votre chauffeur sur la carte'}>
+    <div className="rd-map" ref={box} style={{ height }} role="img" aria-label={en ? (arrived ? 'Your driver is at the pick-up point' : 'Your driver’s position on the map') : (arrived ? 'Votre chauffeur est arrivé au point de prise en charge' : 'Position de votre chauffeur sur la carte')}>
       <div className="rd-tiles" aria-hidden="true">{tiles}</div>
       {c && u && !arrived && (
         <svg className="rd-line" width={w} height={height} aria-hidden="true">
           <line x1={c.x} y1={c.y} x2={u.x} y2={u.y} />
         </svg>
       )}
-      {u && <div className="rd-me" style={{ left: u.x, top: u.y }} aria-hidden="true"><span>Vous</span></div>}
+      {u && <div className="rd-me" style={{ left: u.x, top: u.y }} aria-hidden="true"><span>{en ? 'You' : 'Vous'}</span></div>}
       {c && <div className={`rd-car${arrived ? ' here' : ''}`} style={{ left: c.x, top: c.y }} aria-hidden="true"><i /></div>}
       <small className="rd-attr">© OpenStreetMap © CARTO</small>
     </div>
@@ -87,7 +88,8 @@ export function Plate({ plate }) {
 }
 
 // Ce que le client voit pour reconnaître la voiture.
-export function CarSpot({ d, plate, arrived }) {
+export function CarSpot({ d, plate, arrived, lang = 'fr' }) {
+  const en = lang === 'en';
   if (!d) return null;
   const sw = swatch(d.color);
   return (
@@ -95,8 +97,8 @@ export function CarSpot({ d, plate, arrived }) {
       <div className="rd-spot-car">
         {sw && <span className="rd-swatch" style={{ background: sw }} aria-hidden="true" />}
         <div style={{ minWidth: 0 }}>
-          <small>{arrived ? 'Repérez votre voiture' : 'Votre voiture'}</small>
-          <b>{[d.car, d.color && d.color.toLowerCase()].filter(Boolean).join(' ') || 'Voiture du chauffeur'}</b>
+          <small>{arrived ? (en ? 'Spot your car' : 'Repérez votre voiture') : (en ? 'Your car' : 'Votre voiture')}</small>
+          <b>{[d.car, d.color && d.color.toLowerCase()].filter(Boolean).join(' ') || (en ? 'Driver’s car' : 'Voiture du chauffeur')}</b>
         </div>
       </div>
       <Plate plate={plate} />
@@ -105,7 +107,9 @@ export function CarSpot({ d, plate, arrived }) {
 }
 
 // Bloc d'approche : temps estimé, distance, carte.
-export function Approach({ s, d }) {
+export function Approach({ s, d, lang = 'fr' }) {
+  const en = lang === 'en';
+  const who = d?.name || (en ? 'Your driver' : 'Votre chauffeur');
   const live = s.status === 'enroute' && s.pos;
   const arrived = s.status === 'arrived';
   const km = live && s.pickup ? distKm(s.pos, s.pickup) : null;
@@ -114,30 +118,31 @@ export function Approach({ s, d }) {
     <section className="rd-approach">
       {(live || arrived) && (
         <div className="rd-eta" aria-live="polite">
-          {arrived ? <><b>Il est là</b><span>{d?.name || 'Votre chauffeur'} vous attend au point de prise en charge.</span></>
-            : near ? <><b>Il arrive</b><span>Quelques secondes, préparez-vous.</span></>
-              : km !== null ? <><b>{etaMin(km)} min</b><span>environ, à {km < 1 ? `${Math.round(km * 1000 / 50) * 50} m` : `${km.toFixed(1).replace('.', ',')} km`} de vous</span></>
-                : <><b>En route</b><span>{d?.name || 'Votre chauffeur'} vient vers vous.</span></>}
+          {arrived ? <><b>{en ? 'Here' : 'Il est là'}</b><span>{en ? `${who} is waiting at the pick-up point.` : `${who} vous attend au point de prise en charge.`}</span></>
+            : near ? <><b>{en ? 'Arriving' : 'Il arrive'}</b><span>{en ? 'A few seconds, get ready.' : 'Quelques secondes, préparez-vous.'}</span></>
+              : km !== null ? <><b>{etaMin(km)} min</b><span>{en ? `approx., ${km < 1 ? `${Math.round(km * 1000 / 50) * 50} m` : `${km.toFixed(1)} km`} away` : `environ, à ${km < 1 ? `${Math.round(km * 1000 / 50) * 50} m` : `${km.toFixed(1).replace('.', ',')} km`} de vous`}</span></>
+                : <><b>{en ? 'On the way' : 'En route'}</b><span>{en ? `${who} is coming to you.` : `${who} vient vers vous.`}</span></>}
         </div>
       )}
-      {(live || (arrived && s.pickup)) && <MiniMap car={live ? s.pos : s.pickup} pickup={s.pickup} arrived={arrived} />}
-      <CarSpot d={d} plate={s.plate} arrived={arrived} />
+      {(live || (arrived && s.pickup)) && <MiniMap car={live ? s.pos : s.pickup} pickup={s.pickup} arrived={arrived} lang={lang} />}
+      <CarSpot d={d} plate={s.plate} arrived={arrived} lang={lang} />
     </section>
   );
 }
 
 // Préférences de trajet : envoyées une fois au chauffeur, en un geste.
 const PREFS = [
-  ['calme', 'Trajet calme', 'Pour ce trajet, je préfère le calme, merci.'],
-  ['parler', 'Discussion volontiers', 'Je discute volontiers pendant le trajet.'],
-  ['frais', 'Plutôt frais', 'Je préfère une température plutôt fraîche.'],
-  ['chaud', 'Plutôt chaud', 'Je préfère une température plutôt chaude.'],
-  ['musique', 'Musique douce', 'Une musique douce me convient très bien.'],
-  ['silence', 'Sans musique', 'Je préfère sans musique, merci.'],
-  ['bagages', 'J’ai des bagages', 'J’ai des bagages, merci de prévoir le coffre.'],
+  ['calme', ['Trajet calme', 'Quiet ride'], 'Pour ce trajet, je préfère le calme, merci.'],
+  ['parler', ['Discussion volontiers', 'Happy to chat'], 'Je discute volontiers pendant le trajet.'],
+  ['frais', ['Plutôt frais', 'Cooler'], 'Je préfère une température plutôt fraîche.'],
+  ['chaud', ['Plutôt chaud', 'Warmer'], 'Je préfère une température plutôt chaude.'],
+  ['musique', ['Musique douce', 'Soft music'], 'Une musique douce me convient très bien.'],
+  ['silence', ['Sans musique', 'No music'], 'Je préfère sans musique, merci.'],
+  ['bagages', ['J’ai des bagages', 'I have luggage'], 'J’ai des bagages, merci de prévoir le coffre.'],
 ];
 const PAIRS = { calme: 'parler', parler: 'calme', frais: 'chaud', chaud: 'frais', musique: 'silence', silence: 'musique' };
-export function RidePrefs({ id, name, onSend }) {
+export function RidePrefs({ id, name, onSend, lang = 'fr' }) {
+  const en = lang === 'en';
   const key = `hmz-prefs-${id}`;
   const [on, setOn] = useState([]);
   const [busy, setBusy] = useState('');
@@ -153,11 +158,11 @@ export function RidePrefs({ id, name, onSend }) {
   };
   return (
     <section className="pp-card">
-      <div className="pp-card-h"><b>Votre trajet, à votre façon</b></div>
-      <p className="pp-note" style={{ marginTop: -6 }}>Un geste, et {name || 'votre chauffeur'} le sait avant de vous prendre.</p>
+      <div className="pp-card-h"><b>{en ? 'Your ride, your way' : 'Votre trajet, à votre façon'}</b></div>
+      <p className="pp-note" style={{ marginTop: -6 }}>{en ? `One tap, and ${name || 'your driver'} knows before picking you up.` : `Un geste, et ${name || 'votre chauffeur'} le sait avant de vous prendre.`}</p>
       <div className="rd-prefs">
         {PREFS.map(([k, l, text]) => (
-          <button key={k} type="button" aria-pressed={on.includes(k)} disabled={Boolean(busy)} onClick={() => pick(k, text)}>{l}</button>
+          <button key={k} type="button" aria-pressed={on.includes(k)} disabled={Boolean(busy)} onClick={() => pick(k, text)}>{l[en ? 1 : 0]}</button>
         ))}
       </div>
     </section>
@@ -165,19 +170,20 @@ export function RidePrefs({ id, name, onSend }) {
 }
 
 // Partager le suivi à un proche (sécurité, retrouvailles à l'arrivée).
-export function ShareTrip({ id }) {
+export function ShareTrip({ id, lang = 'fr' }) {
+  const en = lang === 'en';
   const [done, setDone] = useState(false);
   const share = async () => {
     const url = `${location.origin}/suivi/${id}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Mon trajet en direct', text: 'Suivez mon trajet en direct :', url });
+      if (navigator.share) await navigator.share({ title: en ? 'My ride, live' : 'Mon trajet en direct', text: en ? 'Follow my ride live:' : 'Suivez mon trajet en direct :', url });
       else { await navigator.clipboard.writeText(url); setDone(true); }
     } catch { /* annulé */ }
   };
   return (
     <button type="button" className="rd-share" onClick={share}>
-      <b>Partager mon trajet</b>
-      <span>{done ? 'Lien copié : envoyez-le à un proche.' : 'Un proche suit votre arrivée en direct.'}</span>
+      <b>{en ? 'Share my ride' : 'Partager mon trajet'}</b>
+      <span>{done ? (en ? 'Link copied: send it to someone close.' : 'Lien copié : envoyez-le à un proche.') : (en ? 'Someone close follows your arrival live.' : 'Un proche suit votre arrivée en direct.')}</span>
     </button>
   );
 }

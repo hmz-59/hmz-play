@@ -326,7 +326,7 @@ export default function Booking({ d }) {
 
       {sent && (
         <div className="pp-sheet short">
-          {['accepted', 'enroute', 'arrived'].includes(st) && <Approach s={{ ...(info || {}), status: st, pos: live }} d={d} />}
+          {['accepted', 'enroute', 'arrived'].includes(st) && <Approach s={{ ...(info || {}), status: st, pos: live }} d={d} lang={lang} />}
           {sent.route && (
             <section className={`pp-card${['accepted', 'enroute', 'arrived'].includes(st) ? '' : ' first'}`}>
               <div className="pp-legs">
@@ -340,8 +340,8 @@ export default function Booking({ d }) {
             </section>
           )}
           {!app && st !== 'cancelled' && <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug, b: sent.id }} persistent />}
-          {['accepted', 'enroute'].includes(st) && lang === 'fr' && <RidePrefs id={sent.id} name={d.name} onSend={sendMsg} />}
-          {['accepted', 'enroute', 'arrived'].includes(st) && lang === 'fr' && <ShareTrip id={sent.id} />}
+          {['accepted', 'enroute'].includes(st) && <RidePrefs id={sent.id} name={d.name} onSend={sendMsg} lang={lang} />}
+          {['accepted', 'enroute', 'arrived'].includes(st) && <ShareTrip id={sent.id} lang={lang} />}
           {st === 'done' && d.googleReview && <a className="cu-btn brand big full" href={d.googleReview} target="_blank" rel="noreferrer">{t.review}</a>}
           {['pending', 'accepted', 'enroute'].includes(st) && <ClientTools id={sent.id} lang={lang} onCancelled={() => setSent({ ...sent, status: 'cancelled' })} />}
           {st !== 'refused' && st !== 'cancelled' && (
