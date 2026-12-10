@@ -2,10 +2,17 @@
 const GEO = 'https://data.geopf.fr/geocodage/search';
 const IGN_ROUTE = 'https://data.geopf.fr/navigation/itineraire';
 
-export async function geocode(text) {
-  const r = await fetch(`${GEO}?q=${encodeURIComponent(text)}&limit=1`, { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
+// Gares, aéroports, hôpitaux… : l'index « adresses » les confond avec des rues (« Gare Lille Flandres » → square de Flandre),
+// on cherche donc d'abord dans les lieux (index poi), puis dans les adresses.
+const POI = /\b(gare|a[ée]roport|airport|station|stade|chu|h[ôo]pital|clinique|h[ôo]tel|z[ée]nith|mus[ée]e|universit[ée]|campus|parc|centre commercial)\b/i;
+async function ign(text, index) {
+  const r = await fetch(`${GEO}?q=${encodeURIComponent(text)}&limit=1${index ? `&index=${index}` : ''}`, { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
   const f = r?.features?.[0];
-  return f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.label } : null;
+  return f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.label || text } : null;
+}
+export async function geocode(text) {
+  if (POI.test(text)) { const p = await ign(text, 'poi'); if (p) return p; }
+  return ign(text);
 }
 
 export async function route(a, b) {
