@@ -132,7 +132,7 @@ export default function Suivi() {
           </a>
         )}
         <Guide booking={id} name={d?.name} />
-        <InstallApp />
+        <InstallApp promo={d?.appPct || 0} driver={d?.name} start={d?.slug ? { d: d.slug, b: id } : null} persistent={Boolean(d?.appPct)} />
         <a href="/client" className="cu-btn text" style={{ alignSelf: 'center' }}>Toutes mes courses</a>
       </div>
     </div>

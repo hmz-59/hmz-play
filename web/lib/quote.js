@@ -11,5 +11,9 @@ export async function quote(d, b) {
   if (!r) return null;
   const pickupAt = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && /^\d{2}:\d{2}$/.test(b.time || '') ? parisToISO(b.date, b.time) : null;
   const e = estimate(d.rates, d.public.rates.fixed, { km: r.km, from, to, pickupAt });
-  return { km: r.km, min: r.min, price: e.price, detail: e.detail, from: A, to: B };
+  // remise « appli » : réservation faite depuis l'appli client installée (réglée par le chauffeur, 10 % par défaut)
+  const pct = Number(d.public.appPct) || 0;
+  const app = b.app === true && pct > 0;
+  const price = app ? Math.max(1, Math.round(e.price * (1 - pct / 100))) : e.price;
+  return { km: r.km, min: r.min, price, full: e.price, appPct: pct, app, detail: app ? { ...e.detail, app: pct } : e.detail, from: A, to: B };
 }

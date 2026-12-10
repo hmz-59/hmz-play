@@ -1,5 +1,5 @@
 // Couleur de l'établissement appliquée aux pages client, avec un texte lisible par-dessus (blanc ou encre).
-const DEFAULT = '#1f3a33';
+const DEFAULT = '#12161c';
 const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : /^#[0-9a-f]{3}$/i.test(c || '') ? `#${c.slice(1).split('').map((x) => x + x).join('')}` : null);
 
 export function brandStyle(color) {

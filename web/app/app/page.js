@@ -1254,6 +1254,7 @@ function ProfileForm({ section, data, act, close }) {
         <div className="row">
           <label className="field grow">Course minimum (€)<input inputMode="decimal" value={p.rates.minimum} onChange={(e) => setR('minimum', e.target.value)} /></label>
           <label className="field grow">Nuit 22 h–6 h (+ %)<input inputMode="numeric" value={p.rates.nightPct} onChange={(e) => setR('nightPct', e.target.value)} /></label>
+          <label className="field grow">Remise appli client (%)<input inputMode="numeric" value={p.rates.appPct ?? 10} onChange={(e) => setR('appPct', e.target.value)} /></label>
         </div>
         {taxi ? <label className="field">Supplément réservation (€)<input inputMode="decimal" value={p.rates.bookingFee} onChange={(e) => setR('bookingFee', e.target.value)} /></label>
           : <label className="field">Dimanche (+ %)<input inputMode="numeric" value={p.rates.sundayPct} onChange={(e) => setR('sundayPct', e.target.value)} /></label>}

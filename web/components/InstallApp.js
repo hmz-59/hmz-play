@@ -10,21 +10,30 @@ if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; window.dispatchEvent(new Event('hmz-install-ready')); });
 }
 
-export default function InstallApp({ lang = 'fr', compact = false }) {
-  const [state, setState] = useState('hidden'); // hidden | prompt | ios | done
+export const isInstalled = () => typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
+
+// promo : remise en % sur les courses réservées depuis l'appli installée.
+// start : chauffeur et réservation à ouvrir au premier lancement de l'appli installée.
+export default function InstallApp({ lang = 'fr', compact = false, promo = 0, driver = '', start = null, persistent = false }) {
+  const [state, setState] = useState('hidden'); // hidden | prompt | ios | other | done
   const en = lang === 'en';
   useEffect(() => {
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-    if (standalone) return;
-    try { if (localStorage.getItem('hmz-install-off')) return; } catch { /* rien */ }
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+    if (isInstalled()) return;
+    if (start?.d) {
+      const href = `/m?d=${encodeURIComponent(start.d)}${start.b ? `&b=${encodeURIComponent(start.b)}` : ''}`;
+      let l = document.querySelector('link[rel="manifest"]');
+      if (!l) { l = document.createElement('link'); l.rel = 'manifest'; document.head.appendChild(l); }
+      l.href = href;
+    }
+    if (!persistent) { try { if (localStorage.getItem('hmz-install-off')) return; } catch { /* rien */ } }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (ios) { setState('ios'); return; }
-    if (deferred) setState('prompt');
+    setState(deferred ? 'prompt' : 'other');
     const ready = () => setState('prompt');
     window.addEventListener('hmz-install-ready', ready);
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => window.removeEventListener('hmz-install-ready', ready);
-  }, []);
+  }, [start?.d, start?.b, persistent]);
   if (state === 'hidden') return null;
   const close = () => { setState('hidden'); try { localStorage.setItem('hmz-install-off', '1'); } catch { /* rien */ } };
   const install = async () => {
@@ -32,28 +41,53 @@ export default function InstallApp({ lang = 'fr', compact = false }) {
     deferred.prompt();
     const r = await deferred.userChoice.catch(() => null);
     deferred = null;
-    setState(r?.outcome === 'accepted' ? 'done' : 'hidden');
+    setState(r?.outcome === 'accepted' ? 'done' : 'prompt');
   };
-  if (state === 'done') return <div className="pp-install" style={{ color: 'var(--ok)', fontWeight: 600 }}>{en ? 'Installed: find “My drivers” on your home screen.' : 'Installée : retrouvez « Mes chauffeurs » sur votre écran d’accueil.'}</div>;
+  if (state === 'done') return <div className="pp-install done">{en ? 'Installed. Open “My drivers” from your home screen to get your discount.' : 'C’est installé. Ouvrez « Mes chauffeurs » depuis votre écran d’accueil pour profiter de la remise.'}</div>;
+  const title = promo
+    ? (en ? `−${promo} % on every ride booked in the app` : `−${promo} % sur chaque course réservée depuis l’appli`)
+    : (en ? 'Install the “My drivers” app' : 'Installez l’appli « Mes chauffeurs »');
+  const sub = promo
+    ? (en ? `Install “My drivers”: ${driver || 'your driver'} in one tap, live tracking, and the discount applied automatically.` : `Installez « Mes chauffeurs » : ${driver || 'votre chauffeur'} en un geste, le suivi en direct et la remise appliquée automatiquement.`)
+    : (en ? 'Book your drivers in one tap, follow your rides live and get notified when your car arrives.' : 'Vos chauffeurs en un geste, vos courses en direct, une alerte quand la voiture arrive.');
+  const safari = /iphone|ipad|ipod/i.test(navigator.userAgent) && /crios|fxios|edgios/i.test(navigator.userAgent);
   return (
-    <div className="pp-install">
+    <div className={`pp-install${promo ? ' promo' : ''}`}>
       <div className="pp-install-top">
-        <img src="/icon-192.png" alt="" width={48} height={48} />
+        {promo ? <span className="pp-install-pct" aria-hidden="true">−{promo}%</span> : <img src="/icon-192.png" alt="" width={48} height={48} />}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <b>{en ? 'Install the “My drivers” app' : 'Installez l’appli « Mes chauffeurs »'}</b>
-          {!compact && <span>{en ? 'Book your drivers in one tap, follow your rides live and get notified when your car arrives.' : 'Vos chauffeurs en un geste, vos courses en direct, une alerte quand la voiture arrive.'}</span>}
+          <b>{title}</b>
+          {!compact && <span>{sub}</span>}
         </div>
-        <button type="button" className="pp-x" onClick={close} aria-label={en ? 'Close' : 'Fermer'}><IClose /></button>
+        {!persistent && <button type="button" className="pp-x" onClick={close} aria-label={en ? 'Close' : 'Fermer'}><IClose /></button>}
       </div>
-      {state === 'prompt' && <button type="button" className="cu-btn brand full" onClick={install}>{en ? 'Install' : 'Installer l’appli'}</button>}
-      {state === 'ios' && (
-        <div style={{ fontSize: 14, color: 'var(--ink-2)' }}>
-          {en ? <>Tap <b>Share</b> at the bottom of Safari, then <b>Add to Home Screen</b>.</>
-            : <>Touchez <b>Partager</b> en bas de Safari, puis <b>Sur l’écran d’accueil</b>.</>}
-        </div>
+      {state === 'prompt' && <button type="button" className="cu-btn brand full" onClick={install}>{en ? 'Install the app' : 'Installer l’appli'}</button>}
+      {compact && state !== 'prompt' && <div className="pp-install-how">{en ? 'The steps are shown right after your booking.' : 'On vous montre comment juste après votre réservation.'}</div>}
+      {!compact && state === 'other' && <div className="pp-install-how">{en ? <>Open your browser menu, then <b>Install app</b> or <b>Add to Home screen</b>.</> : <>Ouvrez le menu du navigateur, puis <b>Installer l’appli</b> ou <b>Ajouter à l’écran d’accueil</b>.</>}</div>}
+      {!compact && state === 'ios' && (
+        <ol className="pp-install-how">
+          {safari && <li>{en ? <>Open this page in <b>Safari</b>.</> : <>Ouvrez cette page dans <b>Safari</b>.</>}</li>}
+          <li>{en ? <>Tap <b>Share</b> <span className="pp-share" aria-hidden="true">⬆︎</span> at the bottom of the screen.</> : <>Touchez <b>Partager</b> <span className="pp-share" aria-hidden="true">⬆︎</span> en bas de l’écran.</>}</li>
+          <li>{en ? <>Choose <b>Add to Home Screen</b>.</> : <>Choisissez <b>Sur l’écran d’accueil</b>.</>}</li>
+          <li>{en ? <>Open <b>My drivers</b> from your home screen.</> : <>Ouvrez <b>Mes chauffeurs</b> depuis l’écran d’accueil.</>}</li>
+        </ol>
       )}
     </div>
   );
+}
+
+// Retrouve une réservation (par son numéro) et la garde dans l'appli : utilisé au premier lancement de l'appli installée.
+export async function importBooking(id) {
+  const r = await fetch(`/api/status?id=${encodeURIComponent(id)}`, { cache: 'no-store' }).catch(() => null);
+  if (!r || !r.ok) return null;
+  const j = await r.json();
+  const at = j.at ? new Date(j.at) : null;
+  const b = { id, status: j.status, price: j.price, payMode: j.payMode, place: j.place, from: j.from, to: j.to, route: `${j.from} → ${j.to}`,
+    when: at ? at.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '',
+    time: at ? at.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }) : '',
+    driver: j.driver?.name || j.place || 'Chauffeur', slug: j.driver?.slug || '', car: j.driver?.car || '', appPct: j.driver?.appPct || 0 };
+  rememberBooking(b);
+  return b;
 }
 
 // Garde la course dans l'appli du client (même réservée via le QR d'un établissement ou un lien reçu).
@@ -64,7 +98,7 @@ export function rememberBooking(b) {
     if (i >= 0) mine.bookings[i] = { ...mine.bookings[i], ...b };
     else mine.bookings.unshift(b);
     mine.bookings = mine.bookings.slice(0, 50);
-    if (b.slug && b.driver && !mine.drivers.some((x) => x.slug === b.slug)) mine.drivers.unshift({ slug: b.slug, name: b.driver, car: b.car || '', city: '' });
+    if (b.slug && b.driver && !mine.drivers.some((x) => x.slug === b.slug)) mine.drivers.unshift({ slug: b.slug, name: b.driver, car: b.car || '', city: '', appPct: b.appPct || 0 });
     localStorage.setItem('hmz-mine', JSON.stringify(mine));
   } catch { /* stockage indisponible */ }
 }

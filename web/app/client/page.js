@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import InstallApp from '@/components/InstallApp';
+import InstallApp, { importBooking, isInstalled } from '@/components/InstallApp';
 import AddressBook from '@/components/AddressBook';
 import { brandStyle } from '@/components/brandStyle';
 import { IClose } from '@/components/ppIcons';
@@ -15,7 +15,30 @@ export default function ClientSpace() {
   const [mine, setMine] = useState(null);
   const [me, setMe] = useState({ name: '', phone: '', email: '' });
   const [edit, setEdit] = useState(false);
+  const [app, setApp] = useState(false);
   useEffect(() => {
+    setApp(isInstalled());
+    // premier lancement de l'appli installée : on retrouve le chauffeur et la réservation du client
+    const q = new URLSearchParams(location.search);
+    const d = q.get('d'), b = q.get('b');
+    if (d || b) {
+      (async () => {
+        if (b) await importBooking(b);
+        if (d) {
+          const r = await fetch(`/api/public?slug=${encodeURIComponent(d)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+          if (r) {
+            try {
+              const mine = JSON.parse(localStorage.getItem('hmz-mine') || 'null') || { drivers: [], bookings: [] };
+              mine.drivers = [{ slug: r.slug, name: r.name, car: r.car, city: r.city, googleReview: r.googleReview, appPct: r.appPct || 0 }, ...mine.drivers.filter((x) => x.slug !== r.slug)];
+              localStorage.setItem('hmz-mine', JSON.stringify(mine));
+            } catch { /* rien */ }
+          }
+        }
+        history.replaceState(null, '', '/client');
+        location.reload();
+      })();
+      return;
+    }
     let m = { drivers: [], bookings: [] };
     try { m = JSON.parse(localStorage.getItem('hmz-mine') || 'null') || m; setMe(JSON.parse(localStorage.getItem('hmz-me') || '{}')); } catch {}
     setMine(m);
@@ -40,6 +63,7 @@ export default function ClientSpace() {
   const past = mine.bookings.filter((b) => FINAL.includes(b.status));
   const next = live[0];
   const first = (me.name || '').trim().split(' ')[0];
+  const best = Math.max(0, ...mine.drivers.map((x) => Number(x.appPct) || 0));
   const priceTxt = (b) => (b.price && !['cancelled', 'refused'].includes(b.status) ? `${b.price} €${b.payMode && b.payMode !== 'driver' ? `, réglé par ${b.place || 'l’établissement'}` : ' à bord'}` : '');
   const Ride = ({ b }) => (
     <div className="pp-ride">
@@ -56,10 +80,10 @@ export default function ClientSpace() {
   return (
     <div className="cu pp" style={brandStyle(null)}>
       <header className="pp-hero">
-        <div className="pp-hero-top"><span className="pp-kicker">Mes chauffeurs</span></div>
+        <div className="pp-hero-top"><span className="pp-kicker">Mes chauffeurs</span>{app && best > 0 && <span className="pp-live"><i />Remise appli active</span>}</div>
         <div className="pp-status">
           <h1>{first ? `Bonjour ${first}` : 'Bonjour'}</h1>
-          <p>Vos chauffeurs habituels en un geste, vos courses suivies en direct. Sans compte, sans mot de passe.</p>
+          <p>{mine.drivers.length ? 'Où allez-vous ? Votre chauffeur est à un geste.' : 'Vos chauffeurs habituels en un geste, vos courses suivies en direct.'}</p>
         </div>
       </header>
 
@@ -81,17 +105,18 @@ export default function ClientSpace() {
             <div className="pp-drivers">
               {mine.drivers.map((d) => (
                 <div key={d.slug} className="pp-dcard">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <span className="mono" aria-hidden="true">{d.name[0]}</span>
-                    <button className="pp-x" onClick={() => removeDriver(d.slug)} aria-label={`Retirer ${d.name}`}><IClose /></button>
-                  </div>
+                  <button className="pp-x" onClick={() => removeDriver(d.slug)} aria-label={`Retirer ${d.name}`}><IClose /></button>
+                  <span className="mono" aria-hidden="true">{d.name[0]}</span>
                   <b>{d.name}</b>
                   <span>{[d.car, d.city].filter(Boolean).join(' · ')}</span>
+                  {d.appPct > 0 && <small className="deal">{app ? `−${d.appPct} % sur vos courses réservées ici` : `−${d.appPct} % en réservant depuis l’appli`}</small>}
                   <div className="row"><a href={`/r/${d.slug}?src=client`} className="cu-btn brand">Réserver</a></div>
                 </div>
               ))}
             </div>
           )}
+
+        {!app && <InstallApp promo={best} driver={mine.drivers[0]?.name} start={mine.drivers[0] ? { d: mine.drivers[0].slug } : null} persistent={best > 0} />}
 
         {weekly.length > 0 && <>
           <h2 className="pp-h2">Mes trajets habituels</h2>
@@ -125,7 +150,6 @@ export default function ClientSpace() {
             </>
           ) : <p className="pp-note" style={{ fontSize: 14 }}>{[me.name, me.phone, me.email].filter(Boolean).join(' · ') || 'Remplies automatiquement à votre première réservation.'}</p>}
         </section>
-        <InstallApp />
       </div>
     </div>
   );

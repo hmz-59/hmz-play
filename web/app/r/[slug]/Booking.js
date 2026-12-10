@@ -4,7 +4,7 @@ import Address from './Address';
 import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
 import Guide from '@/components/Guide';
-import InstallApp from '@/components/InstallApp';
+import InstallApp, { isInstalled } from '@/components/InstallApp';
 import { brandStyle } from '@/components/brandStyle';
 import { ITrain, IPlane, IShield, ITag, ICard, IUndo, IMap } from '@/components/ppIcons';
 import '../../particulier.css';
@@ -103,12 +103,14 @@ export default function Booking({ d }) {
   const [live, setLive] = useState(null);
   const [me, setMe] = useState(null);
   const [msgs, setMsgs] = useState([]);
+  const [app, setApp] = useState(false);
   const key = `hmz-booking-${d.slug}`;
   const t = T[lang];
   const car = [d.car, d.color].filter(Boolean).join(' · ');
 
   useEffect(() => {
     if ((navigator.language || '').slice(0, 2) !== 'fr') setLang('en');
+    setApp(isInstalled());
     const q = new URLSearchParams(location.search);
     let prof = {};
     try { prof = JSON.parse(localStorage.getItem('hmz-me') || '{}'); } catch {}
@@ -158,12 +160,12 @@ export default function Booking({ d }) {
     if (!f.from || !f.to || f.from.length < 4 || f.to.length < 4) return;
     const id = setTimeout(async () => {
       const r = await fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        slug: d.slug, from: f.from, to: f.to, date: f.date, time: f.time,
+        slug: d.slug, app, from: f.from, to: f.to, date: f.date, time: f.time,
         fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
       if (r?.ok) setEst(await r.json());
     }, 600);
     return () => clearTimeout(id);
-  }, [f.from, f.to, f.date, f.time, geo, d.slug]);
+  }, [f.from, f.to, f.date, f.time, geo, d.slug, app]);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
@@ -171,19 +173,19 @@ export default function Booking({ d }) {
     e.preventDefault();
     setSending(true); setError('');
     const source = new URLSearchParams(location.search).get('src') || 'lien';
-    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, slug: d.slug, source, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
+    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
     setSending(false);
     if (!r) return setError(t.err);
     const j = await r.json();
     if (!r.ok) return setError(j.error || t.err);
-    const s = { id: j.id, status: 'pending', date: f.date, time: f.time, from: f.from, to: f.to, weekly: f.weekly, when: `${f.date} ${f.time}`, route: `${f.from} → ${f.to}` };
+    const s = { id: j.id, status: 'pending', price: j.price || null, app: Boolean(j.app), date: f.date, time: f.time, from: f.from, to: f.to, weekly: f.weekly, when: `${f.date} ${f.time}`, route: `${f.from} → ${f.to}` };
     setSent(s);
     try {
       localStorage.setItem(key, JSON.stringify(s));
       localStorage.setItem('hmz-me', JSON.stringify({ name: f.name, phone: f.phone, email: f.email }));
       const mine = JSON.parse(localStorage.getItem('hmz-mine') || '{"drivers":[],"bookings":[]}');
       mine.drivers = mine.drivers.filter((x) => x.slug !== d.slug);
-      mine.drivers.unshift({ slug: d.slug, name: d.name, car: d.car, city: d.city, googleReview: d.googleReview });
+      mine.drivers.unshift({ slug: d.slug, name: d.name, car: d.car, city: d.city, googleReview: d.googleReview, appPct: d.appPct || 0 });
       mine.bookings.unshift({ ...s, slug: d.slug, driver: d.name });
       mine.bookings = mine.bookings.slice(0, 50);
       localStorage.setItem('hmz-mine', JSON.stringify(mine));
@@ -265,14 +267,18 @@ export default function Booking({ d }) {
           {est && (
             <div className="pp-price" aria-live="polite">
               <div className="l">
-                <b>{t.estimate}</b>
+                <b>{t.estimate}{est.app ? (lang === 'en' ? `, app discount −${est.appPct} %` : `, remise appli −${est.appPct} %`) : ''}</b>
                 <small>{est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}</small>
                 {est.detail?.booking ? <small>{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</small> : null}
                 <small>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</small>
               </div>
-              <span className="v">{est.price} €</span>
+              <span className="v">{est.app && est.full > est.price && <s>{est.full} €</s>}{est.price} €</span>
             </div>
           )}
+
+          {d.appPct > 0 && (app
+            ? <div className="pp-perk on">{lang === 'en' ? `App discount −${d.appPct} % applied to this ride` : `Remise appli −${d.appPct} % appliquée à cette course`}</div>
+            : <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug }} compact />)}
 
           <section className="pp-card">
             <div className="pp-card-h"><span className="n">3</span><b>{t.extra}</b></div>
@@ -334,6 +340,7 @@ export default function Booking({ d }) {
               <p className="pp-note">{sent.when}{sent.price ? ` · ${sent.price} €, ${lang === 'en' ? 'paid on board' : 'à régler à bord'}` : ''}</p>
             </section>
           )}
+          {!app && st !== 'cancelled' && <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug, b: sent.id }} persistent />}
           {st === 'enroute' && live && (
             <section className="pp-card">
               {me && <div className="pp-serif" style={{ fontSize: 26 }}>{t.away(km(me, live))}</div>}
@@ -350,7 +357,6 @@ export default function Booking({ d }) {
           )}
           {st === 'done' && <a className="cu-btn quiet full" href={`/suivi/${sent.id}`}>{lang === 'en' ? 'Rate this ride' : 'Noter la course'}</a>}
           <Guide booking={sent.id} name={d.name} lang={lang} />
-          <InstallApp lang={lang} />
           <button className="cu-btn brand full" onClick={again}>{t.again}</button>
           <a href="/client" className="cu-btn quiet full">{t.space}</a>
           <button className="cu-btn text" style={{ alignSelf: 'center' }} onClick={share}>{t.share}</button>
