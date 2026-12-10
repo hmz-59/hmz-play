@@ -146,6 +146,24 @@ export async function POST(req) {
     const okIds = new Set((ver || []).filter((v) => ['pending', 'verified'].includes(v.status)).map((v) => v.driver_id));
     for (const u of unv || []) if (!okIds.has(u.user_id)) await nudge(u.user_id, `nudge-docs:${Math.floor(now / (3 * 864e5))}`, { title: 'Ton compte n’est pas encore vérifié', body: 'Envoie tes pièces (2 min) : les hôtels et le réseau ne confient leurs clients qu’aux chauffeurs vérifiés', url: '/app?tab=profil', tag: 'docs' });
   }
+  // f) papiers qui expirent : prévenir 30 et 7 jours avant, puis suspendre la vérification le jour J (protection des clients)
+  {
+    const today = new Date(now).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+    const in30 = new Date(now + 30 * 864e5).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+    const { data: exp } = await svc.from('driver_documents').select('driver_id, kind, expires_on, status').not('expires_on', 'is', null).lte('expires_on', in30).neq('status', 'rejected');
+    const LBL = { carte_pro_recto: 'ta carte professionnelle', assurance: 'ton attestation d’assurance' };
+    for (const x of exp || []) {
+      const days = Math.round((Date.parse(x.expires_on) - Date.parse(today)) / 864e5);
+      const what = LBL[x.kind] || 'une de tes pièces';
+      if (days <= 0) {
+        await svc.from('driver_documents').update({ status: 'rejected', reason: 'Pièce expirée : envoie la nouvelle' }).eq('driver_id', x.driver_id).eq('kind', x.kind);
+        await svc.from('driver_verification').update({ status: 'pending', note: `Pièce expirée (${what}) : envoie la nouvelle pour rouvrir tes réservations`, updated_at: new Date().toISOString() }).eq('driver_id', x.driver_id).eq('status', 'verified');
+        await nudge(x.driver_id, `expired:${x.kind}:${x.expires_on}`, { title: 'Pièce expirée : réservations suspendues', body: `Envoie la nouvelle version de ${what} pour rouvrir tes réservations`, url: '/app?tab=profil', tag: 'docs' });
+      } else if (days === 30 || days === 7) {
+        await nudge(x.driver_id, `expiring:${x.kind}:${x.expires_on}:${days}`, { title: `${what[0].toUpperCase()}${what.slice(1)} expire dans ${days} jours`, body: 'Envoie la nouvelle version à temps pour ne pas couper tes réservations', url: '/app?tab=profil', tag: 'docs' });
+      }
+    }
+  }
   // e) client : demande d'avis 30 min après la course
   const { data: ended } = await svc.from('bookings').select('id, driver_id, done_at').eq('status', 'done').gte('done_at', new Date(now - 90 * 60e3).toISOString()).lte('done_at', new Date(now - 30 * 60e3).toISOString());
   for (const b of ended || []) {

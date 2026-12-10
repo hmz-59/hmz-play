@@ -223,7 +223,7 @@ export default function Booking({ d }) {
               </div>
             </div>
             <div className="pp-badges">
-              <span className="pp-badge"><IShield />{t.pro}</span>
+              {d.verified && <span className="pp-badge"><IShield />{lang === 'en' ? 'Verified driver' : 'Chauffeur vérifié'}</span>}
               <span className="pp-badge"><ICard />{t.onboard}</span>
               <span className="pp-badge">{t.noapp}</span>
             </div>
@@ -238,7 +238,16 @@ export default function Booking({ d }) {
         )}
       </header>
 
-      {!sent && (
+      {!sent && !d.verified && (
+        <div className="pp-sheet short">
+          <section className="pp-card first">
+            <div className="pp-card-h"><b>{lang === 'en' ? 'Bookings open soon' : 'Réservations bientôt ouvertes'}</b></div>
+            <p style={{ margin: 0, color: 'var(--ink-2)' }}>{lang === 'en' ? `${d.name} is completing account verification (professional licence, insurance, vehicle). You can book as soon as it is approved.` : `${d.name} finalise la vérification de son compte (carte professionnelle, assurance, véhicule). Vous pourrez réserver dès qu’elle sera validée.`}</p>
+          </section>
+        </div>
+      )}
+
+      {!sent && d.verified && (
         <form className="pp-sheet" onSubmit={submit}>
           <section className="pp-card first">
             <div className="pp-card-h"><span className="n">1</span><b>{t.trip}</b></div>
@@ -300,7 +309,7 @@ export default function Booking({ d }) {
             <li><span className="ico"><ITag /></span><span><b>{t.tPrice}</b>{t.tPriceS}</span></li>
             <li><span className="ico"><ICard /></span><span><b>{t.tPay}</b>{t.tPayS}</span></li>
             <li><span className="ico"><IUndo /></span><span><b>{t.tCancel}</b>{t.tCancelS}</span></li>
-            <li><span className="ico"><IShield /></span><span><b>{t.tPro}</b>{t.tProS}</span></li>
+            <li><span className="ico"><IShield /></span><span><b>{lang === 'en' ? 'Verified driver' : 'Chauffeur vérifié'}</b>{lang === 'en' ? 'Professional licence, insurance and vehicle checked by our team.' : 'Carte pro, assurance et véhicule contrôlés par notre équipe.'}</span></li>
           </ul>
 
           {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (

@@ -18,6 +18,8 @@ export async function POST(req) {
   const en = b.lang === 'en';
   const d = await driverBySlug(b.slug || '');
   if (!d) return NextResponse.json({ error: en ? 'Driver not found' : 'Chauffeur introuvable' }, { status: 404 });
+  // protection des clients : on ne réserve qu'un chauffeur dont les papiers ont été vérifiés
+  if (!d.public.verified) return NextResponse.json({ error: en ? 'This driver is completing account verification. Bookings open once it is approved.' : 'Ce chauffeur finalise la vérification de son compte : les réservations ouvriront dès qu’elle sera validée.' }, { status: 403 });
   const date = clean(b.date, 10), time = clean(b.time, 5);
   const row = {
     company_id: d.member.company_id, driver_id: d.member.user_id, source: SRC[b.source] || 'link', status: 'pending',

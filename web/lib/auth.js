@@ -15,7 +15,17 @@ export async function authDriver(req) {
   }
   const sb = await userClient();
   const { data: { user } } = await sb.auth.getUser();
-  return user ? { sb, uid: user.id, user } : null;
+  if (!user) return null;
+  // pas de partage de compte : 2 appareils connectés au maximum, la connexion la plus récente coupe la plus ancienne
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const sid = session?.access_token ? JSON.parse(Buffer.from(session.access_token.split('.')[1], 'base64url').toString()).session_id : null;
+    if (sid) {
+      const { data: ok } = await serviceClient().rpc('touch_session', { u: user.id, s: String(sid), agent: req.headers.get('user-agent') || '' });
+      if (ok === false) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
+    }
+  } catch { /* en cas de souci technique, on ne bloque pas le chauffeur */ }
+  return { sb, uid: user.id, user };
 }
 
 export const unauthorized = () => NextResponse.json({ error: 'Connecte-toi à ton compte' }, { status: 401 });

@@ -10,6 +10,8 @@ export const DOCS = [
   { kind: 'assurance', label: 'Attestation d’assurance transport de personnes', for: ['vtc', 'taxi'], expires: true },
   { kind: 'photo_vehicule', label: 'Photo du véhicule, plaque visible', for: ['vtc', 'taxi'] },
   { kind: 'photo_profil', label: 'Photo de vous (visage)', for: ['vtc', 'taxi'] },
+  // anti-usurpation : la personne qui crée le compte tient elle-même sa carte pro
+  { kind: 'selfie_carte', label: 'Photo de vous tenant votre carte professionnelle, visage et carte bien lisibles', for: ['vtc', 'taxi'] },
   { kind: 'registre_vtc', label: 'Attestation d’inscription au registre VTC', for: ['vtc'] },
   { kind: 'ads', label: 'Autorisation de stationnement (ADS)', for: ['taxi'] },
   { kind: 'rc_pro', label: 'Attestation RC professionnelle (facultatif)', for: ['vtc', 'taxi'], optional: true },

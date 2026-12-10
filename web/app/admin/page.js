@@ -56,6 +56,7 @@ export default function Admin() {
   const act = async (body) => {
     const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (r.ok) setData(await r.json());
+    else { const j = await r.json().catch(() => ({})); alert(j.error || 'Action impossible'); }
   };
   const load = useCallback(async () => {
     const r = await fetch('/api/admin', { cache: 'no-store' }).catch(() => null);
@@ -210,12 +211,13 @@ export default function Admin() {
           {data.verifications.length === 0 && <p className="ad-empty">Aucune pièce envoyée pour l’instant.</p>}
           {data.verifications.map((v) => (
             <div key={v.driverId} className="ad-panel ad-driver">
-              <div className="ad-row"><div className="ad-who"><b>{v.name}</b><span>{v.email}</span></div><span className={`ad-pill ${v.status === 'verified' ? 'active' : v.status === 'rejected' ? 'past_due' : 'trial'}`}>{{ verified: 'Vérifié', rejected: 'À corriger', pending: 'À vérifier', none: 'Rien envoyé' }[v.status]}</span></div>
+              <div className="ad-row"><div className="ad-who"><b>{v.name}</b><span>{[v.email, v.phone, v.company, v.siret ? `SIRET ${v.siret}` : 'SIRET manquant'].filter(Boolean).join(' · ')}</span>{v.duplicateOf && <span style={{ color: '#ff6b5e', fontWeight: 600 }}>Compte en double de {v.duplicateOf}</span>}<span style={{ fontSize: 12, opacity: 0.8 }}>Vérifie que le nom et la photo des pièces correspondent à ce compte, et que la personne du selfie tient bien sa carte.</span></div><span className={`ad-pill ${v.status === 'verified' ? 'active' : v.status === 'rejected' ? 'past_due' : 'trial'}`}>{{ verified: 'Vérifié', rejected: 'À corriger', pending: 'À vérifier', none: 'Rien envoyé' }[v.status]}</span></div>
               <div className="ad-docs">
                 {v.docs.map((x) => (
                   <div key={x.id} className="ad-doc">
                     <a href={x.url || '#'} target="_blank" rel="noreferrer noopener">{x.mime.startsWith('image/') && x.url && !x.mime.includes('heic') ? <img src={x.url} alt={x.kind} /> : <span className="ad-file">{x.mime === 'application/pdf' ? 'PDF' : 'Ouvrir'}</span>}</a>
                     <b>{x.kind.replace(/_/g, ' ')}</b>
+                    {x.reused && <small style={{ color: '#ff6b5e', fontWeight: 600 }}>Même fichier qu’un autre chauffeur : refuser</small>}
                     <small>{x.expires ? `valable jusqu’au ${d(x.expires)} · ` : ''}envoyé {ago(x.at)}</small>
                     <div className="ad-chips">
                       <button className={x.status === 'ok' ? 'on' : ''} onClick={() => act({ action: 'doc', id: x.id, ok: true })}>Valide</button>

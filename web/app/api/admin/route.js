@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { docsFor } from '@/lib/docs';
 import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
 import { logSecurity, ipOf, sameOrigin, forbidden } from '@/lib/guard';
@@ -74,11 +75,14 @@ export async function GET() {
   const toCheck = [...new Set((vdocs || []).map((x) => x.driver_id))];
   const verifications = await Promise.all(toCheck.map(async (id) => {
     const docs = (vdocs || []).filter((x) => x.driver_id === id);
+    // anti-usurpation : la même photo ou le même fichier déjà envoyé par un autre chauffeur
     const signed = await Promise.all(docs.map(async (x) => ({ id: x.id, kind: x.kind, status: x.status, reason: x.reason, expires: x.expires_on, at: x.uploaded_at, mime: x.mime,
+      reused: (vdocs || []).some((y) => y.sha256 === x.sha256 && y.driver_id !== id),
       url: (await svc.storage.from('driver-docs').createSignedUrl(x.path, 300)).data?.signedUrl || null })));
     const p = profiles.find((y) => y.id === id) || {};
     const vs = (vstate || []).find((y) => y.driver_id === id);
-    return { driverId: id, name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email, email: p.email, status: vs?.status || 'pending', note: vs?.note || '', docs: signed };
+    const dm = drivers.find((y) => y.id === id) || {};
+    return { driverId: id, phone: p.phone || '', siret: dm.siret || '', company: dm.company || '', duplicateOf: dm.duplicateOf || null, name: `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.email, email: p.email, status: vs?.status || 'pending', note: vs?.note || '', docs: signed };
   }));
   const { data: survey } = await svc.from('survey_answers').select('*').order('created_at', { ascending: false }).limit(500);
   const { data: wl } = await svc.from('waitlist').select('product, name, email, phone, city, car, has_carplay, created_at').order('created_at', { ascending: false }).limit(1000);
@@ -136,6 +140,15 @@ export async function POST(req) {
   }
   if (a.action === 'doc' && a.id) {
     await svc.from('driver_documents').update({ status: a.ok ? 'ok' : 'rejected', reason: a.ok ? null : String(a.reason || 'Pièce illisible ou non conforme').slice(0, 200), reviewed_at: new Date().toISOString(), reviewed_by: me.id }).eq('id', a.id);
+  }
+  if (a.action === 'verify' && a.driverId && a.status === 'verified') {
+    // intransigeant : on ne valide un chauffeur que si toutes les pièces obligatoires sont validées et à jour
+    const { data: mem } = await svc.from('company_members').select('company_id').eq('user_id', a.driverId).limit(1).maybeSingle();
+    const { data: co } = mem ? await svc.from('companies').select('kind').eq('id', mem.company_id).maybeSingle() : { data: null };
+    const { data: dd } = await svc.from('driver_documents').select('kind, status, expires_on').eq('driver_id', a.driverId);
+    const today = new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+    const miss = docsFor(co?.kind).filter((x) => !x.optional).filter((x) => { const g = (dd || []).find((y) => y.kind === x.kind); return !g || g.status !== 'ok' || (g.expires_on && g.expires_on <= today); });
+    if (miss.length) return NextResponse.json({ error: `Impossible de valider : pièces manquantes, refusées ou expirées (${miss.map((x) => x.label).join(', ')}). Valide d’abord chaque pièce.` }, { status: 400 });
   }
   if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {
     await svc.from('driver_verification').upsert({ driver_id: a.driverId, status: a.status, note: a.status === 'rejected' ? String(a.note || 'Des pièces sont à corriger').slice(0, 300) : null, verified_at: a.status === 'verified' ? new Date().toISOString() : null, verified_by: a.status === 'verified' ? me.id : null, updated_at: new Date().toISOString() });

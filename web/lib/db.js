@@ -618,11 +618,12 @@ export async function driverBySlug(slug) {
   const svc = serviceClient();
   const m = must(await svc.from('company_members').select('*').eq('slug', clean(slug, 40).toLowerCase()).eq('active', true).maybeSingle());
   if (!m) return null;
-  const [p, vehicles, rates, fixed] = await Promise.all([
+  const [p, vehicles, rates, fixed, ver] = await Promise.all([
     svc.from('profiles').select('first_name').eq('id', m.user_id).single().then(must),
     svc.from('vehicles').select('*').eq('driver_id', m.user_id).limit(1).then(must),
     svc.from('rates').select('*').eq('driver_id', m.user_id).maybeSingle().then(must),
     svc.from('fixed_fares').select('label, price').eq('driver_id', m.user_id).then(must),
+    svc.from('driver_verification').select('status').eq('driver_id', m.user_id).maybeSingle().then((x) => x.data),
   ]);
   const v = vehicles[0];
   return {
@@ -630,7 +631,7 @@ export async function driverBySlug(slug) {
     public: {
       slug: m.slug, name: p.first_name || 'Chauffeur', city: m.city || '',
       car: v ? `${v.brand || ''} ${v.model || ''}`.trim() : '', color: v?.color || '', seats: v?.seats || 4,
-      googleReview: m.google_review_url || '', taxi: Boolean(rates?.surcharges?.taxi), appPct: Number(rates?.surcharges?.app_pct ?? 10),
+      googleReview: m.google_review_url || '', taxi: Boolean(rates?.surcharges?.taxi), verified: ver?.status === 'verified', appPct: Number(rates?.surcharges?.app_pct ?? 10),
       rates: { pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 0), minimum: Number(rates?.minimum ?? 0), cancelFee: Number(rates?.cancel_fee ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })) },
     },
   };

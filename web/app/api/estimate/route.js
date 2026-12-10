@@ -14,6 +14,7 @@ export async function POST(req) {
   const b = await req.json().catch(() => ({}));
   const d = await driverBySlug(b.slug || '');
   if (!d) return NextResponse.json({ error: 'Chauffeur introuvable' }, { status: 404 });
+  if (!d.public.verified) return NextResponse.json({ error: 'Ce chauffeur finalise la vérification de son compte : les réservations ouvriront dès qu’elle sera validée.' }, { status: 403 });
   const res = await quote(d, b);
   return res ? NextResponse.json(res) : NextResponse.json({ error: 'Itinéraire introuvable' }, { status: 422 });
 }
