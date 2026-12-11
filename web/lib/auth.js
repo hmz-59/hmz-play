@@ -27,8 +27,12 @@ export async function authDriver(req) {
   const key = req.headers.get('x-hmz-key');
   if (key) {
     const svc = serviceClient();
-    const { data } = await svc.from('devices').select('id, driver_id').eq('link_code', key.trim().toUpperCase()).maybeSingle();
-    if (!data) return null;
+    const k = key.trim().toUpperCase();
+    if (!/^[0-9A-F]{8,64}$/.test(k)) return null;
+    const { data } = await svc.from('devices').select('id, driver_id').eq('link_code', k).maybeSingle();
+    if (!data) { await flag('car-key-wrong', { detail: req.headers.get('x-forwarded-for') || '' }).catch(() => {}); return null; }
+    const { data: susC } = await svc.from('company_members').select('suspended_at').eq('user_id', data.driver_id).not('suspended_at', 'is', null).limit(1);
+    if (susC?.length) return null;
     await svc.from('devices').update({ last_seen: new Date().toISOString() }).eq('id', data.id);
     return { sb: svc, uid: data.driver_id, car: true };
   }
@@ -44,10 +48,10 @@ export async function authDriver(req) {
       if (ok === false) { await flag('session-cut', { userId: user.id }); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; }
     }
     { const other = await deviceConflict(user.id); if (other) { await flag('device-shared', { userId: user.id, detail: `autre compte ${other}` }); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return null; } }
-    // compte suspendu par l'admin : plus d'accès
-    const { data: sus } = await serviceClient().from('company_members').select('suspended_at').eq('user_id', user.id).not('suspended_at', 'is', null).limit(1);
-    if (sus?.length) return null;
   } catch { /* en cas de souci technique, on ne bloque pas le chauffeur */ }
+  // compte suspendu par l'admin : plus d'accès (vérifié hors du bloc tolérant : en cas de doute, on refuse)
+  const { data: sus, error: susErr } = await serviceClient().from('company_members').select('suspended_at').eq('user_id', user.id).not('suspended_at', 'is', null).limit(1);
+  if (susErr || sus?.length) return null;
   return { sb, uid: user.id, user };
 }
 

@@ -21,8 +21,8 @@ export async function GET(req) {
   if (!configured) return notConfigured();
   const q = new URL(req.url).searchParams;
   if (q.get('equipe')) { // lien d'équipe : seulement le nom, pour la page d'inscription
-    const c = codeOf(q.get('equipe'));
-    const { data } = c.length === 8 ? await serviceClient().from('partners').select('name').eq('staff_code', c).maybeSingle() : { data: null };
+    const c = clean(q.get('equipe'), 16).toUpperCase().replace(/[^0-9A-F]/g, '');
+    const { data } = c.length === 16 ? await serviceClient().from('partners').select('name').eq('staff_code', c).maybeSingle() : { data: null };
     return data ? NextResponse.json({ name: data.name }) : NextResponse.json({ error: 'Lien d’équipe inconnu' }, { status: 404 });
   }
   const p = await partnerByCode(codeOf(q.get('code')));

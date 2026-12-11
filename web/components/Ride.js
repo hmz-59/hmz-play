@@ -173,8 +173,10 @@ export function ShareTrip({ id, lang = 'fr' }) {
   const en = lang === 'en';
   const [done, setDone] = useState(false);
   const share = async () => {
-    const url = `${location.origin}/suivi/${id}`;
     try {
+      const r = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) });
+      const { url } = await r.json();
+      if (!url) return;
       if (navigator.share) await navigator.share({ title: en ? 'My ride, live' : 'Mon trajet en direct', text: en ? 'Follow my ride live:' : 'Suivez mon trajet en direct :', url });
       else { await navigator.clipboard.writeText(url); setDone(true); }
     } catch { /* annulé */ }

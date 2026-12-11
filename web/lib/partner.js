@@ -20,8 +20,8 @@ export async function ensurePartner(uid, user) {
   if (pm) return pm;
   const meta = user?.user_metadata || {};
   // invité par le lien d'équipe d'un établissement : il rejoint la réception, sans droits d'administration
-  const code = clean(meta.staff_code, 12).toUpperCase();
-  if (code.length === 8) {
+  const code = clean(meta.staff_code, 16).toUpperCase();
+  if (code.length === 16) {
     const team = must(await svc.from('partners').select('id').eq('staff_code', code).maybeSingle());
     if (team) {
       pm = must(await svc.from('partner_members').insert({ partner_id: team.id, user_id: uid, is_admin: false }).select().single());
@@ -146,7 +146,7 @@ export async function partnerAct(uid, user, a) {
       if (a.userId === uid) throw new Error('Tu ne peux pas te retirer toi-même');
       must(await svc.from('partner_members').delete().eq('partner_id', P).eq('user_id', a.userId).eq('is_admin', false));
       // l'ancien lien ne marche plus : la personne retirée ne peut pas revenir avec
-      must(await svc.from('partners').update({ staff_code: randomBytes(4).toString('hex').toUpperCase() }).eq('id', P));
+      must(await svc.from('partners').update({ staff_code: randomBytes(8).toString('hex').toUpperCase() }).eq('id', P));
       break;
     }
     case 'staffAdmin': {

@@ -4,6 +4,7 @@ import { notifyUser } from './push';
 // Détection de fraude : on enregistre tout, on prévient l'admin tout de suite pour ce qui est grave.
 // severity : 1 à surveiller, 2 suspect, 3 grave.
 export const FRAUD = {
+  'car-key-wrong': ['Code de liaison voiture erroné (tentative possible)', 1],
   'device-shared': ['Appareil déjà utilisé par un autre compte chauffeur', 3],
   'session-cut': ['Connexion sur un autre appareil : ancienne session coupée', 1],
   'identity-clash': ['Identité déjà utilisée par un autre compte (SIRET, VTC, carte pro ou téléphone)', 3],

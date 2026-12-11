@@ -16,7 +16,7 @@ export default function Connexion() {
     if (q.get('type') === 'hotel') setType('hotel');
     const ref = q.get('ref') || (() => { try { return localStorage.getItem('hmz_ref'); } catch { return null; } })();
     if (ref) { setMode('signup'); setType('driver'); setF((x) => ({ ...x, refCode: ref.toUpperCase().slice(0, 12) })); }
-    const eq = (q.get('equipe') || '').toUpperCase().slice(0, 12);
+    const eq = (q.get('equipe') || '').toUpperCase().slice(0, 16);
     if (eq) {
       setMode('signup'); setType('hotel'); setF((x) => ({ ...x, staffCode: eq }));
       fetch(`/api/etablissement?equipe=${encodeURIComponent(eq)}`).then((r) => r.json()).then((j) => setTeamName(j.name || '')).catch(() => {});

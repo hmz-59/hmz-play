@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { serviceClient, configured } from './supa';
 
 // Adresse IP du visiteur (Vercel la met en tête de x-forwarded-for).
-export const ipOf = (req) => (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('x-real-ip') || 'inconnue';
+export const ipOf = (req) => req.headers.get('x-real-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'inconnue';
 
 // Limite le nombre de tentatives : renvoie une réponse 429 si la limite est dépassée, sinon null.
 // En cas de panne de la base, on laisse passer pour ne jamais bloquer un vrai client.

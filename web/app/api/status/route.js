@@ -10,9 +10,18 @@ export const dynamic = 'force-dynamic';
 export async function GET(req) {
   { const r = await limit(req, 'status', 600, 600); if (r) return r; }
   if (!configured) return notConfigured();
-  const id = clean(new URL(req.url).searchParams.get('id'), 40);
-  if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
   const svc = serviceClient();
+  // lien de partage à un proche : lecture seule, sans annulation, messages ni téléphone
+  const t = clean(new URL(req.url).searchParams.get('t'), 40);
+  let id = clean(new URL(req.url).searchParams.get('id'), 40);
+  const view = Boolean(t);
+  if (view) {
+    if (!/^[0-9a-f]{32}$/.test(t)) return NextResponse.json({ error: 'Lien introuvable' }, { status: 404 });
+    const { data: ev } = await svc.from('booking_events').select('booking_id').eq('type', 'share').eq('data->>token', t).maybeSingle();
+    if (!ev) return NextResponse.json({ error: 'Lien introuvable' }, { status: 404 });
+    id = ev.booking_id;
+  }
+  if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
   const { data: b } = await svc.from('bookings').select('id, status, price_estimate, price_final, driver_id, pay_mode, partner_id, from_address, to_address, pickup_at, from_lat, from_lon').eq('id', id).maybeSingle();
   if (!b) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
   // course en attente : le relais vers le réseau avance aussi quand le client suit sa course
@@ -35,5 +44,10 @@ export async function GET(req) {
   ]);
   const d = m ? await driverBySlug(m.slug) : null;
   const fresh = pos && Date.now() - Date.parse(pos.at) < 10 * 60e3 ? { lat: pos.lat, lon: pos.lon, at: pos.at } : null;
+  if (view) {
+    // le proche voit l'arrivée, la voiture et la destination ; plus rien une fois la course finie depuis 2 h
+    if (['done', 'cancelled', 'refused'].includes(b.status) && Date.now() - Date.parse(b.pickup_at) > 2 * 36e5) return NextResponse.json({ error: 'Ce trajet est terminé' }, { status: 410 });
+    return NextResponse.json({ view: true, status: b.status, driver: d?.public ? { name: d.public.name, car: d.public.car, color: d.public.color } : null, pos: fresh, to: b.to_address, at: b.pickup_at, pickup: b.from_lat && b.from_lon ? { lat: Number(b.from_lat), lon: Number(b.from_lon) } : null, plate: veh?.plate || null });
+  }
   return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, placeReview: pa?.google_review_url || null, reviewed: Boolean(rv), brand: pa ? { name: pa.name, color: pa.brand_color || null, logo: pa.logo_url || null, cover: pa.cover_url || null } : null, from: b.from_address, to: b.to_address, at: b.pickup_at, pickup: b.from_lat && b.from_lon ? { lat: Number(b.from_lat), lon: Number(b.from_lon) } : null, plate: veh?.plate || null });
 }
