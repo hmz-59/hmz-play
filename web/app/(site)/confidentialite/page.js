@@ -19,6 +19,7 @@ export default function Page() {
         <li><strong>Position du chauffeur</strong> : seulement pendant qu’il se rend chez le client, pour que le client voie son arrivée. Elle est effacée à la fin de la course.</li>
         <li><strong>Paiement de l’abonnement</strong> : géré par Stripe. Nous ne voyons ni ne stockons vos numéros de carte ou d’IBAN.</li>
         <li><strong>Sécurité et lutte contre la fraude</strong> (chauffeurs) : adresses IP, tentatives de connexion, identifiant de l’appareil utilisé, sessions ouvertes et alertes de fraude (compte en double, pièce réutilisée, position GPS incohérente, prix anormal). Pour protéger les clients et réserver le service aux vrais professionnels (intérêt légitime). Ces alertes sont revues par une personne avant toute suspension de compte.</li>
+        <li><strong>Preuve d’acceptation</strong> : version des conditions acceptée, date, heure, adresse IP et navigateur, à l’inscription et à chaque réservation. Pour prouver l’accord en cas de litige (intérêt légitime et obligation de preuve).</li>
         <li><strong>Selfie avec la carte professionnelle</strong> : pour vérifier que la personne qui crée le compte est bien titulaire de la carte. Comparé à l’œil par notre équipe, sans reconnaissance faciale automatique.</li>
       </ul>
 
@@ -31,6 +32,15 @@ export default function Page() {
 
       <h2>Qui peut y accéder</h2>
       <p>Le chauffeur voit les données de ses courses ; l’établissement, celles des courses qu’il a réservées ; le client, sa propre course via son lien secret. Nos prestataires techniques traitent les données pour notre compte : Vercel (hébergement), Supabase (base de données), Stripe (paiement), Géoplateforme de l’IGN (recherche d’adresses).</p>
+
+      <h2>Transferts hors de l’Union européenne</h2>
+      <p>Certains prestataires (Vercel, Stripe, Supabase) sont des sociétés américaines. Les transferts éventuels sont encadrés par le cadre de protection des données UE–États-Unis ou par les clauses contractuelles types de la Commission européenne.</p>
+
+      <h2>Sécurité</h2>
+      <p>Connexions chiffrées, accès limité par rôle, pièces stockées dans un espace privé, double authentification pour l’administration, journalisation des accès. En cas de violation de données présentant un risque, nous prévenons la CNIL et les personnes concernées dans les délais légaux.</p>
+
+      <h2>Chauffeurs : données de leurs clients</h2>
+      <p>Pour son carnet de clients et ses courses, le chauffeur est responsable de traitement ; {BRAND} les héberge et les traite pour lui, uniquement pour faire fonctionner le service.</p>
 
       <h2>Vos droits</h2>
       <p>Vous pouvez demander l’accès, la correction, la suppression ou une copie de vos données, et vous opposer à un traitement, en écrivant à {contact()}. Nous répondons sous un mois. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>

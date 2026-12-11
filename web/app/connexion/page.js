@@ -1,10 +1,10 @@
 'use client';
-import { BRAND } from '@/lib/brand';
+import { BRAND, FREE_RIDES } from '@/lib/brand';
 import { useEffect, useState } from 'react';
 
 export default function Connexion() {
   const [mode, setMode] = useState('login');
-  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', staffCode: '', refCode: '', website: '' });
+  const [f, setF] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '', partnerName: '', partnerKind: 'hotel', hotelCode: '', staffCode: '', refCode: '', website: '', terms: false, certify: false });
   const [type, setType] = useState('driver');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,12 +63,13 @@ export default function Connexion() {
       <input tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.website} onChange={set('website')} style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }} />
       <label className="field">E-mail<input required type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
       <label className="field">Mot de passe{mode === 'signup' ? ' (8 caractères minimum)' : ''}<input required type="password" minLength={mode === 'signup' ? 8 : undefined} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>
+      {mode === 'signup' && <label className="small" style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}><input type="checkbox" required checked={f.terms} onChange={(e) => setF({ ...f, terms: e.target.checked })} style={{ marginTop: 3 }} /><span>J’ai lu et j’accepte les <a href="/conditions" target="_blank">conditions générales</a> et la <a href="/confidentialite" target="_blank">politique de confidentialité</a>.</span></label>}
+      {mode === 'signup' && type === 'driver' && <label className="small" style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}><input type="checkbox" required checked={f.certify} onChange={(e) => setF({ ...f, certify: e.target.checked })} style={{ marginTop: 3 }} /><span>Je certifie être chauffeur professionnel indépendant, titulaire d’une carte professionnelle, d’une inscription au registre VTC ou d’une autorisation de stationnement taxi, et d’une assurance transport de personnes valides, et que les informations et pièces que je fournis sont exactes et à mon nom.</span></label>}
       {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       {sent && <div className="warn">Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.</div>}
       <button className="btn main big full" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button>
-      {mode === 'signup' && <div className="muted small">En créant un compte, vous acceptez les <a href="/conditions" target="_blank">conditions générales</a> et la <a href="/confidentialite" target="_blank">politique de confidentialité</a>.</div>}
       {mode === 'signup' && type === 'hotel' && !f.staffCode && <div className="muted small">Gratuit. Vous invitez vos chauffeurs et vous commandez pour vos clients.</div>}
-      {mode === 'signup' && type === 'driver' && <div className="card small">14 jours offerts (30 si un hôtel ou un collègue t’invite) : 0 € aujourd’hui. Sans engagement.</div>}
+      {mode === 'signup' && type === 'driver' && <div className="card small">Gratuit jusqu’à tes {FREE_RIDES} premières courses reçues : 0 € aujourd’hui. Sans engagement.</div>}
       {mode === 'signup' && type === 'driver' && f.hotelCode && <div className="card small">Invité par un hôtel partenaire (code {f.hotelCode}) : tu seras directement dans sa liste de chauffeurs.</div>}
       {mode === 'signup' && type === 'driver' && <div className="muted small">Ensuite, tu complètes ton profil : entreprise, carte VTC, véhicule et tarifs. Ils servent aux bons de commande et aux factures.</div>}
     </form>

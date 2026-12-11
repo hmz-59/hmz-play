@@ -6,7 +6,8 @@ import { serviceClient, userClient, configured } from '@/lib/supa';
 import { notConfigured } from '@/lib/auth';
 import { quote } from '@/lib/quote';
 import { pushNewBooking } from '@/lib/notify';
-import { limit, sameOrigin, forbidden } from '@/lib/guard';
+import { limit, sameOrigin, forbidden, ipOf } from '@/lib/guard';
+import { TERMS_VERSION } from '@/lib/brand';
 
 export const dynamic = 'force-dynamic';
 const SRC = { qr: 'qr', nfc: 'nfc', client: 'client_app', lien: 'link' };
@@ -43,6 +44,8 @@ export async function POST(req) {
   try { const { data: { user } } = await (await userClient()).auth.getUser(); if (user && user.id !== row.driver_id) row.client_id = user.id; } catch {}
   const { data, error } = await serviceClient().from('bookings').insert(row).select('*').single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  // preuve d'acceptation des conditions par le client (version, heure, IP, navigateur)
+  await serviceClient().from('booking_events').insert({ booking_id: data.id, type: 'terms_accepted', by_user: null, data: { version: TERMS_VERSION, ip: ipOf(req), ua: (req.headers.get('user-agent') || '').slice(0, 200) } }).then(() => {}, () => {});
   await pushNewBooking(data).catch(() => {});
   // détection : le chauffeur qui se réserve lui-même (même téléphone, ou même appareil que son compte)
   try {

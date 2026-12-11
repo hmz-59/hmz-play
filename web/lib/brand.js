@@ -11,10 +11,18 @@ export const LAUNCH_SEATS = 100;
 
 // Informations légales de l'éditeur (pages Mentions légales, Conditions, Confidentialité).
 // À compléter : SIRET, adresse publique, e-mail de contact.
+// Version des conditions : à changer à chaque modification (elle est enregistrée à chaque acceptation).
+export const TERMS_VERSION = '2026-12-11';
+
 export const LEGAL = {
   editor: 'Hamza El Ayadi, entrepreneur individuel (EI)',
   siret: '937 505 907',
   address: '',
   email: '',
   vat: 'TVA non applicable, article 293 B du CGI',
+  // Médiateur de la consommation (adhésion obligatoire) : nom, site.
+  mediator: '',
+  // Assurance responsabilité civile professionnelle : assureur et numéro de contrat.
+  insurance: '',
+  city: 'Lille',
 };

@@ -454,3 +454,5 @@
 .pm-legal strong { color: inherit; }
 .pm-foot-legal a { color: var(--muted); text-decoration: none; }
 .pm-foot-legal a:hover { color: var(--text); }
+
+.pm-legal h3 { font-size: 16px; font-weight: 600; margin: 20px 0 6px; }
