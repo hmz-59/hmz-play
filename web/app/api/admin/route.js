@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { docsFor } from '@/lib/docs';
+import { TERMS_VERSION } from '@/lib/brand';
 import { FRAUD } from '@/lib/fraud';
 import { userClient, serviceClient, configured } from '@/lib/supa';
 import { notConfigured, unauthorized } from '@/lib/auth';
@@ -160,6 +161,9 @@ export async function POST(req) {
     const miss = docsFor(co?.kind).filter((x) => !x.optional).filter((x) => { const g = (dd || []).find((y) => y.kind === x.kind); return !g || g.status !== 'ok' || (g.expires_on && g.expires_on <= today); });
     const { data: dupOf } = mem ? await svc.rpc('duplicate_of', { c: mem.company_id }) : { data: null };
     if (dupOf) return NextResponse.json({ error: 'Impossible de valider : ce compte reprend l’identité, la carte bancaire ou l’appareil d’un autre compte.' }, { status: 400 });
+    const { data: au } = await svc.auth.admin.getUserById(a.driverId);
+    const um = au?.user?.user_metadata || {};
+    if (um.terms_version !== TERMS_VERSION || um.certified !== true) return NextResponse.json({ error: 'Impossible de valider : le chauffeur n’a pas encore accepté les conditions en vigueur ni certifié sa situation (il le fera à sa prochaine connexion).' }, { status: 400 });
     if (miss.length) return NextResponse.json({ error: `Impossible de valider : pièces manquantes, refusées ou expirées (${miss.map((x) => x.label).join(', ')}). Valide d’abord chaque pièce.` }, { status: 400 });
   }
   if (a.action === 'verify' && a.driverId && ['verified', 'rejected', 'pending'].includes(a.status)) {
