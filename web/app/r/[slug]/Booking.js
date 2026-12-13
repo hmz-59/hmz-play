@@ -120,7 +120,8 @@ export default function Booking({ d }) {
     const prof = getMe();
     setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);
     setF((x) => ({ ...x, name: prof.name || '', phone: prof.phone || '', email: prof.email || '', from: q.get('from') || '', to: q.get('to') || '', time: q.get('time') || '' }));
-    try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && !['done', 'refused'].includes(s.status)) setSent(s); } catch {}
+    // nouvelle réservation demandée (trajet pré-rempli depuis l'appli) : formulaire neuf, sinon on rouvre la course en cours
+    if (!q.get('to') && !q.get('from')) { try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && !['done', 'refused', 'cancelled'].includes(s.status)) setSent(s); } catch {} }
   }, [key]);
 
   // follow the booking: answer, driver on the way (live position), arrival, end of ride
@@ -176,6 +177,19 @@ export default function Booking({ d }) {
   const usePlace = (p) => {
     const g = p.lat ? { text: p.text, lat: p.lat, lon: p.lon } : null;
     if (!f.from) { setF((v) => ({ ...v, from: p.text })); setGeo((x) => ({ ...x, from: g })); } else { setF((v) => ({ ...v, to: p.text })); setGeo((x) => ({ ...x, to: g })); }
+  };
+  // départ = position actuelle du client (sur demande, jamais automatiquement)
+  const [locating, setLocating] = useState(false);
+  const here = () => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(async (p) => {
+      const { latitude: lat, longitude: lon } = p.coords;
+      const r = await fetch(`https://data.geopf.fr/geocodage/reverse?lat=${lat}&lon=${lon}&limit=1`).then((x) => x.json()).catch(() => null);
+      const label = r?.features?.[0]?.properties?.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      setF((v) => ({ ...v, from: label })); setGeo((x) => ({ ...x, from: { text: label, lat, lon } }));
+      setLocating(false);
+    }, () => setLocating(false), { timeout: 10000, enableHighAccuracy: true });
   };
   const swap = () => { setF((v) => ({ ...v, from: v.to, to: v.from })); setGeo((x) => ({ from: x.to, to: x.from })); };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
@@ -271,8 +285,9 @@ export default function Booking({ d }) {
                 <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
               </div>
             </div>
-            {mePlaces.length > 0 && (
+            {(mePlaces.length > 0 || !f.from) && (
               <div className="pp-quick mine">
+                {!f.from && <button type="button" onClick={here} disabled={locating}>{locating ? (lang === 'en' ? 'Locating…' : 'Localisation…') : (lang === 'en' ? '◎ My location' : '◎ Ma position')}</button>}
                 {mePlaces.map((p) => <button key={p.id} type="button" aria-pressed={f.from === p.text || f.to === p.text} onClick={() => usePlace(p)}><b>{placeLabel(p)}</b>&nbsp;{short(p.text)}</button>)}
                 {f.from && f.to && <button type="button" onClick={swap} aria-label={lang === 'en' ? 'Swap pickup and drop-off' : 'Inverser départ et arrivée'}>⇅ {lang === 'en' ? 'Swap' : 'Inverser'}</button>}
               </div>

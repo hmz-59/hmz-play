@@ -33,3 +33,11 @@ export const bookUrl = (slug, { from = '', to = '', time = '' } = {}) => {
 };
 const short = (s) => String(s || '').split(',')[0];
 export { short };
+
+// « 2026-12-13 23:30 » -> « dim. 13 déc., 23:30 » (les anciennes courses gardent leur libellé)
+export const fmtWhen = (w) => {
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/.exec(String(w || ''));
+  if (!m) return w || '';
+  const d = new Date(`${m[1]}T12:00:00`);
+  return `${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}, ${m[2]}`;
+};

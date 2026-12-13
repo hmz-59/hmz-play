@@ -6,7 +6,7 @@ import { brandStyle } from '@/components/brandStyle';
 import { IClose } from '@/components/ppIcons';
 import { PREFS, PAIRS } from '@/components/Ride';
 import Address from '../r/[slug]/Address';
-import { getMe, saveMe, getMine, saveMine, PLACE_KINDS, placeLabel, topRoutes, bookUrl, short } from '@/lib/clientStore';
+import { getMe, saveMe, getMine, saveMine, PLACE_KINDS, placeLabel, topRoutes, bookUrl, short, fmtWhen } from '@/lib/clientStore';
 import '../particulier.css';
 
 const LABEL = { pending: 'En attente de réponse', accepted: 'Confirmée', enroute: 'Chauffeur en route', arrived: 'Chauffeur sur place', done: 'Effectuée', refused: 'Indisponible', cancelled: 'Annulée' };
@@ -121,7 +121,7 @@ function Home({ mine, me, app, go }) {
           <a className="pp-next" href={`/suivi/${next.id}`}>
             <small>Prochaine course · {LABEL[next.status] || next.status}</small>
             <b>{short(next.from)} → {short(next.to)}</b>
-            <span>{[next.when, next.driver].filter(Boolean).join(' · ')}</span>
+            <span>{[fmtWhen(next.when), next.driver].filter(Boolean).join(' · ')}</span>
           </a>
         )}
 
@@ -170,7 +170,7 @@ function Rides({ mine }) {
   const Ride = ({ b }) => (
     <div className="pp-ride">
       <b>{short(b.from)} → {short(b.to)}</b>
-      <span>{[b.when, b.driver, priceTxt(b)].filter(Boolean).join(' · ')}</span>
+      <span>{[fmtWhen(b.when), b.driver, priceTxt(b)].filter(Boolean).join(' · ')}</span>
       <div className="side"><span className={`cu-pill ${tone(b.status)}`}>{LABEL[b.status] || b.status}</span></div>
       <div className="links">
         {!FINAL.includes(b.status) && <a href={`/suivi/${b.id}`}>Suivre</a>}
