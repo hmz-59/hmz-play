@@ -237,3 +237,11 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .rd-share span { font-size: 13px; color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { .rd-car, .rd-me { transition: none; } .rd-car::before { animation: none; } }
 .pp-sheet > .pp-h2:first-child, .pp-sheet > .ab:first-child { margin-top: 46px; }
+
+/* précisions facultatives repliées */
+.pp-more { border-top: 1px solid rgba(18,22,28,.08); padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.pp-more summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 14px; color: #12161c; display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.pp-more summary::-webkit-details-marker { display: none; }
+.pp-more summary::before { content: "+"; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(18,22,28,.2); display: inline-flex; align-items: center; justify-content: center; font-weight: 500; }
+.pp-more[open] summary::before { content: "−"; }
+.pp-more[open] > *:not(summary) { margin-top: 0; }

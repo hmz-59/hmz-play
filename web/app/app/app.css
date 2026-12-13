@@ -135,3 +135,12 @@
 .dv .btn.main { box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 6px 18px rgba(210,179,122,.25); }
 .dv .btn:focus-visible { outline-color: rgba(210,179,122,.6); }
 .dv .field input:focus, .dv .field textarea:focus, .dv .field select:focus { box-shadow: 0 0 0 3px rgba(210,179,122,.18); }
+
+/* rangée d'outils secondaires d'une course */
+.dv-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.dv-tool { position: relative; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #2a3139; background: transparent; color: var(--text); font: 600 13px Inter, sans-serif; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; cursor: pointer; appearance: none; max-width: 100%; }
+.dv-tool .dv-ico { width: 16px; height: 16px; }
+.dv-tool.on { border-color: var(--accent); color: var(--accent); }
+.dv-tool em { font-style: normal; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+select.dv-tool { padding-right: 14px; }
+.dv-today .btn.full { margin-top: 4px; }

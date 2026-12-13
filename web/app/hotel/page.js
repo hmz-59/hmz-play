@@ -242,7 +242,9 @@ function Book({ data, act, done, go }) {
     </div>
   );
   // destinations déjà utilisées par l'établissement en premier
-  const recent = [...new Set(data.bookings.map((b) => b.to).filter(Boolean))].slice(0, 3);
+  // (sans l'établissement lui-même : c'est le point de départ)
+  const self = (data.partner.name || '').toLowerCase().split(',')[0].trim();
+  const recent = [...new Set(data.bookings.map((b) => b.to).filter((x) => x && !x.toLowerCase().startsWith(self)))].slice(0, 3);
   const chips = [...new Set([...recent, ...DEST])].slice(0, 4);
   const pickWhen = (k) => { setWhen(k); if (k === 'now') setF((v) => ({ ...v, ...inMinutes(15) })); if (k === '30') setF((v) => ({ ...v, ...inMinutes(30) })); if (k === 'later') setF((v) => ({ ...v, date: todayStr(), time: '' })); };
   const submit = async (e) => {

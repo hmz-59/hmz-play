@@ -240,7 +240,7 @@ function useSetup(data) {
 function HandOff({ b, data, act, label }) {
   const mates = [...data.team.colleagues.filter((c) => c.status === 'accepted'), ...data.team.fleet].filter((x, i, arr) => x.id !== data.profile.id && arr.findIndex((y) => y.id === x.id) === i);
   const offered = (data.swaps || []).some((x) => x.mine && x.id === b.id);
-  if (offered) return <button type="button" className="btn ghost small grow" onClick={() => act({ action: 'swapCancel', id: b.id })}>Proposée à tes collègues · Retirer</button>;
+  if (offered) return <button type="button" className="dv-tool" onClick={() => act({ action: 'swapCancel', id: b.id })}><Ico n="users" />Proposée · Retirer</button>;
   if (!mates.length) return null;
   const pick = (v) => {
     if (!v) return;
@@ -249,7 +249,7 @@ function HandOff({ b, data, act, label }) {
     if (window.confirm(`Confier cette course à ${who} ? Il est prévenu, et le client voit le nouveau chauffeur.`)) act({ action: 'transfer', id: b.id, toDriverId: v });
   };
   return (
-    <select className="btn ghost small grow" value="" aria-label={label} onChange={(e) => pick(e.target.value)}>
+    <select className="dv-tool" value="" aria-label={label} onChange={(e) => pick(e.target.value)}>
       <option value="">{label}</option>
       <option value="__all">Tous mes collègues (le 1er qui la prend)</option>
       {mates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -321,7 +321,18 @@ function Home({ data, pending, act, go, open }) {
         <section className="dv-card dv-alert">
           <div className="dv-card-h"><b>{pending.length} demande{pending.length > 1 ? 's' : ''} à accepter</b><span className="dv-pill orange">Nouveau</span></div>
           <RideRow b={pending[0]} />
-          <button className="btn main full" onClick={() => go('resa')}>Voir et répondre</button>
+          {pending[0].offer ? (
+            <div className="dv-actions">
+              <button className="btn main grow" onClick={() => act({ action: 'offer', id: pending[0].id, accept: true })}>Je prends{pending[0].estimate ? ` · ${pending[0].estimate} €` : ''}</button>
+              <button className="btn grow" onClick={() => act({ action: 'offer', id: pending[0].id, accept: false })}>Je passe</button>
+            </div>
+          ) : (
+            <div className="dv-actions">
+              <button className="btn main grow" onClick={() => act({ action: 'accept', id: pending[0].id, price: pending[0].price ?? pending[0].estimate })}>Accepter{(pending[0].price ?? pending[0].estimate) ? ` · ${pending[0].price ?? pending[0].estimate} €` : ''}</button>
+              <button className="btn grow" onClick={() => act({ action: 'refuse', id: pending[0].id })}>Refuser</button>
+            </div>
+          )}
+          <button type="button" className="dv-link" style={{ alignSelf: 'center' }} onClick={() => go('resa')}>{pending.length > 1 ? `Voir les ${pending.length} demandes` : 'Changer le prix ou voir le détail'}</button>
         </section>
       )}
 
@@ -331,13 +342,11 @@ function Home({ data, pending, act, go, open }) {
         <div className="dv-progress"><i style={{ width: `${pct}%` }} /></div>
         <div className="dv-stats">
           <div><b>{day.count}</b><span>course{day.count > 1 ? 's' : ''}</span></div>
-          <div><b>{data.car?.today?.km ?? 0} km</b><span>roulés</span></div>
+          {data.car?.today?.km ? <div><b>{data.car.today.km} km</b><span>roulés</span></div> : <div><b>{euros(Math.max(0, (profile.goal || 0) - day.total))}</b><span>restant</span></div>}
           <div><b>{pct} %</b><span>de l’objectif</span></div>
         </div>
-        <div className="dv-actions">
-          <button className="btn light grow" onClick={() => open('course')}><Ico n="plus" />Course</button>
-          {day.count > 0 && <button className="btn grow" onClick={() => act({ action: 'undo' })}>Annuler la dernière</button>}
-        </div>
+        <button className="btn light full" onClick={() => open('course')}><Ico n="plus" />Ajouter une course faite hors appli</button>
+        {day.count > 0 && <button type="button" className="dv-link" style={{ alignSelf: 'center' }} onClick={() => { if (window.confirm('Annuler la dernière course ajoutée ?')) act({ action: 'undo' }); }}>Annuler la dernière</button>}
       </section>
 
       <SwapBoard data={data} act={act} />
@@ -454,16 +463,25 @@ function useApproach(list) {
 
 const QUICK_DRIVER = ['Je suis en route', 'Je suis devant', "J'ai 5 min de retard", 'Je vous vois'];
 
-function BookingChat({ b, act }) {
-  const [open, setOpen] = useState(b.unread > 0);
+function BookingChat({ b, act, open }) {
   useEffect(() => { if (open && b.unread) act({ action: 'read', id: b.id }); }, [open, b.unread]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!['pending', 'accepted', 'enroute', 'arrived', 'done'].includes(b.status)) return null;
+  if (!open || !CHAT.includes(b.status)) return null;
+  return <div style={{ marginTop: 10 }}><Chat me="driver" messages={b.messages} quick={QUICK_DRIVER} onSend={(body, quick) => act({ action: 'message', id: b.id, body, quick })} placeholder="Écrire au client…" /></div>;
+}
+const CHAT = ['pending', 'accepted', 'enroute', 'arrived', 'done'];
+
+// Outils secondaires d'une course, en une rangée compacte (le gros bouton reste l'action principale).
+function RideTools({ b, data, act, openDoc, chat, setChat, price, call = true }) {
+  const n = b.messages.filter((m) => m.sender !== 'system').length;
+  const live = ['accepted', 'enroute', 'arrived'].includes(b.status);
   return (
-    <div style={{ marginTop: 8 }}>
-      <button type="button" className="btn ghost small full" onClick={() => setOpen(!open)}>
-        Messages{b.messages.filter((m) => m.sender !== 'system').length ? ` (${b.messages.filter((m) => m.sender !== 'system').length})` : ''}{b.unread ? ` · ${b.unread} non lu${b.unread > 1 ? 's' : ''}` : ''}
-      </button>
-      {open && <div style={{ marginTop: 8 }}><Chat me="driver" messages={b.messages} quick={QUICK_DRIVER} onSend={(body, quick) => act({ action: 'message', id: b.id, body, quick })} placeholder="Écrire au client…" /></div>}
+    <div className="dv-tools">
+      {call && b.phone && <a className="dv-tool" href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
+      {CHAT.includes(b.status) && <button type="button" className={`dv-tool${chat ? ' on' : ''}`} onClick={() => setChat(!chat)} aria-expanded={chat}>Message{b.unread ? <em>{b.unread}</em> : n ? ` · ${n}` : ''}</button>}
+      {b.status === 'pending' && !b.offer && <button type="button" className="dv-tool" onClick={() => openDoc('devis', { ...b, price: price || b.price })}>Devis</button>}
+      {(live || (b.status === 'done' && b.bon)) && <a className="dv-tool" href={`/bon?id=${b.id}`}>Bon{b.bon?.num ? ` ${b.bon.num}` : ''}</a>}
+      {(b.status === 'pending' && !b.offer) && <HandOff b={b} data={data} act={act} label="Confier" />}
+      {b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Imprévu ? Confier" />}
     </div>
   );
 }
@@ -498,6 +516,7 @@ function Bookings({ data, act, openDoc }) {
   const [prices, setPrices] = useState({});
   const approach = useApproach(data.bookings.filter((b) => b.status === 'pending'));
   const [filter, setFilter] = useState('open');
+  const [chats, setChats] = useState(() => Object.fromEntries(data.bookings.filter((b) => b.unread > 0).map((b) => [b.id, true])));
   const list = filter === 'week' ? [] : data.bookings.filter((b) => (filter === 'open' ? OPEN.includes(b.status) : !OPEN.includes(b.status))).sort((a, b) => (filter === 'open' ? 1 : -1) * `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const go = (b) => {
     if (!navigator.geolocation) return act({ action: 'enroute', id: b.id });
@@ -514,7 +533,6 @@ function Bookings({ data, act, openDoc }) {
         <section key={b.id} className={`dv-card${b.status === 'pending' ? ' dv-alert' : ''}`}>
           <div className="dv-card-h"><span className="dv-muted">{b.offer ? 'Offre d’un établissement' : b.partner ? b.partner.name : SRC[b.source] || 'Réservation'}</span>{b.bon && <span className="dv-muted">Bon {b.bon.num}</span>}</div>
           <RideRow b={b} />
-          {b.phone && <div className="dv-muted small">{b.phone}</div>}
           {b.partner && b.payMode !== 'driver' && <div className="dv-muted small" style={{ color: 'var(--accent)' }}>Réglé par {b.partner.name} sur facture mensuelle : rien à encaisser auprès du client.</div>}
           {b.network && b.offer && <div className="dv-muted small">Course du réseau : l’établissement n’a trouvé personne dans sa liste.</div>}
           {b.offer && (
@@ -535,19 +553,13 @@ function Bookings({ data, act, openDoc }) {
                 <button className="btn main grow" onClick={() => act({ action: 'accept', id: b.id, price: prices[b.id] })}>Accepter</button>
                 <button className="btn grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
               </div>
-              <div className="dv-actions">
-                <button className="btn ghost small grow" onClick={() => openDoc('devis', { ...b, price: prices[b.id] || b.price })}>Faire un devis</button>
-                <HandOff b={b} data={data} act={act} label="Confier à un collègue" />
-              </div>
             </>
           )}
           {['accepted', 'enroute', 'arrived'].includes(b.status) && (
             <>
               <div className="dv-actions">
                 {b.status === 'accepted' && <button className="btn main grow" onClick={() => go(b)}>Je pars le chercher</button>}
-                {b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Un imprévu ? Confier" />}
                 {b.status === 'enroute' && <button className="btn main grow" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>}
-                {b.status !== 'arrived' && b.phone && <a className="btn grow" href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
               </div>
               {b.status === 'arrived' && (
                 <>
@@ -562,17 +574,16 @@ function Bookings({ data, act, openDoc }) {
                   </>}
                 </>
               )}
-              <a className="btn ghost small full" href={`/bon?id=${b.id}`}>Bon de commande {b.bon?.num}</a>
               {b.status === 'enroute' && <div className="dv-muted small">Ta position est partagée avec le client tant que l’appli reste ouverte.</div>}
             </>
           )}
           {b.status === 'done' && (
             <div className="dv-actions">
               {b.noteNum ? <a className="btn grow small" href={`/doc?n=${encodeURIComponent(b.noteNum)}`}>Note {b.noteNum}</a> : <button className="btn grow small" onClick={() => openDoc('facture', b)}>Faire la note</button>}
-              {b.bon && <a className="btn ghost grow small" href={`/bon?id=${b.id}`}>Bon de commande</a>}
             </div>
           )}
-          <BookingChat b={b} act={act} />
+          {!b.offer && <RideTools b={b} data={data} act={act} openDoc={openDoc} price={prices[b.id]} chat={Boolean(chats[b.id])} setChat={(v) => setChats({ ...chats, [b.id]: v })} />}
+          <BookingChat b={b} act={act} open={Boolean(chats[b.id])} />
         </section>
       ))}
     </>

@@ -13,7 +13,7 @@ import '../../particulier.css';
 const todayStr = () => new Date().toLocaleDateString('fr-CA');
 const T = {
   fr: {
-    driver: 'Chauffeur privé', direct: 'Réservation directe', onboard: 'Paiement à bord', noapp: 'Sans appli',
+    driver: 'Chauffeur privé', direct: 'Réservation directe', onboard: 'Paiement à bord', noapp: 'Sans inscription',
     title: 'Réserver un trajet', from: 'Départ', fromPh: 'Adresse, gare, hôtel…', to: 'Arrivée', toPh: 'Adresse, aéroport…', day: 'Jour', hour: 'Heure',
     name: 'Prénom et nom', phone: 'Téléphone', email: 'E-mail (facultatif, pour la facture)', pax: 'Passagers', flight: 'N° de vol ou de train (facultatif)',
     flightHelp: 'Le chauffeur suit votre arrivée en cas de retard.', weekly: 'Je fais ce trajet chaque semaine', note: 'Précision (facultatif)', notePh: 'Bagages, siège enfant…',
@@ -288,21 +288,20 @@ export default function Booking({ d }) {
             : <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug }} compact />)}
 
           <section className="pp-card">
-            <div className="pp-card-h"><span className="n">3</span><b>{t.extra}</b></div>
-            <div className="cu-row">
-              <label className="field" style={{ width: 120 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
-              <label className="field grow">{t.flight}<input value={f.flight} onChange={set('flight')} placeholder="AF1234 / TGV 7012" /></label>
-            </div>
-            {f.flight && <p className="pp-note">{t.flightHelp}</p>}
-            <label className="field">{t.note}<textarea value={f.note} onChange={set('note')} placeholder={t.notePh} /></label>
-            <label className="check"><input type="checkbox" checked={f.weekly} onChange={set('weekly')} />{t.weekly}</label>
-          </section>
-
-          <section className="pp-card">
-            <div className="pp-card-h"><span className="n">4</span><b>{t.who}</b></div>
+            <div className="pp-card-h"><span className="n">3</span><b>{t.who}</b></div>
             <label className="field">{t.name}<input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
             <label className="field">{t.phone}<input required type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></label>
-            <label className="field">{t.email}<input type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
+            <details className="pp-more" open={Boolean(f.flight || f.note || f.email || f.weekly || Number(f.passengers) > 1)}>
+              <summary>{lang === 'en' ? 'Add details (passengers, flight, luggage…)' : 'Ajouter des précisions (passagers, vol, bagages…)'}</summary>
+              <div className="cu-row">
+                <label className="field" style={{ width: 120 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>
+                <label className="field grow">{t.flight}<input value={f.flight} onChange={set('flight')} placeholder="AF1234 / TGV 7012" /></label>
+              </div>
+              {f.flight && <p className="pp-note">{t.flightHelp}</p>}
+              <label className="field">{t.note}<textarea value={f.note} onChange={set('note')} placeholder={t.notePh} /></label>
+              <label className="field">{t.email}<input type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
+              <label className="check"><input type="checkbox" checked={f.weekly} onChange={set('weekly')} />{t.weekly}</label>
+            </details>
           </section>
 
           <ul className="pp-trust">
