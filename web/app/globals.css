@@ -100,3 +100,14 @@ button, a, .btn { touch-action: manipulation; }
 :where(.wrap) :where(textarea, input:not([type=checkbox]):not([type=radio]):not([type=hidden])) { min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid #2d343c; background: #0d1115; color: var(--text); padding: 10px 12px; font-size: 16px; font-family: inherit; }
 :where(.wrap) :where(textarea) { width: 100%; line-height: 1.45; resize: vertical; }
 :where(.light-page) :where(textarea, input:not([type=checkbox]):not([type=radio])) { background: #fff; color: #07090b; border-color: #c9d1db; }
+
+/* pages système : introuvable, erreur */
+.sys-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(120% 80% at 50% 0%, #1a1f27 0%, #07090b 60%); color: #f4f6f8; }
+.sys-card { max-width: 420px; width: 100%; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.sys-mark { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #c8a35f; position: relative; margin-bottom: 6px; }
+.sys-mark::after { content: ""; position: absolute; inset: 0; margin: auto; width: 12px; height: 12px; border-radius: 50%; background: #c8a35f; }
+.sys-card h1 { margin: 0; font: 600 26px/1.2 "Inter Tight", Inter, sans-serif; letter-spacing: -.02em; }
+.sys-card p { margin: 0; color: #b4bdc8; line-height: 1.5; }
+.sys-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+.sys-btn { min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid #2d343c; background: transparent; color: #f4f6f8; font: 600 15px Inter, sans-serif; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
+.sys-btn.main { background: #c8a35f; color: #15120b; border-color: transparent; }

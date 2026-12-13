@@ -49,6 +49,7 @@ export default function Hotel() {
   const [data, setData] = useState(null);
   const [tab, setTab] = useState('accueil');
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(OLD_TABS[t] || t); }, []);
+  useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   const [err, setErr] = useState('');
   const load = useCallback(async () => {
     const r = await fetch('/api/partner', { cache: 'no-store' }).catch(() => null);

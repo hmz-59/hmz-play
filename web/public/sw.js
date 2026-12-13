@@ -19,8 +19,9 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 // Hors connexion : l'appli s'ouvre même sans réseau (dernière version connue), les fichiers fixes se chargent instantanément.
-const CACHE = 'hmz-v1';
-const SHELL = ['/app'];
+const CACHE = 'hmz-v2';
+const SHELL = ['/app', '/client', '/hotel'];
+const SHELLS = ['/app', '/client', '/hotel'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))));
 self.addEventListener('fetch', (e) => {
@@ -32,7 +33,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })));
     return;
   }
-  if (req.mode === 'navigate' && (url.pathname === '/app' || url.pathname.startsWith('/app'))) {
-    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/app', copy)); } return res; }).catch(() => caches.match('/app')));
+  // espaces chauffeur, client et établissement : réseau d'abord, dernière version connue si pas de connexion
+  const shell = SHELLS.find((p) => url.pathname === p || url.pathname.startsWith(`${p}/`));
+  if (req.mode === 'navigate' && shell) {
+    e.respondWith(fetch(req).then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(shell, copy)); } return res; }).catch(() => caches.match(shell)));
   }
 });
