@@ -21,7 +21,8 @@ export function topRoutes(bookings, n = 3) {
     const k = `${b.slug}|${b.from}|${b.to}`;
     (c[k] ||= { slug: b.slug, from: b.from, to: b.to, time: b.time, driver: b.driver, count: 0 }).count += 1;
   }
-  return Object.values(c).sort((a, b) => b.count - a.count).slice(0, n);
+  // une seule puce par destination (la plus fréquente)
+  return Object.values(c).sort((a, b) => b.count - a.count).filter((r, i, all) => all.findIndex((x) => x.to === r.to) === i).slice(0, n);
 }
 
 // Lien de réservation pré-rempli chez un chauffeur.
