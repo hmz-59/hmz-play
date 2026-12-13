@@ -289,3 +289,4 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .cl-hero-s { padding-bottom: 30px; }
 .cl-hero-s + .pp-sheet > .pp-h2:first-child { margin-top: 4px; }
 .cl { overflow-x: clip; }
+.pp-quick.mine button[aria-pressed="true"] { background: var(--night); color: #f4f1ea; border-color: var(--night); }
