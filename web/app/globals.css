@@ -111,3 +111,7 @@ button, a, .btn { touch-action: manipulation; }
 .sys-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
 .sys-btn { min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid #2d343c; background: transparent; color: #f4f6f8; font: 600 15px Inter, sans-serif; display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
 .sys-btn.main { background: #c8a35f; color: #15120b; border-color: transparent; }
+
+/* bandeau de l'aperçu */
+.demo-bar { position: relative; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 10px; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; background: rgba(15,19,24,.86); color: #f4f1ea; font: 600 12px Inter, sans-serif; backdrop-filter: blur(10px); white-space: nowrap; }
+.demo-bar button { border: 0; border-radius: 999px; padding: 5px 10px; background: #c8a35f; color: #15120b; font: 700 12px Inter, sans-serif; cursor: pointer; }

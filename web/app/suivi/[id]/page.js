@@ -119,6 +119,7 @@ export default function Suivi() {
 
         {d && ['accepted', 'enroute'].includes(s.status) && <RidePrefs id={id} name={d.name} onSend={send} />}
         {['accepted', 'enroute', 'arrived'].includes(s.status) && <ShareTrip id={id} />}
+        {s.status === 'done' && !s.reviewed && <div id="avis" />}
         {s.status === 'done' && !s.reviewed && <Review id={id} onDone={() => setS({ ...s, reviewed: true })} />}
         {s.status === 'done' && d?.googleReview && <a className="cu-btn brand big full" href={d.googleReview} target="_blank" rel="noreferrer">Laisser un avis Google au chauffeur</a>}
         {s.status === 'done' && s.payMode === 'driver' && <Receipt id={id} />}

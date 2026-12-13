@@ -130,7 +130,7 @@ export function Approach({ s, d, lang = 'fr' }) {
 }
 
 // Préférences de trajet : envoyées une fois au chauffeur, en un geste.
-const PREFS = [
+export const PREFS = [
   ['calme', ['Trajet calme', 'Quiet ride'], 'Pour ce trajet, je préfère le calme, merci.'],
   ['parler', ['Discussion volontiers', 'Happy to chat'], 'Je discute volontiers pendant le trajet.'],
   ['frais', ['Plutôt frais', 'Cooler'], 'Je préfère une température plutôt fraîche.'],
@@ -139,13 +139,14 @@ const PREFS = [
   ['silence', ['Sans musique', 'No music'], 'Je préfère sans musique, merci.'],
   ['bagages', ['J’ai des bagages', 'I have luggage'], 'J’ai des bagages, merci de prévoir le coffre.'],
 ];
-const PAIRS = { calme: 'parler', parler: 'calme', frais: 'chaud', chaud: 'frais', musique: 'silence', silence: 'musique' };
+export const PAIRS = { calme: 'parler', parler: 'calme', frais: 'chaud', chaud: 'frais', musique: 'silence', silence: 'musique' };
 export function RidePrefs({ id, name, onSend, lang = 'fr' }) {
   const en = lang === 'en';
   const key = `hmz-prefs-${id}`;
   const [on, setOn] = useState([]);
   const [busy, setBusy] = useState('');
-  useEffect(() => { try { setOn(JSON.parse(localStorage.getItem(key) || '[]')); } catch { /* rien */ } }, [key]);
+  // les préférences du compte client ont déjà été transmises avec la réservation : affichées comme choisies
+  useEffect(() => { try { const mine = JSON.parse(localStorage.getItem('hmz-me') || '{}').prefs || []; setOn([...new Set([...mine, ...JSON.parse(localStorage.getItem(key) || '[]')])]); } catch { /* rien */ } }, [key]);
   const pick = async (k, text) => {
     if (on.includes(k) || busy) return;
     setBusy(k);

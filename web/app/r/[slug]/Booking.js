@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Address from './Address';
+import { getMe, saveMe, placeLabel, short } from '@/lib/clientStore';
+import { PREFS } from '@/components/Ride';
 import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
 import Guide from '@/components/Guide';
@@ -105,6 +107,8 @@ export default function Booking({ d }) {
   const [msgs, setMsgs] = useState([]);
   const [app, setApp] = useState(false);
   const [info, setInfo] = useState(null);
+  const [mePlaces, setMePlaces] = useState([]);
+  const [mePrefs, setMePrefs] = useState([]);
   const key = `hmz-booking-${d.slug}`;
   const t = T[lang];
   const car = [d.car, d.color].filter(Boolean).join(' · ');
@@ -113,8 +117,8 @@ export default function Booking({ d }) {
     if ((navigator.language || '').slice(0, 2) !== 'fr') setLang('en');
     setApp(isInstalled());
     const q = new URLSearchParams(location.search);
-    let prof = {};
-    try { prof = JSON.parse(localStorage.getItem('hmz-me') || '{}'); } catch {}
+    const prof = getMe();
+    setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);
     setF((x) => ({ ...x, name: prof.name || '', phone: prof.phone || '', email: prof.email || '', from: q.get('from') || '', to: q.get('to') || '', time: q.get('time') || '' }));
     try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && !['done', 'refused'].includes(s.status)) setSent(s); } catch {}
   }, [key]);
@@ -165,13 +169,22 @@ export default function Booking({ d }) {
     return () => clearTimeout(id);
   }, [f.from, f.to, f.date, f.time, geo, d.slug, app]);
 
+  // préférences de trajet enregistrées dans le compte client : ajoutées à la précision envoyée au chauffeur
+  const prefTxt = mePrefs.map((k) => PREFS.find((x) => x[0] === k)?.[1][lang === 'en' ? 1 : 0]).filter(Boolean).join(', ');
+  const withPrefs = (note) => (prefTxt ? [note, `${lang === 'en' ? 'Preferences' : 'Préférences'} : ${prefTxt}`].filter(Boolean).join(' · ') : note);
+  // adresse enregistrée : remplit le premier champ vide (départ, sinon arrivée)
+  const usePlace = (p) => {
+    const g = p.lat ? { text: p.text, lat: p.lat, lon: p.lon } : null;
+    if (!f.from) { setF((v) => ({ ...v, from: p.text })); setGeo((x) => ({ ...x, from: g })); } else { setF((v) => ({ ...v, to: p.text })); setGeo((x) => ({ ...x, to: g })); }
+  };
+  const swap = () => { setF((v) => ({ ...v, from: v.to, to: v.from })); setGeo((x) => ({ from: x.to, to: x.from })); };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   async function submit(e) {
     e.preventDefault();
     setSending(true); setError('');
     const source = new URLSearchParams(location.search).get('src') || 'lien';
-    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
+    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, note: withPrefs(f.note), slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
     setSending(false);
     if (!r) return setError(t.err);
     const j = await r.json();
@@ -180,7 +193,7 @@ export default function Booking({ d }) {
     setSent(s);
     try {
       localStorage.setItem(key, JSON.stringify(s));
-      localStorage.setItem('hmz-me', JSON.stringify({ name: f.name, phone: f.phone, email: f.email }));
+      saveMe({ ...getMe(), name: f.name, phone: f.phone, email: f.email || getMe().email });
       const mine = JSON.parse(localStorage.getItem('hmz-mine') || '{"drivers":[],"bookings":[]}');
       mine.drivers = mine.drivers.filter((x) => x.slug !== d.slug);
       mine.drivers.unshift({ slug: d.slug, name: d.name, car: d.car, city: d.city, googleReview: d.googleReview, appPct: d.appPct || 0 });
@@ -258,6 +271,12 @@ export default function Booking({ d }) {
                 <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
               </div>
             </div>
+            {mePlaces.length > 0 && (
+              <div className="pp-quick mine">
+                {mePlaces.map((p) => <button key={p.id} type="button" aria-pressed={f.from === p.text || f.to === p.text} onClick={() => usePlace(p)}><b>{placeLabel(p)}</b>&nbsp;{short(p.text)}</button>)}
+                {f.from && f.to && <button type="button" onClick={swap} aria-label={lang === 'en' ? 'Swap pickup and drop-off' : 'Inverser départ et arrivée'}>⇅ {lang === 'en' ? 'Swap' : 'Inverser'}</button>}
+              </div>
+            )}
             <div className="pp-quick">
               {t.dests.map(([l, to, k]) => { const I = Q[k]; return <button key={l} type="button" aria-pressed={f.to === to} onClick={() => pickTo(to)}><I />{l}</button>; })}
             </div>
@@ -291,7 +310,8 @@ export default function Booking({ d }) {
             <div className="pp-card-h"><span className="n">3</span><b>{t.who}</b></div>
             <label className="field">{t.name}<input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
             <label className="field">{t.phone}<input required type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" /></label>
-            <details className="pp-more" open={Boolean(f.flight || f.note || f.email || f.weekly || Number(f.passengers) > 1)}>
+            {prefTxt && <p className="pp-note" style={{ margin: 0 }}>{lang === 'en' ? 'Your preferences are sent to the driver: ' : 'Vos préférences sont transmises au chauffeur : '}<b>{prefTxt}</b></p>}
+            <details className="pp-more" open={Boolean(f.flight || f.note || f.weekly || Number(f.passengers) > 1)}>
               <summary>{lang === 'en' ? 'Add details (passengers, flight, luggage…)' : 'Ajouter des précisions (passagers, vol, bagages…)'}</summary>
               <div className="cu-row">
                 <label className="field" style={{ width: 120 }}>{t.pax}<select value={f.passengers} onChange={set('passengers')}>{Array.from({ length: Math.max(4, Number(d.seats) || 4) }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label>

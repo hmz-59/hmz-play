@@ -245,3 +245,47 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .pp-more summary::before { content: "+"; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(18,22,28,.2); display: inline-flex; align-items: center; justify-content: center; font-weight: 500; }
 .pp-more[open] summary::before { content: "−"; }
 .pp-more[open] > *:not(summary) { margin-top: 0; }
+
+/* ---------- Appli client à onglets ---------- */
+.cl { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.cl .cl-sheet { padding-bottom: 28px; }
+.cl-hero-s { padding-bottom: 54px; }
+.cl-hero-s .pp-status { margin-top: 18px; }
+.cl-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(255,255,255,.94); backdrop-filter: saturate(160%) blur(16px); border-top: 1px solid var(--edge); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+.cl-tabs button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font: 600 12px Inter, sans-serif; color: #7b828c; padding: 6px 0; cursor: pointer; }
+.cl-tabs button.on { color: var(--night); }
+.cl-tabs .ic { position: relative; width: 44px; height: 28px; border-radius: 14px; display: grid; place-items: center; }
+.cl-tabs button.on .ic { background: var(--gold-wash); }
+.cl-tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cl-tabs em { position: absolute; top: -4px; right: 2px; min-width: 17px; height: 17px; border-radius: 9px; background: var(--gold); color: #15120b; font: 700 10px Inter, sans-serif; font-style: normal; display: grid; place-items: center; padding: 0 4px; }
+
+.cl-where { gap: 12px; }
+.cl-search { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 18px; border-radius: 16px; background: var(--field); border: 1px solid var(--field-edge); color: var(--ink); text-decoration: none; font: 600 17px var(--display); letter-spacing: -.01em; }
+.cl-search svg { width: 22px; height: 22px; fill: none; stroke: var(--gold-ink); stroke-width: 2; stroke-linecap: round; }
+.cl-quick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; padding: 2px 4px; }
+.cl-quick::-webkit-scrollbar { display: none; }
+.cl-chip { flex: none; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px 8px 10px; border-radius: 14px; border: 1px solid var(--edge); background: #fff; color: var(--ink); text-decoration: none; max-width: 230px; }
+.cl-chip svg, .cl-place > svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--gold-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cl-chip > span { display: flex; flex-direction: column; min-width: 0; }
+.cl-chip b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-chip small { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-hint { background: none; border: 0; padding: 4px 0; text-align: left; font: 600 14px Inter, sans-serif; color: var(--gold-ink); cursor: pointer; }
+
+.cl-places { display: flex; flex-direction: column; gap: 4px; }
+.cl-place { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--edge); }
+.cl-place:last-of-type { border-bottom: 0; }
+.cl-place .t { flex: 1; min-width: 0; display: flex; flex-direction: column; background: none; border: 0; padding: 8px 0; text-align: left; color: var(--ink); text-decoration: none; cursor: pointer; font: inherit; }
+.cl-place .t b { font-size: 15px; }
+.cl-place .t small { font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-mono { width: 36px; height: 36px; border-radius: 50%; background: var(--night); color: var(--gold); display: grid; place-items: center; font: 600 15px var(--display); flex: none; }
+.cl-add { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.cl-edit { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+.pp-ride .links button { background: none; border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: var(--ink); text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px; cursor: pointer; }
+.cl .pp-fine { font-size: 12px; color: var(--ink-3); text-align: center; line-height: 1.5; margin: 6px 8px 0; }
+.cl .pp-fine a { color: inherit; }
+.pp-quick.mine button { background: var(--gold-wash); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.pp-quick.mine button b { font-weight: 700; }
+.cl-hero-s + .pp-sheet { margin-top: 0; padding-top: 16px; }
+.cl-hero-s { padding-bottom: 30px; }
+.cl-hero-s + .pp-sheet > .pp-h2:first-child { margin-top: 4px; }
+.cl { overflow-x: clip; }
