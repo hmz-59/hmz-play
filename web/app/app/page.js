@@ -8,6 +8,7 @@ import BonDoc from '@/components/BonDoc';
 import { Count, useToast } from '@/components/Motion';
 import { enablePush, pushState, syncPush, testPush } from '@/lib/pushClient';
 import { ring, unlockAudio } from '@/lib/ring';
+import { demoData, demoIncoming } from '@/lib/demoDriver';
 import './app.css';
 
 const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée', cancelled: 'Annulée par le client' };
@@ -39,11 +40,18 @@ export default function DriverApp() {
   const keep = (j) => { setData(j); try { localStorage.setItem('hmz_snap', JSON.stringify({ at: Date.now(), j })); } catch {} };
   useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   useEffect(() => {
+    if (new URLSearchParams(location.search).get('demo') === '1') {
+      // démo : une nouvelle course arrive 6 s après l'ouverture (touchez l'écran avant pour autoriser le son)
+      const t = setTimeout(() => setData((d) => (d ? { ...d, bookings: [demoIncoming(), ...d.bookings] } : d)), 6000);
+      return () => clearTimeout(t);
+    }
     try { const c = JSON.parse(localStorage.getItem('hmz_snap') || 'null'); if (c && Date.now() - c.at < 864e5) setData((d) => d || c.j); } catch {}
   }, []);
   const lastFull = useRef(0);
   const pace = useRef(45000);
+  const demo = useRef(typeof window !== 'undefined' && new URLSearchParams(location.search).get('demo') === '1');
   const load = useCallback(async (full) => {
+    if (demo.current) { setData((d) => d?.demo ? d : demoData()); return; }
     if (busy.current) return;
     const wantFull = full || Date.now() - lastFull.current > 60000;
     busy.current = true; const n = ++seq.current;
@@ -87,6 +95,19 @@ export default function DriverApp() {
     if (['accept', 'refuse', 'offer', 'change'].includes(body.action)) { ringUntil.current = 0; setIncoming(null); }
     const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
     if (quick && body.id) setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id === body.id ? { ...b, status: quick } : b)) } : d));
+    if (demo.current) {
+      // démo : tout se passe sur l'écran, rien n'est envoyé
+      const st = { done: 'done', cancel: 'cancelled', refuse: 'refused' }[body.action];
+      setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id !== body.id ? b : {
+        ...b, ...(st ? { status: st } : {}),
+        ...(body.action === 'accept' ? { price: Number(body.price) || b.estimate, bon: { num: 'BC-2026-0044' } } : {}),
+        ...(body.action === 'done' ? { payment: body.payment, price: Number(body.price) || b.price, noteNum: 'N-2026-0033', doneAt: new Date().toISOString() } : {}),
+        ...(body.action === 'read' ? { unread: 0 } : {}),
+      })) } : d));
+      const T = { accept: 'Course acceptée, le client est prévenu', refuse: 'Demande refusée, le client est prévenu', cancel: 'Course annulée, le client est prévenu', enroute: 'En route : le client vous suit en direct', arrived: 'Client à bord', done: 'Course terminée', message: 'Message envoyé' };
+      if (T[body.action]) toast(T[body.action]);
+      return true;
+    }
     seq.current++;
     const r = await post(body).catch(() => null);
     if (!r) { setErr('Pas de connexion'); if (quick) load(true); return false; }
@@ -99,7 +120,7 @@ export default function DriverApp() {
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sonnerie : une nouvelle demande fait sonner l'appli ouverte, et ça recommence toutes les 15 s (2 min max) tant qu'elle attend.
-  useEffect(() => { syncPush().catch(() => {}); const u = () => unlockAudio(); document.addEventListener('pointerdown', u); return () => document.removeEventListener('pointerdown', u); }, []);
+  useEffect(() => { syncPush().catch(() => {}); const u = () => unlockAudio(); ['pointerdown', 'touchend', 'click'].forEach((e) => document.addEventListener(e, u, { passive: true })); return () => ['pointerdown', 'touchend', 'click'].forEach((e) => document.removeEventListener(e, u)); }, []);
   const seen = useRef(null);
   const ringUntil = useRef(0);
   const [incoming, setIncoming] = useState(null);
@@ -449,7 +470,7 @@ function Home({ data, pending, act, go, open, openRide, openDrive }) {
   const nowTitle = !now ? '' : now.status === 'enroute' ? 'En route vers le client' : now.status === 'arrived' ? 'Client à bord' : m <= 0 ? 'C’est l’heure' : `Prochaine course dans ${m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`}`;
   return (
     <>
-      <PushBanner />
+      {!data.demo && <PushBanner />}
       {data.billing?.locked && <ActivateCard b={data.billing} />}
 
       {now && (
@@ -773,7 +794,10 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
   const nav = navLinks(b);
   const live = LIVE.includes(b.status);
   const paidByPartner = b.payMode && b.payMode !== 'driver';
-  const finish = async (payment) => { if (await act({ action: 'done', id: b.id, payment, price: String(final).replace(',', '.') })) close(); };
+  // fin de course : on choisit d'abord le paiement, puis on confirme (rien ne se ferme tout seul)
+  const [pay, setPay] = useState(b.payWish || '');
+  const [finished, setFinished] = useState(null);
+  const finish = async (payment) => { if (await act({ action: 'done', id: b.id, payment, price: String(final).replace(',', '.') })) setFinished({ payment, price: final }); };
   const tell = (ok) => ok && close();
   return (
     <div className="col dv-detail mo-view">
@@ -825,11 +849,20 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
           <label className="field">{data.profile.company.kind === 'taxi' ? 'Montant au taximètre (€)' : 'Prix final (€)'}<input inputMode="decimal" value={final} onChange={(e) => setFinal(e.target.value)} /></label>
           {paidByPartner ? <button className="btn main full" onClick={() => finish()}>Terminer (facture du mois de {b.partner?.name || 'l’établissement'})</button> : <>
             <div className="dv-muted small">Payée en :{b.payWish ? ` (le client a choisi : ${b.payWish === 'card' ? 'carte, TPE' : 'espèces'})` : ''}</div>
-            <div className="dv-actions">{[['card', 'Carte (TPE)'], ['cash', 'Espèces'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className={`btn grow${!b.payWish || b.payWish === k ? ' main' : ''}`} onClick={() => finish(k)}>{l}</button>)}</div>
+            <div className="dv-pay" role="radiogroup">{[['card', 'Carte (TPE)'], ['cash', 'Espèces'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={pay === k} className={pay === k ? 'on' : ''} onClick={() => setPay(k)}>{l}</button>)}</div>
+            <button className="btn main full" disabled={!pay || !final} onClick={() => finish(pay)}>Terminer la course{final ? ` · ${final} €` : ''}</button>
           </>}
         </div>
       )}
 
+      {finished && (
+        <div className="dv-card dv-finished mo-pop" role="status">
+          <span className="dv-finished-ok" aria-hidden="true">✓</span>
+          <b>Course terminée</b>
+          <span className="dv-muted">{finished.price ? `${finished.price} € · ` : ''}{{ card: 'payé par carte', cash: 'payé en espèces', transfer: 'virement à recevoir' }[finished.payment] || 'facturé à l’établissement'}{b.noteNum ? ` · note ${b.noteNum} créée` : ''}</span>
+          <button className="btn light full" onClick={close}>Fermer</button>
+        </div>
+      )}
       {b.status === 'done' && !b.noteNum && <button className="btn main full" onClick={() => { close(); openDoc('facture', b); }}>Faire la note du client</button>}
 
       {CHAT.includes(b.status) && (
