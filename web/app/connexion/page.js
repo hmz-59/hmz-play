@@ -9,6 +9,15 @@ export default function Connexion() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [resetMsg, setResetMsg] = useState('');
+  const forgot = async () => {
+    setErr(''); setResetMsg('');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return setErr('Écris d’abord ton e-mail ci-dessus, puis touche « Mot de passe oublié ».');
+    const r = await fetch('/api/auth/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: f.email }) }).catch(() => null);
+    const j = await r?.json().catch(() => ({}));
+    if (!r?.ok) return setErr(j?.error || 'Pas de connexion');
+    setResetMsg(`Si un compte existe pour ${f.email}, un lien pour choisir un nouveau mot de passe vient d’être envoyé. Pense à regarder dans les spams.`);
+  };
   const [teamName, setTeamName] = useState('');
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -68,6 +77,8 @@ export default function Connexion() {
       {err && <div style={{ color: 'var(--red)', fontWeight: 600 }}>{err}</div>}
       {sent && <div className="warn">Compte créé. Ouvre le lien reçu par e-mail pour l'activer, puis connecte-toi.</div>}
       <button className="btn main big full" disabled={busy}>{busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button>
+      {mode === 'login' && <button type="button" className="btn ghost full" onClick={forgot}>Mot de passe oublié</button>}
+      {resetMsg && <div className="card small">{resetMsg}</div>}
       {mode === 'signup' && type === 'hotel' && !f.staffCode && <div className="muted small">Gratuit. Vous invitez vos chauffeurs et vous commandez pour vos clients.</div>}
       {mode === 'signup' && type === 'driver' && <div className="card small">Gratuit jusqu’à tes {FREE_RIDES} premières courses reçues : 0 € aujourd’hui. Sans engagement.</div>}
       {mode === 'signup' && type === 'driver' && f.hotelCode && <div className="card small">Invité par un hôtel partenaire (code {f.hotelCode}) : tu seras directement dans sa liste de chauffeurs.</div>}
