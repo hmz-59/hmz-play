@@ -115,3 +115,7 @@ button, a, .btn { touch-action: manipulation; }
 /* bandeau de l'aperçu */
 .demo-bar { position: relative; z-index: 50; display: flex; align-items: center; justify-content: center; gap: 10px; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; background: rgba(15,19,24,.86); color: #f4f1ea; font: 600 12px Inter, sans-serif; backdrop-filter: blur(10px); white-space: nowrap; }
 .demo-bar button { border: 0; border-radius: 999px; padding: 5px 10px; background: #c8a35f; color: #15120b; font: 700 12px Inter, sans-serif; cursor: pointer; }
+
+/* iPhone : la zone de l'heure et de la batterie reste d'une couleur pleine.
+   Sans ça, iOS floute ce qui passe dessous et le haut des écrans paraît à moitié caché. */
+.sb-cover { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #07090b; z-index: 1000; pointer-events: none; }

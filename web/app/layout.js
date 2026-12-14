@@ -28,7 +28,7 @@ export const viewport = { themeColor: '#07090b', width: 'device-width', initialS
 export default function RootLayout({ children }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body><div className="sb-cover" aria-hidden="true" />{children}</body>
     </html>
   );
 }

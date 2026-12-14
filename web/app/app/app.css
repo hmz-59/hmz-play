@@ -2,7 +2,7 @@
 .dv { --accent: #d2b37a; --on-accent: #15120b; --hair: rgba(255,255,255,.07); --card-bg: #0f1418; min-height: 100dvh; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; background: var(--bg); padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .dv-ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-.dv-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); border-bottom: 1px solid var(--hair); }
+.dv-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); border-bottom: 1px solid var(--hair); }
 .dv-me { width: 40px; height: 40px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--accent), #a8894e); color: var(--on-accent); font: 600 14px Inter, sans-serif; flex: none; }
 .dv-hello { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dv-hello b { font-family: "Inter Tight", sans-serif; font-weight: 600; font-size: 17px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
