@@ -144,3 +144,16 @@
 .dv-tool em { font-style: normal; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
 select.dv-tool { padding-right: 14px; }
 .dv-today .btn.full { margin-top: 4px; }
+
+/* Courses : carte compacte, fiche détaillée */
+button.dv-ride.tap { width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; border-radius: 12px; }
+button.dv-ride.tap:active { background: rgba(255,255,255,.04); }
+.dv-card > .dv-ride.tap + .dv-ride.tap { border-top: 1px solid var(--hair); padding-top: 14px; }
+.dv-quick { display: flex; gap: 6px; border-top: 1px solid var(--hair); margin: 2px -4px -4px; padding-top: 8px; }
+.dv-quick a, .dv-quick button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; background: none; color: var(--text); font: 500 14px Inter, sans-serif; border-radius: 12px; text-decoration: none; cursor: pointer; }
+.dv-quick a:active, .dv-quick button:active { background: rgba(255,255,255,.05); }
+.dv-quick .dv-ico { width: 18px; height: 18px; color: var(--accent); }
+.dv-quick em { font-style: normal; min-width: 20px; height: 20px; border-radius: 10px; background: var(--orange); color: #2a1a00; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; padding: 0 5px; }
+.dv-now { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, var(--card-bg)), var(--card-bg)); }
+.dv-detail .btn .dv-ico { width: 18px; height: 18px; }
+.dv-detail .dv-actions .btn, .dv-today .dv-actions .btn { white-space: nowrap; min-width: 0; flex: 1 1 0; }
