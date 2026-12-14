@@ -54,7 +54,7 @@ button { font-family: inherit; cursor: pointer; }
 /* ---- Refonte : même style que le site (cartes à bord dégradé, titres Inter Tight) ---- */
 .num { font-family: "Inter Tight", Inter, system-ui, sans-serif; font-weight: 500; letter-spacing: -.02em; }
 .section-title { font-family: "Inter Tight", Inter, sans-serif; font-weight: 500; letter-spacing: -.02em; font-size: 24px; }
-.wrap > header { position: sticky; top: 0; z-index: 4; background: rgba(7,9,11,.82); backdrop-filter: blur(14px); }
+.wrap > header { position: sticky; top: 0; z-index: 4; background: var(--bg, #07090b); }
 .card {
   border: 1px solid transparent; border-radius: 22px; padding: 18px;
   background:
@@ -72,7 +72,7 @@ button { font-family: inherit; cursor: pointer; }
 .label { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .btn { border-radius: 14px; }
 .btn.main { box-shadow: 0 8px 24px -8px rgba(46,230,168,.5); }
-.tabs { background: rgba(7,9,11,.88); backdrop-filter: blur(16px); }
+.tabs { background: #07090b; }
 .tabs button.on::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 3px; border-radius: 2px; background: var(--accent); transform: translateX(-50%); }
 .warn { border-radius: 18px; }
 .field input, .field textarea, .field select { border-radius: 14px; background: #0b0f13; border-color: #232a32; }

@@ -184,7 +184,7 @@ html:has(.ho), body:has(.ho) { background: #f4f3f0; }
 .ho .label { font-size: 13.5px; font-weight: 650; color: var(--text); }
 
 /* Barre d'onglets avec icônes */
-.ho-tabs { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(255,255,255,.95); backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding: 6px 4px calc(8px + env(safe-area-inset-bottom)); }
+.ho-tabs { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid var(--line); padding: 6px 4px calc(8px + env(safe-area-inset-bottom)); }
 .ho-tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; border: 0; background: none; color: #868d94; font-size: 11px; font-weight: 600; letter-spacing: .005em; }
 .ho-tab-ico { position: relative; width: 44px; height: 30px; border-radius: 15px; display: grid; place-items: center; transition: background .15s ease; }
 .ho-tabs button.on { color: var(--text); }

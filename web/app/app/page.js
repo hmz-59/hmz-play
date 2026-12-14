@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
 import Chat from '@/components/Chat';
+import BonDoc from '@/components/BonDoc';
 import { enablePush, pushState, syncPush, testPush } from '@/lib/pushClient';
 import { ring, unlockAudio } from '@/lib/ring';
 import './app.css';
@@ -24,6 +25,7 @@ export default function DriverApp() {
   const [sheet, setSheet] = useState(null);
   const [rideId, setRideId] = useState(null);
   const [driveId, setDriveId] = useState(null);
+  const [bonId, setBonId] = useState(null);
 
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
 
@@ -91,14 +93,16 @@ export default function DriverApp() {
   const ringUntil = useRef(0);
   const [incoming, setIncoming] = useState(null);
   pace.current = (data?.bookings || []).some((b) => b.status === 'enroute' || b.status === 'arrived') ? 10000 : (data?.bookings || []).some((b) => b.status === 'pending') ? 20000 : 45000;
+  const hasData = Boolean(data);
   const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending').map((b) => b.id).join(',');
   useEffect(() => {
+    if (!hasData) return;
     const ids = pendingIds ? pendingIds.split(',') : [];
     if (seen.current === null) { seen.current = new Set(ids); if (!ids.length) return; }
     const fresh = ids.filter((id) => !seen.current.has(id));
     ids.forEach((id) => seen.current.add(id));
     if (fresh.length) { ringUntil.current = Date.now() + 90000; ring(); setIncoming(fresh[0]); }
-  }, [pendingIds]);
+  }, [pendingIds, hasData]);
   useEffect(() => {
     if (!pendingIds) { ringUntil.current = 0; return; }
     const t = setInterval(() => { if (Date.now() < ringUntil.current && document.visibilityState === 'visible') ring(); }, 4000);
@@ -146,6 +150,7 @@ export default function DriverApp() {
   const sheetTitle = SHEETS[sheet]?.[0];
   const ride = rideId ? data.bookings.find((b) => b.id === rideId) : null;
   const incomingRide = incoming ? data.bookings.find((b) => b.id === incoming && b.status === 'pending') : null;
+  const bonRide = bonId ? data.bookings.find((b) => b.id === bonId && b.bon) : null;
   const drive = driveId ? data.bookings.find((b) => b.id === driveId && LIVE.includes(b.status)) : null;
   return (
     <div className="dv">
@@ -176,7 +181,14 @@ export default function DriverApp() {
       {drive && <DriveMode b={drive} act={act} close={() => setDriveId(null)} openRide={setRideId} />}
       {ride && (
         <Sheet title={ride.status === 'pending' ? 'Nouvelle demande' : 'Course'} onClose={() => setRideId(null)}>
-          <RideDetail key={ride.id} b={ride} data={data} act={act} openDoc={openDoc} close={() => setRideId(null)} />
+          <RideDetail key={ride.id} b={ride} data={data} act={act} openDoc={openDoc} close={() => setRideId(null)} openBon={setBonId} />
+        </Sheet>
+      )}
+      {bonRide && (
+        <Sheet title={`Bon ${bonRide.bon.num}`} onClose={() => setBonId(null)}>
+          <div className="dv-bon"><BonDoc b={bonRide} d={data.profile} /></div>
+          <button type="button" className="btn main full noprint" onClick={() => window.print()}><Ico n="receipt" />Imprimer ou enregistrer en PDF</button>
+          <p className="dv-muted small noprint">À montrer en cas de contrôle : ce bon prouve que la course a été réservée à l’avance.</p>
         </Sheet>
       )}
       {sheet && (
@@ -642,7 +654,7 @@ function RideCard({ b, act, onOpen }) {
 }
 
 // Fiche complète d'une course, ouverte depuis n'importe quel écran.
-function RideDetail({ b, data, act, openDoc, close }) {
+function RideDetail({ b, data, act, openDoc, close, openBon }) {
   const [price, setPrice] = useState('');
   const [final, setFinal] = useState(b.price ?? '');
   const approach = useApproach(b.status === 'pending' ? [b] : []);
@@ -705,11 +717,7 @@ function RideDetail({ b, data, act, openDoc, close }) {
         </div>
       )}
 
-      {b.status === 'done' && (
-        <div className="dv-actions">
-          {b.noteNum ? <a className="btn grow" href={`/doc?n=${encodeURIComponent(b.noteNum)}`}>Note {b.noteNum}</a> : <button className="btn main grow" onClick={() => { close(); openDoc('facture', b); }}>Faire la note</button>}
-        </div>
-      )}
+      {b.status === 'done' && !b.noteNum && <button className="btn main full" onClick={() => { close(); openDoc('facture', b); }}>Faire la note du client</button>}
 
       {CHAT.includes(b.status) && (
         <div className="dv-card">
@@ -718,14 +726,15 @@ function RideDetail({ b, data, act, openDoc, close }) {
         </div>
       )}
 
-      {!b.offer && (
-        <div className="dv-tools">
-          {b.status === 'pending' && <button type="button" className="dv-tool" onClick={() => { close(); openDoc('devis', { ...b, price: price || b.price }); }}>Faire un devis</button>}
-          {(live || (b.status === 'done' && b.bon)) && <a className="dv-tool" href={`/bon?id=${b.id}`}>Bon de commande{b.bon?.num ? ` ${b.bon.num}` : ''}</a>}
-          {b.status === 'pending' && <HandOff b={b} data={data} act={act} label="Confier à un collègue" />}
-          {b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Imprévu ? Confier" />}
+      {!b.offer && (b.bon || b.noteNum || b.status === 'pending') && (
+        <div className="dv-card dv-list">
+          {b.bon && <button type="button" className="dv-row" onClick={() => openBon(b.id)}><span className="dv-row-ico"><Ico n="receipt" /></span><span className="dv-row-t"><b>Bon de commande</b><small>{b.bon.num} · à montrer en cas de contrôle</small></span><Ico n="chev" /></button>}
+          {b.noteNum && <a className="dv-row" href={`/doc?n=${encodeURIComponent(b.noteNum)}`}><span className="dv-row-ico"><Ico n="receipt" /></span><span className="dv-row-t"><b>Note du client</b><small>{b.noteNum}</small></span><Ico n="chev" /></a>}
+          {b.status === 'pending' && <button type="button" className="dv-row" onClick={() => { close(); openDoc('devis', { ...b, price: price || b.price }); }}><span className="dv-row-ico"><Ico n="euro" /></span><span className="dv-row-t"><b>Faire un devis</b><small>Envoyer un prix détaillé au client</small></span><Ico n="chev" /></button>}
         </div>
       )}
+      {!b.offer && b.status === 'pending' && <HandOff b={b} data={data} act={act} label="Confier à un collègue" />}
+      {!b.offer && b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Un imprévu ? Confier la course à un collègue" />}
     </div>
   );
 }

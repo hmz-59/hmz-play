@@ -20,7 +20,7 @@ export const metadata = {
   twitter: { card: 'summary_large_image', title: `${BRAND} : vos clients en direct, zéro commission`, description: DESC },
   alternates: { canonical: '/' },
   manifest: '/manifest.json',
-  appleWebApp: { capable: true, title: `${BRAND}`, statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: `${BRAND}`, statusBarStyle: 'black' },
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
 };
 export const viewport = { themeColor: '#07090b', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
