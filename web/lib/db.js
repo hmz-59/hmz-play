@@ -78,6 +78,7 @@ const docStatus = (d) => (d.type === 'devis'
 // ---------- snapshot sent to the phone and the car ----------
 export async function snapshot({ sb, uid, user }) {
   const m = await ensureDriver(uid, user);
+  const reviewsP = reviewsFor(uid, 30).catch(() => ({ avg: 0, count: 0, items: [] }));
   await serviceClient().rpc('advance_offers');
   pushOffers().catch(() => {});
   const since = startOfParisDay();
@@ -196,7 +197,7 @@ export async function snapshot({ sb, uid, user }) {
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status,
       toBill: list.filter((b) => b.partner?.id === x.id && b.status === 'done' && b.payMode !== 'driver' && !b.invoiced).reduce((t, b) => t + Number(b.price || 0), 0) })),
-    profile, persistent: true, today: today(), reviews: await reviewsFor(uid, 30).catch(() => ({ avg: 0, count: 0, items: [] })),
+    profile, persistent: true, today: today(), reviews: await reviewsP,
     complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
     day: { total: rides.reduce((s, r) => s + r.amount, 0), count: rides.length, rides },
     bookings: list,
