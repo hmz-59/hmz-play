@@ -67,10 +67,10 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
       {!compact && state === 'other' && <div className="pp-install-how">{en ? <>Open your browser menu, then <b>Install app</b> or <b>Add to Home screen</b>.</> : <>Ouvrez le menu du navigateur, puis <b>Installer l’appli</b> ou <b>Ajouter à l’écran d’accueil</b>.</>}</div>}
       {!compact && state === 'ios' && (
         <ol className="pp-install-how">
-          {safari && <li>{en ? <>Open this page in <b>Safari</b>.</> : <>Ouvrez cette page dans <b>Safari</b>.</>}</li>}
-          <li>{en ? <>Tap <b>Share</b> <span className="pp-share" aria-hidden="true">⬆︎</span> at the bottom of the screen.</> : <>Touchez <b>Partager</b> <span className="pp-share" aria-hidden="true">⬆︎</span> en bas de l’écran.</>}</li>
-          <li>{en ? <>Choose <b>Add to Home Screen</b>.</> : <>Choisissez <b>Sur l’écran d’accueil</b>.</>}</li>
-          <li>{en ? <>Open <b>{BRAND}</b> from your home screen.</> : <>Ouvrez <b>{BRAND}</b> depuis l’écran d’accueil.</>}</li>
+          {safari && <li><span>{en ? <>Open this page in <b>Safari</b>.</> : <>Ouvrez cette page dans <b>Safari</b>.</>}</span></li>}
+          <li><span>{en ? <>Tap <b>Share</b> <span className="pp-share" aria-hidden="true">⬆︎</span> at the bottom of the screen.</> : <>Touchez <b>Partager</b> <span className="pp-share" aria-hidden="true">⬆︎</span> en bas de l’écran.</>}</span></li>
+          <li><span>{en ? <>Choose <b>Add to Home Screen</b>.</> : <>Choisissez <b>Sur l’écran d’accueil</b>.</>}</span></li>
+          <li><span>{en ? <>Open <b>{BRAND}</b> from your home screen.</> : <>Ouvrez <b>{BRAND}</b> depuis l’écran d’accueil.</>}</span></li>
         </ol>
       )}
     </div>

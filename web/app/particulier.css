@@ -162,7 +162,7 @@
 .pp-install.promo .pp-install-how { color: #c5c0b5; }
 ol.pp-install-how { list-style: none; counter-reset: s; display: grid; gap: 10px; }
 ol.pp-install-how li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: center; }
-ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.1); color: var(--gold); }
+ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
 .pp-install.promo b { color: #f4f1ea; }
 .pp-install.promo .cu-btn.brand { background: var(--gold); color: var(--night); }
 .pp-share { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; border: 1px solid currentColor; font-size: 12px; vertical-align: -4px; }
