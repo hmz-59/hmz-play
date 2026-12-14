@@ -2,7 +2,7 @@ import { serviceClient } from './supa';
 
 // E-mails automatiques via Resend (RESEND_API_KEY + MAIL_FROM). Sans clé : rien n'est envoyé, l'appli marche quand même.
 export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
-const SITE = () => process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://hmz-pro-beta.vercel.app');
+const SITE = () => process.env.SITE_URL || 'https://app.hmzdrive.com';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export async function sendMail({ to, subject, html, replyTo }) {

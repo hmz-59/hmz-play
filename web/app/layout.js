@@ -8,7 +8,7 @@ import '@fontsource/inter-tight/500.css';
 import '@fontsource/inter-tight/600.css';
 import './globals.css';
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://hmz-pro-beta.vercel.app';
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || 'https://app.hmzdrive.com';
 const DESC = 'L’appli des chauffeurs VTC et taxis qui travaillent en direct : réservations des hôtels et de vos clients au prix que vous fixez au kilomètre, papiers automatiques, zéro commission.';
 
 export const metadata = {
