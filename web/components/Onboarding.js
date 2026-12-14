@@ -55,7 +55,7 @@ function NameStep({ driver, next }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (!ok) return; saveMe({ ...getMe(), name: name.trim(), phone: phone.trim() }); next(); }} style={{ display: 'contents' }}>
       <span className="pm-mark" aria-hidden="true" />
-      <h2 id="ob-t">Bienvenue{driver ? ` chez ${driver}` : ''}</h2>
+      <h2 id="ob-t">Bienvenue chez {BRAND}</h2>
       <p>Votre nom et votre numéro, une seule fois : vos réservations seront remplies d’avance et votre chauffeur pourra vous joindre.</p>
       <label className="field">Prénom et nom<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required autoFocus /></label>
       <label className="field">Téléphone<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" required /></label>
