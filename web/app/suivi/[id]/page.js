@@ -39,7 +39,12 @@ export default function Suivi() {
       const m = await fetch(`/api/messages?booking=${id}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (m) setMsgs(m.messages);
     };
-    pull(); return every(pull, 12000);
+    pull();
+    // une notification reçue pendant que la page est ouverte : mise à jour immédiate
+    const onMsg = (e) => { if (e.data?.type === 'push') pull(); };
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    const stop = every(pull, 6000);
+    return () => { stop(); navigator.serviceWorker?.removeEventListener('message', onMsg); };
   }, [id]);
   const send = async (body, quick) => {
     const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, body, quick, lang: navigator.language }) }).catch(() => null);
@@ -108,6 +113,7 @@ export default function Suivi() {
               <div className="rail" aria-hidden="true" style={{ paddingTop: 6 }}><i /><span style={{ minHeight: 22 }} /><i className="end" /></div>
               <div className="stack" style={{ gap: 18 }}>
                 <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{s.from}</div>
+                {(s.stops || []).map((x, i) => <div key={i} style={{ overflowWrap: 'anywhere', color: 'var(--ink-2)' }}>Arrêt{s.stops.length > 1 ? ` ${i + 1}` : ''} · {x}</div>)}
                 <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{s.to}</div>
               </div>
             </div>

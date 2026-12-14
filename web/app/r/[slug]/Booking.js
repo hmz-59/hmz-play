@@ -79,8 +79,10 @@ export function ClientTools({ id, lang, onCancelled }) {
   const cancel = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null); if (r?.ok) onCancelled(); };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {push !== 'on' && push !== 'unsupported' && <button className="cu-btn quiet full" onClick={async () => setPush((await enablePush(id)).ok ? 'on' : 'denied')}>{en ? 'Notify me on this phone' : 'Me prévenir sur ce téléphone'}</button>}
-      {push === 'on' && <div className="cu-ok">{en ? 'Notifications on' : 'Vous serez prévenu sur ce téléphone'}</div>}
+      {push !== 'on' && push !== 'unsupported' && push !== 'denied' && <button className="cu-btn brand full" onClick={async () => setPush((await enablePush(id)).ok ? 'on' : 'denied')}>🔔 {en ? 'Notify me at every step' : 'Être prévenu à chaque étape'}</button>}
+      {push === 'unsupported' && <div className="cu-panel" style={{ fontSize: 14 }}>{en ? 'On iPhone, add this page to your Home Screen (Share → Add to Home Screen) to be notified when your driver confirms, is on the way and arrives.' : 'Sur iPhone, ajoutez cette page à l’écran d’accueil (Partager → Sur l’écran d’accueil) pour être prévenu quand le chauffeur confirme, part et arrive.'}</div>}
+      {push === 'denied' && <div className="cu-panel" style={{ fontSize: 14 }}>{en ? 'Notifications are blocked for this site in your phone settings.' : 'Les notifications sont bloquées pour ce site dans les réglages du téléphone.'}</div>}
+      {push === 'on' && <div className="cu-ok">{en ? 'You will be notified at every step' : 'Vous serez prévenu à chaque étape : confirmation, départ, arrivée, fin de course'}</div>}
       {fee === null
         ? <button className="cu-btn text" style={{ alignSelf: 'flex-start' }} onClick={ask}>{en ? 'Cancel my booking' : 'Annuler ma réservation'}</button>
         : (
@@ -107,6 +109,8 @@ function soonTime() {
 export default function Booking({ d }) {
   const [lang, setLang] = useState('fr');
   const [geo, setGeo] = useState({ from: null, to: null });
+  const [stops, setStops] = useState([]); // arrêts intermédiaires : [{ text, lat, lon }]
+  const stopsKey = stops.map((x) => `${x.text}|${x.lat || ''}`).join(';');
   const [est, setEst] = useState(null);
   const [f, setF] = useState({ from: '', to: '', date: todayStr(), time: '', name: '', phone: '', email: '', passengers: 1, flight: '', weekly: false, note: '' });
   const [sending, setSending] = useState(false);
@@ -174,11 +178,11 @@ export default function Booking({ d }) {
     const id = setTimeout(async () => {
       const r = await fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         slug: d.slug, app, from: f.from, to: f.to, date: f.date, time: f.time,
-        fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
+        fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon, stops: stops.filter((x) => x.text.length >= 4) }) }).catch(() => null);
       if (r?.ok) setEst(await r.json());
     }, 600);
     return () => clearTimeout(id);
-  }, [f.from, f.to, f.date, f.time, geo, d.slug, app]);
+  }, [f.from, f.to, f.date, f.time, geo, d.slug, app, stopsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // préférences de trajet enregistrées dans le compte client : ajoutées à la précision envoyée au chauffeur
   const prefTxt = mePrefs.map((k) => PREFS.find((x) => x[0] === k)?.[1][lang === 'en' ? 1 : 0]).filter(Boolean).join(', ');
@@ -208,7 +212,7 @@ export default function Booking({ d }) {
     e.preventDefault();
     setSending(true); setError('');
     const source = new URLSearchParams(location.search).get('src') || 'lien';
-    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, note: withPrefs(f.note), slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon }) }).catch(() => null);
+    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, note: withPrefs(f.note), slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon, stops: stops.filter((x) => x.text.length >= 4) }) }).catch(() => null);
     setSending(false);
     if (!r) return setError(t.err);
     const j = await r.json();
@@ -293,9 +297,16 @@ export default function Booking({ d }) {
               <div className="rail" aria-hidden="true"><i /><span /><i className="end" /></div>
               <div className="stack">
                 <Address required label={t.from} value={f.from} placeholder={t.fromPh} onChange={(x) => { setF((v) => ({ ...v, from: x.text })); setGeo((g) => ({ ...g, from: x.lat ? x : null })); }} />
+                {stops.map((x, i) => (
+                  <div key={i} className="pp-stop">
+                    <Address label={`${lang === 'en' ? 'Stop' : 'Arrêt'} ${stops.length > 1 ? i + 1 : ''}`.trim()} value={x.text} placeholder={lang === 'en' ? 'Address of the stop' : 'Adresse de l’arrêt'} onChange={(y) => setStops((a) => a.map((z, j) => (j === i ? { text: y.text, lat: y.lat, lon: y.lon } : z)))} />
+                    <button type="button" className="pp-stop-x" onClick={() => setStops((a) => a.filter((_, j) => j !== i))} aria-label={lang === 'en' ? 'Remove this stop' : 'Retirer cet arrêt'}>×</button>
+                  </div>
+                ))}
                 <Address required label={t.to} value={f.to} placeholder={t.toPh} onChange={(x) => { setF((v) => ({ ...v, to: x.text })); setGeo((g) => ({ ...g, to: x.lat ? x : null })); }} />
               </div>
             </div>
+            {stops.length < 3 && <button type="button" className="pp-addstop" onClick={() => setStops((a) => [...a, { text: '', lat: null, lon: null }])}>+ {lang === 'en' ? 'Add a stop' : 'Ajouter un arrêt'}<small>{lang === 'en' ? 'price updated automatically' : 'prix recalculé automatiquement'}</small></button>}
             {(mePlaces.length > 0 || !f.from) && (
               <div className="pp-quick mine">
                 {!f.from && <button type="button" id="pp-here" onClick={here} disabled={locating}>{locating ? (lang === 'en' ? 'Locating…' : 'Localisation…') : (lang === 'en' ? '◎ My location' : '◎ Ma position')}</button>}
@@ -320,7 +331,7 @@ export default function Booking({ d }) {
             <div className="pp-price" aria-live="polite">
               <div className="l">
                 <b>{t.estimate}{est.app ? (lang === 'en' ? `, app discount −${est.appPct} %` : `, remise appli −${est.appPct} %`) : ''}</b>
-                <small>{est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}</small>
+                <small>{est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}{est.detail?.stops ? ` · ${est.detail.stops} ${lang === 'en' ? (est.detail.stops > 1 ? 'stops' : 'stop') : (est.detail.stops > 1 ? 'arrêts' : 'arrêt')}` : ''}</small>
                 {est.detail?.booking ? <small>{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</small> : null}
                 {est.far && <div className="pp-far">{lang === 'en' ? `That is a ${Math.round(est.km)} km trip. If that is not right, pick each address from the suggestions.` : `Trajet de ${Math.round(est.km)} km. Si ce n’est pas le bon trajet, choisissez chaque adresse dans la liste des suggestions.`}</div>}
                 <small>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</small>

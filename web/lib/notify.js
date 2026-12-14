@@ -34,10 +34,27 @@ const STATUS_TXT = {
 // au client (sa course) et à l'hôtel qui a réservé
 export async function pushStatus(bookingId, status) {
   const txt = STATUS_TXT[status]; if (!txt) return;
-  const { data: b } = await svc().from('bookings').select('id, partner_id, guest_name, pickup_at').eq('id', bookingId).maybeSingle();
+  const { data: b } = await svc().from('bookings').select('id, partner_id, guest_name, pickup_at, driver_id, price_estimate, price_final').eq('id', bookingId).maybeSingle();
   if (!b) return;
   const done = status === 'done';
-  await notifyBooking(b.id, { title: txt, body: done ? 'Comment s’est passé le trajet ? Touchez pour noter votre chauffeur.' : when(b.pickup_at), url: `/suivi/${b.id}${done ? '#avis' : ''}`, tag: `suivi-${b.id}` });
+  // le client voit tout de suite qui vient, et avec quelle voiture
+  let who = '', car = '';
+  try {
+    const [{ data: p }, { data: v }] = await Promise.all([
+      svc().from('profiles').select('first_name').eq('id', b.driver_id).maybeSingle(),
+      svc().from('vehicles').select('brand, model, color, plate').eq('driver_id', b.driver_id).limit(1).maybeSingle(),
+    ]);
+    who = p?.first_name || '';
+    car = v ? [[v.brand, v.model].filter(Boolean).join(' '), v.color, v.plate].filter(Boolean).join(' · ') : '';
+  } catch { /* rien */ }
+  const price = b.price_final ?? b.price_estimate;
+  const body = {
+    accepted: `${who || 'Votre chauffeur'} vous prend en charge ${when(b.pickup_at)}${price ? ` · ${Number(price)} €, à régler à bord` : ''}.`,
+    enroute: `${who || 'Votre chauffeur'} part vous chercher.${car ? ` ${car}.` : ''} Suivez-le en direct.`,
+    arrived: `${who || 'Votre chauffeur'} vous attend.${car ? ` ${car}.` : ''}`,
+    done: 'Comment s’est passé le trajet ? Touchez pour noter votre chauffeur.',
+  }[status] || when(b.pickup_at);
+  await notifyBooking(b.id, { title: txt, body, url: `/suivi/${b.id}${done ? '#avis' : ''}`, tag: `suivi-${b.id}`, kind: status === 'arrived' ? 'resa' : undefined });
   for (const u of await partnerUsers(b.partner_id)) await notifyUser(u, { title: `${b.guest_name || 'Client'} : ${txt.toLowerCase()}`, body: when(b.pickup_at), url: '/hotel', tag: `suivi-${b.id}` });
 }
 

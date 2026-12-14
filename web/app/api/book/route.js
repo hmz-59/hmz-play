@@ -39,7 +39,8 @@ export async function POST(req) {
   // prix estimé et itinéraire calculés côté serveur (le client ne peut pas les modifier)
   const q = await quote(d, { ...b, app: b.app === true, date, time }).catch(() => null);
   if (b.app === true && row.source === 'link') row.source = 'client_app';
-  if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon });
+  if (q) Object.assign(row, { distance_km: q.km, duration_min: q.min, price_estimate: q.price, price_detail: q.detail, from_lat: q.from.lat, from_lon: q.from.lon, to_lat: q.to.lat, to_lon: q.to.lon, stops: q.stops || [] });
+  else if (Array.isArray(b.stops) && b.stops.length) row.stops = b.stops.slice(0, 3).map((x) => ({ text: clean(x?.text, 200) })).filter((x) => x.text);
   // client connecté (appli client) : la résa est rattachée à son compte
   try { const { data: { user } } = await (await userClient()).auth.getUser(); if (user && user.id !== row.driver_id) row.client_id = user.id; } catch {}
   const { data, error } = await serviceClient().from('bookings').insert(row).select('*').single();

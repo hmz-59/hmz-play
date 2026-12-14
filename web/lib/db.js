@@ -297,7 +297,7 @@ function mapBooking(b, byBooking, msgBy, partnerName) {
   return {
     id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
     // course proposée mais pas encore acceptée : coordonnées du client masquées (protège le client et évite le démarchage)
-    from: b.from_address, to: b.to_address, name: b._offer ? (b.guest_name || 'Client').split(' ')[0] : b.guest_name || 'Client', phone: b._offer ? '' : b.guest_phone || '', email: b._offer ? '' : b.guest_email || '',
+    from: b.from_address, to: b.to_address, stops: (b.stops || []).map((x) => ({ text: x.text, lat: x.lat ?? null, lon: x.lon ?? null })), name: b._offer ? (b.guest_name || 'Client').split(' ')[0] : b.guest_name || 'Client', phone: b._offer ? '' : b.guest_phone || '', email: b._offer ? '' : b.guest_email || '',
     passengers: b.passengers, flight: b.flight_number || '', note: b.note || '', weekly: b.weekly || Boolean(b.recurrence_id),
     lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'no_show' ? 'cancelled' : b.status,
     price: b.price_final ?? b.price_estimate ?? null, payment: b.payment_method,

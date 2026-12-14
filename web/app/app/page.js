@@ -471,7 +471,7 @@ function RideRow({ b, onOpen }) {
       <div className="dv-ride-time"><b>{b.time}</b><span>{b.date === new Date().toLocaleDateString('fr-CA') ? 'Auj.' : fmtDate(b.date).split(' ').slice(0, 2).join(' ')}</span></div>
       <div className="dv-ride-main">
         <div className="dv-ride-top"><b>{b.name}</b>{b.price ? <span className="dv-price">{b.price} €</span> : null}</div>
-        <div className="dv-route"><span><i />{b.from}</span><span><i className="to" />{b.to}</span></div>
+        <div className="dv-route"><span><i />{b.from}</span>{(b.stops || []).map((x, i) => <span key={i} className="stop"><i className="via" />{x.text}</span>)}<span><i className="to" />{b.to}</span></div>
         <div className="dv-chips">
           {l && <span className={`dv-pill ${c}`}>{l}</span>}
           {b.min ? <span className="dv-chip">{b.min} min · {String(b.km).replace('.', ',')} km</span> : null}
@@ -628,8 +628,9 @@ function navLinks(b) {
   const ll = !toDest && b.fromLat ? `${b.fromLat},${b.fromLon}` : '';
   return {
     label: toDest ? 'Vers la destination' : 'Vers le client',
-    waze: ll ? `https://waze.com/ul?ll=${ll}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(q || '')}&navigate=yes`,
-    maps: `https://www.google.com/maps/dir/?api=1&destination=${ll || encodeURIComponent(q || '')}&travelmode=driving`,
+    waze: toDest && b.stops?.[0] ? (b.stops[0].lat ? `https://waze.com/ul?ll=${b.stops[0].lat},${b.stops[0].lon}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(b.stops[0].text)}&navigate=yes`) : ll ? `https://waze.com/ul?ll=${ll}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(q || '')}&navigate=yes`,
+    // client à bord : l'itinéraire passe par les arrêts (Google Maps les enchaîne ; Waze va au prochain)
+    maps: `https://www.google.com/maps/dir/?api=1&destination=${ll || encodeURIComponent(q || '')}${toDest && b.stops?.length ? `&waypoints=${encodeURIComponent(b.stops.map((x) => (x.lat ? `${x.lat},${x.lon}` : x.text)).join('|'))}` : ''}&travelmode=driving`,
   };
 }
 
@@ -815,7 +816,8 @@ function DriveMode({ b, act, close, openRide }) {
         <span>{b.time}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.price ? ` · ${b.price} €` : ''}</span>
       </div>
       <div className="dv-drive-where">
-        <small>{onBoard ? 'Destination' : 'Prise en charge'}</small>
+        <small>{onBoard ? (b.stops?.length ? `Destination, via ${b.stops.length} arrêt${b.stops.length > 1 ? 's' : ''}` : 'Destination') : 'Prise en charge'}</small>
+        {onBoard && (b.stops || []).map((x, i) => <span key={i} className="dv-drive-via">Arrêt {i + 1} · {x.text}</span>)}
         <b>{onBoard ? b.to : b.from}</b>
         {b.note && !onBoard && <em>« {b.note} »</em>}
       </div>

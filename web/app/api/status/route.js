@@ -22,7 +22,7 @@ export async function GET(req) {
     id = ev.booking_id;
   }
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
-  const { data: b } = await svc.from('bookings').select('id, status, price_estimate, price_final, driver_id, pay_mode, partner_id, from_address, to_address, pickup_at, from_lat, from_lon').eq('id', id).maybeSingle();
+  const { data: b } = await svc.from('bookings').select('id, status, price_estimate, price_final, driver_id, pay_mode, partner_id, from_address, to_address, stops, pickup_at, from_lat, from_lon').eq('id', id).maybeSingle();
   if (!b) return NextResponse.json({ error: 'Réservation introuvable' }, { status: 404 });
   // course en attente : le relais vers le réseau avance aussi quand le client suit sa course
   if (b.status === 'pending' && !b.driver_id) {
@@ -49,5 +49,5 @@ export async function GET(req) {
     if (['done', 'cancelled', 'refused'].includes(b.status) && Date.now() - Date.parse(b.pickup_at) > 2 * 36e5) return NextResponse.json({ error: 'Ce trajet est terminé' }, { status: 410 });
     return NextResponse.json({ view: true, status: b.status, driver: d?.public ? { name: d.public.name, car: d.public.car, color: d.public.color } : null, pos: fresh, to: b.to_address, at: b.pickup_at, pickup: b.from_lat && b.from_lon ? { lat: Number(b.from_lat), lon: Number(b.from_lon) } : null, plate: veh?.plate || null });
   }
-  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, placeReview: pa?.google_review_url || null, reviewed: Boolean(rv), brand: pa ? { name: pa.name, color: pa.brand_color || null, logo: pa.logo_url || null, cover: pa.cover_url || null } : null, from: b.from_address, to: b.to_address, at: b.pickup_at, pickup: b.from_lat && b.from_lon ? { lat: Number(b.from_lat), lon: Number(b.from_lon) } : null, plate: veh?.plate || null });
+  return NextResponse.json({ status: b.status, price: b.price_final ?? b.price_estimate ?? null, driver: d?.public || null, pos: fresh, bon: bon?.number || null, payMode: b.pay_mode || 'driver', place: pa?.name || null, placeReview: pa?.google_review_url || null, reviewed: Boolean(rv), brand: pa ? { name: pa.name, color: pa.brand_color || null, logo: pa.logo_url || null, cover: pa.cover_url || null } : null, from: b.from_address, to: b.to_address, stops: (b.stops || []).map((x) => x.text), at: b.pickup_at, pickup: b.from_lat && b.from_lon ? { lat: Number(b.from_lat), lon: Number(b.from_lon) } : null, plate: veh?.plate || null });
 }

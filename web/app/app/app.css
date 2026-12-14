@@ -223,3 +223,6 @@ a.dv-row { color: inherit; text-decoration: none; }
 .dv-review p { margin: 6px 0 0; line-height: 1.45; }
 .dv-stars { color: var(--accent); letter-spacing: 2px; }
 .dv-stars i { font-style: normal; color: #333b44; }
+.dv-route span.stop { color: var(--muted); font-size: 13px; }
+.dv-route i.via { background: transparent; border: 1.5px solid var(--accent); width: 6px; height: 6px; }
+.dv-drive-via { font-size: 16px; color: #b9b4aa; }

@@ -44,11 +44,13 @@ export async function geocode(text, near) {
   return (await photon(text, near)) || g;
 }
 
-export async function route(a, b) {
-  const q = `resource=bdtopo-osrm&start=${a.lon},${a.lat}&end=${b.lon},${b.lat}&profile=car&optimization=fastest&distanceUnit=kilometer&timeUnit=minute&getSteps=false&geometryFormat=polyline`;
+// stops : arrêts intermédiaires, dans l'ordre
+export async function route(a, b, stops = []) {
+  const via = stops.length ? `&intermediates=${stops.map((x) => `${x.lon},${x.lat}`).join('|')}` : '';
+  const q = `resource=bdtopo-osrm&start=${a.lon},${a.lat}&end=${b.lon},${b.lat}${via}&profile=car&optimization=fastest&distanceUnit=kilometer&timeUnit=minute&getSteps=false&geometryFormat=polyline`;
   const r = await fetch(`${IGN_ROUTE}?${q}`, { next: { revalidate: 3600 } }).then((x) => x.json()).catch(() => null);
   if (r && Number.isFinite(r.distance)) return { km: Math.round(r.distance * 10) / 10, min: Math.max(1, Math.round(r.duration)) };
-  const o = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`).then((x) => x.json()).catch(() => null);
+  const o = await fetch(`https://router.project-osrm.org/route/v1/driving/${[a, ...stops, b].map((x) => `${x.lon},${x.lat}`).join(';')}?overview=false`).then((x) => x.json()).catch(() => null);
   const rt = o?.routes?.[0];
   return rt ? { km: Math.round(rt.distance / 100) / 10, min: Math.max(1, Math.round(rt.duration / 60)) } : null;
 }
