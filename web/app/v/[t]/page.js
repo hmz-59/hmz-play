@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { every } from '@/lib/poll';
 import { useParams } from 'next/navigation';
 import { brandStyle } from '@/components/brandStyle';
 import { Approach } from '@/components/Ride';
@@ -13,7 +14,7 @@ export default function Vue() {
   const [s, setS] = useState(null);
   useEffect(() => {
     const pull = () => fetch(`/api/status?t=${encodeURIComponent(t)}`, { cache: 'no-store' }).then((r) => r.json()).then(setS).catch(() => {});
-    pull(); const iv = setInterval(pull, 10000); return () => clearInterval(iv);
+    pull(); return every(pull, 15000);
   }, [t]);
   if (!s) return <div className="cu pp" style={brandStyle(null)} />;
   const at = s.at ? new Date(s.at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';

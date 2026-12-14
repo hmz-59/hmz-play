@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { every } from '@/lib/poll';
 import { useParams } from 'next/navigation';
 import Chat from '@/components/Chat';
 import { ClientTools } from '../../r/[slug]/Booking';
@@ -38,7 +39,7 @@ export default function Suivi() {
       const m = await fetch(`/api/messages?booking=${id}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (m) setMsgs(m.messages);
     };
-    pull(); const iv = setInterval(pull, 10000); return () => clearInterval(iv);
+    pull(); return every(pull, 12000);
   }, [id]);
   const send = async (body, quick) => {
     const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, body, quick, lang: navigator.language }) }).catch(() => null);

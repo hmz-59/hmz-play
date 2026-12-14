@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { every } from '@/lib/poll';
 import { IconCar, IconMic, IconStop, IconSend } from './cuIcons';
 
 // Le concierge IA de l'établissement, côté client : il répond dans la langue du client,
@@ -26,7 +27,7 @@ export default function Concierge({ code, name, lang, onCar }) {
   useEffect(() => {
     if (!token || !open) return undefined;
     const pull = () => fetch(`/api/concierge?token=${token}`).then((r) => r.json()).then((j) => setAnswers(Object.fromEntries((j.requests || []).map((x) => [x.id, x])))).catch(() => {});
-    pull(); const iv = setInterval(pull, 15000); return () => clearInterval(iv);
+    pull(); return every(pull, 15000);
   }, [token, open]);
   useEffect(() => {
     try { const s = JSON.parse(sessionStorage.getItem(key) || 'null'); if (s?.msgs) { setMsgs(s.msgs); setRoom(s.room || ''); } } catch { /* rien */ }

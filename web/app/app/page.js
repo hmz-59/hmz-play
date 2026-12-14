@@ -36,6 +36,7 @@ export default function DriverApp() {
     try { const c = JSON.parse(localStorage.getItem('hmz_snap') || 'null'); if (c && Date.now() - c.at < 864e5) setData((d) => d || c.j); } catch {}
   }, []);
   const lastFull = useRef(0);
+  const pace = useRef(45000);
   const load = useCallback(async (full) => {
     if (busy.current) return;
     const wantFull = full || Date.now() - lastFull.current > 60000;
@@ -64,10 +65,11 @@ export default function DriverApp() {
   // mise à jour toutes les 10 s seulement quand l'appli est à l'écran, complète toutes les minutes et au retour
   useEffect(() => {
     load(true);
-    const t = setInterval(() => { if (document.visibilityState === 'visible') load(false); }, 10000);
+    // rythme adapté : 10 s pendant une course, 20 s s'il y a une demande, 45 s sinon (les notifications réveillent l'appli tout de suite)
+    let t; const loop = () => { t = setTimeout(() => { if (document.visibilityState === 'visible') load(false); loop(); }, pace.current); }; loop();
     const back = () => { if (document.visibilityState === 'visible') load(true); };
     document.addEventListener('visibilitychange', back); window.addEventListener('focus', back); window.addEventListener('online', back);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); window.removeEventListener('online', back); };
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); window.removeEventListener('online', back); };
   }, [load]);
 
   const act = useCallback(async (body) => {
@@ -87,6 +89,7 @@ export default function DriverApp() {
   useEffect(() => { syncPush().catch(() => {}); const u = () => unlockAudio(); document.addEventListener('pointerdown', u); return () => document.removeEventListener('pointerdown', u); }, []);
   const seen = useRef(null);
   const ringUntil = useRef(0);
+  pace.current = (data?.bookings || []).some((b) => b.status === 'enroute' || b.status === 'arrived') ? 10000 : (data?.bookings || []).some((b) => b.status === 'pending') ? 20000 : 45000;
   const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending').map((b) => b.id).join(',');
   useEffect(() => {
     const ids = pendingIds ? pendingIds.split(',') : [];
@@ -98,10 +101,14 @@ export default function DriverApp() {
   useEffect(() => {
     if (!pendingIds) { ringUntil.current = 0; return; }
     const t = setInterval(() => { if (Date.now() < ringUntil.current && document.visibilityState === 'visible') ring(); }, 15000);
-    const onMsg = (e) => { if (e.data?.type === 'push' && e.data.kind === 'resa') { load(true); } };
+    return () => clearInterval(t);
+  }, [pendingIds]);
+  // une notification reçue pendant que l'appli est ouverte : mise à jour immédiate
+  useEffect(() => {
+    const onMsg = (e) => { if (e.data?.type === 'push') load(true); };
     navigator.serviceWorker?.addEventListener('message', onMsg);
-    return () => { clearInterval(t); navigator.serviceWorker?.removeEventListener('message', onMsg); };
-  }, [pendingIds, load]);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, [load]);
 
   // live position shared with the client while "en route"
   const enrouteId = data?.bookings.find((b) => b.status === 'enroute')?.id;

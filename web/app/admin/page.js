@@ -1,5 +1,6 @@
 'use client';
 import '@fontsource/inter-tight/300.css';
+import { every } from '@/lib/poll';
 import '@fontsource/inter-tight/500.css';
 import './admin.css';
 import { useCallback, useEffect, useState } from 'react';
@@ -64,7 +65,7 @@ export default function Admin() {
     if (r.status === 401) { const j = await r.json().catch(() => ({})); if (j.mfa) { setMfa(j.mfa === 'setup' ? 'setup' : 'verify'); return; } return setErr('Réservé à l’administrateur. Connecte-toi avec ton compte admin.'); }
     setErr(''); setMfa(''); setData(await r.json());
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); return every(load, 60000); }, [load]);
   const set = async (companyId, status, install) => {
     const r = await fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sub', companyId, status, install }) });
     if (r.ok) setData(await r.json());

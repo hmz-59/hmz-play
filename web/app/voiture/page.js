@@ -1,5 +1,6 @@
 'use client';
 import { BRAND } from '@/lib/brand';
+import { every } from '@/lib/poll';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDriver, setKey } from '@/lib/carkey';
 
@@ -49,7 +50,7 @@ export default function Car() {
     setErr(''); setNeedKey(false); apply(r.data);
   }, [apply]);
 
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); return every(load, 10000); }, [load]);
 
   const act = async (body) => { const r = await fetchDriver(body); if (r.data) apply(r.data); };
 

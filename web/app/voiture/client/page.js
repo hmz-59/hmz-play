@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { every } from '@/lib/poll';
 import QRCode from 'qrcode';
 import { fetchDriver } from '@/lib/carkey';
 
@@ -20,7 +21,7 @@ export default function CarClient() {
       if (r.unauthorized) { setMsg('Relie d’abord la voiture depuis l’écran chauffeur.'); return; }
       if (r.data) setData(r.data);
     };
-    load(); const t = setInterval(load, 10000); return () => clearInterval(t);
+    load(); return every(load, 15000);
   }, []);
   const p = data?.profile;
   useEffect(() => {

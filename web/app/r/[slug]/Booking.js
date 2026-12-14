@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { every } from '@/lib/poll';
 import Address from './Address';
 import { getMe, saveMe, placeLabel, short } from '@/lib/clientStore';
 import { PREFS } from '@/components/Ride';
@@ -142,15 +143,14 @@ export default function Booking({ d }) {
       }
     };
     tick();
-    const iv = setInterval(tick, sent.status === 'enroute' ? 10000 : 15000);
-    return () => clearInterval(iv);
+    return every(tick, sent.status === 'enroute' ? 10000 : 20000);
   }, [sent, key]);
 
   // messages avec le chauffeur
   useEffect(() => {
     if (!sent?.id) return;
     const pull = () => fetch(`/api/messages?booking=${sent.id}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setMsgs(j.messages)).catch(() => {});
-    pull(); const iv = setInterval(pull, 8000); return () => clearInterval(iv);
+    pull(); return every(pull, 12000);
   }, [sent?.id]);
   const sendMsg = async (body, quick) => {
     const r = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: sent.id, body, quick, lang: navigator.language }) }).catch(() => null);

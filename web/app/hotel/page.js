@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { every } from '@/lib/poll';
 import Address from '../r/[slug]/Address';
 import Chat from '@/components/Chat';
 import { enablePush } from '@/lib/pushClient';
@@ -58,7 +59,7 @@ export default function Hotel() {
     const j = await r.json(); if (!r.ok) return setErr(j.error || 'Erreur');
     setErr(''); setData(j);
   }, []);
-  useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); return every(load, 20000); }, [load]);
   const act = useCallback(async (body, url = '/api/partner') => {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     if (!r) { setErr('Pas de connexion'); return false; }
