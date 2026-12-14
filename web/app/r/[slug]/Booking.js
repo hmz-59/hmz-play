@@ -136,7 +136,9 @@ export default function Booking({ d }) {
     const q = new URLSearchParams(location.search);
     if (q.get('reset') === '1') { try { Object.keys(localStorage).filter((k) => k.startsWith('hmz')).forEach((k) => localStorage.removeItem(k)); } catch { /* rien */ } history.replaceState(null, '', location.pathname); }
     const prof = getMe();
-    if (onboardingSteps().length) setIntro(true);
+    // ?resa=1 : lien envoyé par message, on va droit au formulaire de réservation (sans le tuto)
+    if (q.get('resa') === '1') setTimeout(() => document.querySelector('.pp-sheet form, form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+    else if (onboardingSteps().length) setIntro(true);
     setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);
     // localisation déjà autorisée : départ rempli tout seul (sans nouvelle demande)
     if (!q.get('from')) { navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') here(); }).catch(() => {}); }
