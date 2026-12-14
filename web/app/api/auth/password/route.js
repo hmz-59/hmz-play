@@ -14,6 +14,13 @@ export async function POST(req) {
   const password = String(b.password || '');
   if (password.length < 8 || password.length > 72) return NextResponse.json({ error: '8 caractères minimum' }, { status: 400 });
   const sb = await userClient();
+  // lien reçu par e-mail : le jeton est vérifié ici, au moment d'enregistrer (un simple aperçu du lien ne le consomme pas)
+  const token = String(b.token_hash || '');
+  if (token) {
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(token)) return NextResponse.json({ error: 'Lien invalide' }, { status: 400 });
+    const { error: e } = await sb.auth.verifyOtp({ token_hash: token, type: 'recovery' });
+    if (e) return NextResponse.json({ error: 'Ce lien a expiré ou a déjà servi : redemande un e-mail depuis la page de connexion (« Mot de passe oublié »).' }, { status: 401 });
+  }
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Lien expiré : redemande un e-mail depuis la page de connexion.' }, { status: 401 });
   const { error } = await sb.auth.updateUser({ password });
