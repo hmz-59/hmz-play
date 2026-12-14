@@ -13,7 +13,7 @@ async function partnerUsers(partnerId) {
 // au chauffeur : nouvelle demande directe
 export async function pushNewBooking(b) {
   const price = b.price_estimate ? ` · ${Number(b.price_estimate)} €` : '';
-  return notifyUser(b.driver_id, { title: 'Nouvelle réservation', body: `${when(b.pickup_at)} · ${b.from_address} → ${b.to_address}${price}`, url: '/app?tab=resa', tag: `resa-${b.id}` });
+  return notifyUser(b.driver_id, { title: 'Nouvelle réservation', body: `${when(b.pickup_at)} · ${b.from_address} → ${b.to_address}${price}`, url: '/app?tab=resa', tag: `resa-${b.id}`, kind: 'resa' });
 }
 
 // offres d'hôtel nouvellement proposées (cascade) : une notification par chauffeur concerné
@@ -21,7 +21,7 @@ export async function pushOffers() {
   const { data: offers } = await svc().from('booking_offers').select('booking_id, driver_id, expires_at').eq('status', 'offered').eq('notified', false);
   for (const o of offers || []) {
     const { data: b } = await svc().from('bookings').select('*, partners(name)').eq('id', o.booking_id).maybeSingle();
-    if (b) await notifyUser(o.driver_id, { title: `Offre de ${b.partners?.name || 'un hôtel'}`, body: `${when(b.pickup_at)} · ${b.to_address} · 5 min pour répondre`, url: '/app?tab=resa', tag: `offre-${b.id}` });
+    if (b) await notifyUser(o.driver_id, { title: `Offre de ${b.partners?.name || 'un hôtel'}`, body: `${when(b.pickup_at)} · ${b.to_address} · 5 min pour répondre`, url: '/app?tab=resa', tag: `offre-${b.id}`, kind: 'resa' });
     await svc().from('booking_offers').update({ notified: true }).eq('booking_id', o.booking_id).eq('driver_id', o.driver_id);
   }
 }

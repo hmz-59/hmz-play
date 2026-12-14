@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
 import Chat from '@/components/Chat';
-import { enablePush, pushState } from '@/lib/pushClient';
+import { enablePush, pushState, syncPush, testPush } from '@/lib/pushClient';
+import { ring, unlockAudio } from '@/lib/ring';
 import './app.css';
 
 const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée', cancelled: 'Annulée par le client' };
@@ -71,6 +72,7 @@ export default function DriverApp() {
 
   const act = useCallback(async (body) => {
     // réponse immédiate à l'écran pour les gestes courants, confirmée ensuite par le serveur
+    if (['accept', 'refuse', 'offer'].includes(body.action)) ringUntil.current = 0;
     const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
     if (quick && body.id) setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id === body.id ? { ...b, status: quick } : b)) } : d));
     seq.current++;
@@ -80,6 +82,26 @@ export default function DriverApp() {
     if (!r.ok) { setErr(j.error || 'Erreur'); if (quick) load(true); return false; }
     setErr(''); lastFull.current = Date.now(); keep(j); return true;
   }, [load]);
+
+  // Sonnerie : une nouvelle demande fait sonner l'appli ouverte, et ça recommence toutes les 15 s (2 min max) tant qu'elle attend.
+  useEffect(() => { syncPush().catch(() => {}); const u = () => unlockAudio(); document.addEventListener('pointerdown', u); return () => document.removeEventListener('pointerdown', u); }, []);
+  const seen = useRef(null);
+  const ringUntil = useRef(0);
+  const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending').map((b) => b.id).join(',');
+  useEffect(() => {
+    const ids = pendingIds ? pendingIds.split(',') : [];
+    if (seen.current === null) { seen.current = new Set(ids); if (!ids.length) return; }
+    const fresh = ids.filter((id) => !seen.current.has(id));
+    ids.forEach((id) => seen.current.add(id));
+    if (fresh.length) { ringUntil.current = Date.now() + 120000; ring(); }
+  }, [pendingIds]);
+  useEffect(() => {
+    if (!pendingIds) { ringUntil.current = 0; return; }
+    const t = setInterval(() => { if (Date.now() < ringUntil.current && document.visibilityState === 'visible') ring(); }, 15000);
+    const onMsg = (e) => { if (e.data?.type === 'push' && e.data.kind === 'resa') { load(true); } };
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => { clearInterval(t); navigator.serviceWorker?.removeEventListener('message', onMsg); };
+  }, [pendingIds, load]);
 
   // live position shared with the client while "en route"
   const enrouteId = data?.bookings.find((b) => b.status === 'enroute')?.id;
@@ -1250,14 +1272,22 @@ function AlertsCard({ data, act }) {
   useEffect(() => { pushState().then(setPush); }, []);
   const tog = (k) => { setSaved(false); setA({ ...a, [k]: !a[k] }); };
   const multi = (k, v) => { setSaved(false); const cur = a[k] || []; setA({ ...a, [k]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }); };
-  const on = async () => { const r = await enablePush(); setPush(r.ok ? 'on' : r.error === 'ios' ? 'unsupported' : r.error); };
+  const [why, setWhy] = useState('');
+  const [tested, setTested] = useState('');
+  const on = async () => { setWhy(''); const r = await enablePush(); setPush(r.ok ? 'on' : r.error === 'ios' ? 'unsupported' : r.error); if (r.error === 'server' || r.error === 'login') setWhy(r.error === 'login' ? 'Reconnecte-toi puis réessaie.' : `Le téléphone n’a pas pu s’enregistrer${r.msg ? ` (${r.msg})` : ''}. Réessaie.`); };
+  const test = async () => { ring(); setTested('…'); const n = await testPush(); setTested(n ? 'Notification envoyée : elle doit arriver dans quelques secondes.' : 'Aucun téléphone enregistré : touche « Activer » ci-dessous.'); if (!n) setPush('default'); };
   const Chip = ({ on: o, children, onClick }) => <button type="button" className={`btn small${o ? ' main' : ''}`} onClick={onClick}>{children}</button>;
   return (
     <div className="card col">
       <div className="label">Alertes et rappels</div>
-      {push === 'on' ? <div className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>● Notifications activées sur ce téléphone</div>
+      {push === 'on' ? <>
+        <div className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>● Notifications activées sur ce téléphone</div>
+        <button type="button" className="btn full" onClick={test}>Tester la sonnerie et la notification</button>
+        {tested && <div className="small">{tested}</div>}
+      </>
         : push === 'unsupported' ? <div className="warn">Sur iPhone : ajoute d'abord l'appli à l'écran d'accueil (Partager → « Sur l'écran d'accueil »), ouvre-la depuis l'icône, puis reviens ici.</div>
         : <button type="button" className="btn main full" onClick={on}>Activer les notifications sur ce téléphone</button>}
+      {why && <div className="warn">{why}</div>}
       {push === 'denied' && <div className="warn">Notifications bloquées : autorise-les dans les réglages du navigateur.</div>}
       <div className="muted small">Réservations, messages et offres d'hôtels arrivent toujours. Choisis en plus :</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

@@ -2,10 +2,13 @@
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { d = { title: 'Notification', body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Notification', {
+  const resa = d.kind === 'resa';
+  e.waitUntil(self.registration.showNotification(resa ? `🚘 ${d.title}` : (d.title || 'Notification'), {
     body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag, renotify: Boolean(d.tag), data: { url: d.url || '/' },
-    vibrate: [120, 60, 120],
-  }));
+    // nouvelle course : vibration longue et reconnaissable, la notification reste affichée jusqu'à ce qu'on la touche
+    vibrate: resa ? [500, 150, 500, 150, 500, 400, 900] : [120, 60, 120],
+    requireInteraction: resa, silent: false,
+  }).then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage({ type: 'push', kind: d.kind })))));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
@@ -19,7 +22,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 // Hors connexion : l'appli s'ouvre même sans réseau (dernière version connue), les fichiers fixes se chargent instantanément.
-const CACHE = 'hmz-v2';
+const CACHE = 'hmz-v3';
 const SHELL = ['/app', '/client', '/hotel'];
 const SHELLS = ['/app', '/client', '/hotel'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})));
