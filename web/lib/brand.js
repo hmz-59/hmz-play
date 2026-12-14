@@ -18,7 +18,7 @@ export const LEGAL = {
   editor: 'Hamza El Ayadi, entrepreneur individuel (EI)',
   siret: '937 505 907',
   address: '',
-  email: '',
+  email: 'hmz.drive59@gmail.com',
   vat: 'TVA non applicable, article 293 B du CGI',
   // Médiateur de la consommation (adhésion obligatoire) : nom, site.
   mediator: '',
