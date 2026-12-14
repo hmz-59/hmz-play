@@ -96,6 +96,14 @@ export function ClientTools({ id, lang, onCancelled }) {
   );
 }
 
+// heure proposée par défaut : dans 30 min, arrondie aux 5 minutes (modifiable)
+function soonDate() { const d = new Date(Date.now() + 35 * 60000); return d.toLocaleDateString('fr-CA'); }
+function soonTime() {
+  const d = new Date(Date.now() + 30 * 60000); const m = Math.ceil(d.getMinutes() / 5) * 5;
+  d.setMinutes(m, 0, 0);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 export default function Booking({ d }) {
   const [lang, setLang] = useState('fr');
   const [geo, setGeo] = useState({ from: null, to: null });
@@ -122,7 +130,7 @@ export default function Booking({ d }) {
     setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);
     // localisation déjà autorisée : départ rempli tout seul (sans nouvelle demande)
     if (!q.get('from')) { navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') here(); }).catch(() => {}); }
-    setF((x) => ({ ...x, name: prof.name || '', phone: prof.phone || '', email: prof.email || '', from: q.get('from') || '', to: q.get('to') || '', time: q.get('time') || '' }));
+    setF((x) => ({ ...x, name: prof.name || '', phone: prof.phone || '', email: prof.email || '', from: q.get('from') || '', to: q.get('to') || '', time: q.get('time') || soonTime(), date: q.get('time') ? x.date : soonDate() }));
     // nouvelle réservation demandée (trajet pré-rempli depuis l'appli) : formulaire neuf, sinon on rouvre la course en cours
     if (!q.get('to') && !q.get('from')) { try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && !['done', 'refused', 'cancelled'].includes(s.status)) setSent(s); } catch {} }
   }, [key]);
@@ -314,6 +322,7 @@ export default function Booking({ d }) {
                 <b>{t.estimate}{est.app ? (lang === 'en' ? `, app discount −${est.appPct} %` : `, remise appli −${est.appPct} %`) : ''}</b>
                 <small>{est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}</small>
                 {est.detail?.booking ? <small>{lang === 'en' ? `Booking supplement included: €${est.detail.booking}` : `Dont supplément réservation : ${est.detail.booking} €`}</small> : null}
+                {est.far && <div className="pp-far">{lang === 'en' ? `That is a ${Math.round(est.km)} km trip. If that is not right, pick each address from the suggestions.` : `Trajet de ${Math.round(est.km)} km. Si ce n’est pas le bon trajet, choisissez chaque adresse dans la liste des suggestions.`}</div>}
                 <small>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</small>
               </div>
               <span className="v">{est.app && est.full > est.price && <s>{est.full} €</s>}{est.price} €</span>

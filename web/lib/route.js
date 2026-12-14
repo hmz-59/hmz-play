@@ -5,14 +5,33 @@ const IGN_ROUTE = 'https://data.geopf.fr/navigation/itineraire';
 // Gares, aéroports, hôpitaux… : l'index « adresses » les confond avec des rues (« Gare Lille Flandres » → square de Flandre),
 // on cherche donc d'abord dans les lieux (index poi), puis dans les adresses.
 const POI = /\b(gare|a[ée]roport|airport|station|stade|chu|h[ôo]pital|clinique|h[ôo]tel|z[ée]nith|mus[ée]e|universit[ée]|campus|parc|centre commercial)\b/i;
-async function ign(text, index) {
-  const r = await fetch(`${GEO}?q=${encodeURIComponent(text)}&limit=1${index ? `&index=${index}` : ''}`, { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
-  const f = r?.features?.[0];
-  return f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.label || text } : null;
+// distance à vol d'oiseau, en km
+export function crowKm(a, b) {
+  const R = 6371, r = (x) => (x * Math.PI) / 180;
+  const dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
-export async function geocode(text) {
-  if (POI.test(text)) { const p = await ign(text, 'poi'); if (p) return p; }
-  return ign(text);
+async function ign(text, index, near) {
+  const cp = String(text).match(/\b\d{5}\b/)?.[0];
+  const bias = near ? `&lat=${near.lat}&lon=${near.lon}` : '';
+  const url = (withCp) => `${GEO}?q=${encodeURIComponent(text)}&limit=5${index ? `&index=${index}` : ''}${bias}${withCp && cp && index !== 'poi' ? `&postcode=${cp}` : ''}`;
+  let r = await fetch(url(true), { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
+  if (!r?.features?.length && cp) r = await fetch(url(false), { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
+  const list = (r?.features || []).map((f) => ({ lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.label || text, score: f.properties.score || 0, cp: f.properties.postcode }));
+  if (!list.length) return null;
+  // un code postal écrit par le client prime ; sinon, à score proche, le résultat le plus près de la zone du chauffeur
+  const withCp = cp ? list.filter((x) => x.cp === cp) : [];
+  const pool = withCp.length ? withCp : list;
+  const best = pool[0].score;
+  const close = pool.filter((x) => x.score >= best - 0.15);
+  if (near) close.sort((x, y) => crowKm(x, near) - crowKm(y, near));
+  return close[0];
+}
+// near : point de repère (ville du chauffeur), pour départager les homonymes (« Mairie », « Gare »…)
+export async function geocode(text, near) {
+  if (POI.test(text)) { const p = await ign(text, 'poi', near); if (p && (!near || crowKm(p, near) < 300)) return p; }
+  return ign(text, null, near);
 }
 
 export async function route(a, b) {

@@ -327,3 +327,10 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .pp-stars span { color: #d9d4ca; }
 .pp-reviews blockquote { margin: 6px 0; font-size: 15px; line-height: 1.45; }
 .pp-reviews figcaption { color: var(--muted, #5d6670); font-size: 13px; }
+
+/* Jour / heure : deux colonnes égales, champs date et heure natifs (iPhone) tenus dans leur case */
+.pp .cu-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.pp .cu-row > .field { min-width: 0; }
+.pp .field input[type="date"], .pp .field input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; line-height: 48px; }
+.pp .field input[type="date"]::-webkit-date-and-time-value, .pp .field input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+.pp-far { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(200,163,95,.14); color: #f4f1ea; font-size: 14px; line-height: 1.4; }

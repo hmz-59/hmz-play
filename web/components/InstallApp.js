@@ -17,7 +17,9 @@ export const isInstalled = () => typeof window !== 'undefined' && (window.matchM
 // start : chauffeur et réservation à ouvrir au premier lancement de l'appli installée.
 export default function InstallApp({ lang = 'fr', compact = false, promo = 0, driver = '', start = null, persistent = false }) {
   const [state, setState] = useState('hidden'); // hidden | prompt | ios | other | done
+  const [open, setOpen] = useState(false);
   const en = lang === 'en';
+  const short = compact && !open;
   useEffect(() => {
     if (isInstalled()) return;
     if (start?.d) {
@@ -58,14 +60,14 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
         {promo ? <span className="pp-install-pct" aria-hidden="true">−{promo}%</span> : <img src="/icon-192.png" alt="" width={48} height={48} />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>{title}</b>
-          {!compact && <span>{sub}</span>}
+          {!short && <span>{sub}</span>}
         </div>
         {!persistent && <button type="button" className="pp-x" onClick={close} aria-label={en ? 'Close' : 'Fermer'}><IClose /></button>}
       </div>
       {state === 'prompt' && <button type="button" className="cu-btn brand full" onClick={install}>{en ? 'Install the app' : 'Installer l’appli'}</button>}
-      {compact && state !== 'prompt' && <div className="pp-install-how">{en ? 'The steps are shown right after your booking.' : 'On vous montre comment juste après votre réservation.'}</div>}
-      {!compact && state === 'other' && <div className="pp-install-how">{en ? <>Open your browser menu, then <b>Install app</b> or <b>Add to Home screen</b>.</> : <>Ouvrez le menu du navigateur, puis <b>Installer l’appli</b> ou <b>Ajouter à l’écran d’accueil</b>.</>}</div>}
-      {!compact && state === 'ios' && (
+      {short && state !== 'prompt' && <button type="button" className="cu-btn brand full" onClick={() => setOpen(true)}>{en ? 'Show me how (30 seconds)' : 'Voir comment faire (30 secondes)'}</button>}
+      {!short && state === 'other' && <div className="pp-install-how">{en ? <>Open your browser menu, then <b>Install app</b> or <b>Add to Home screen</b>.</> : <>Ouvrez le menu du navigateur, puis <b>Installer l’appli</b> ou <b>Ajouter à l’écran d’accueil</b>.</>}</div>}
+      {!short && state === 'ios' && (
         <ol className="pp-install-how">
           {safari && <li><span>{en ? <>Open this page in <b>Safari</b>.</> : <>Ouvrez cette page dans <b>Safari</b>.</>}</span></li>}
           <li><span>{en ? <>Tap <b>Share</b> <span className="pp-share" aria-hidden="true">⬆︎</span> at the bottom of the screen.</> : <>Touchez <b>Partager</b> <span className="pp-share" aria-hidden="true">⬆︎</span> en bas de l’écran.</>}</span></li>
