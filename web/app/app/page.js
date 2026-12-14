@@ -337,6 +337,40 @@ function TaxCard({ data }) {
   );
 }
 
+// Bandeau en haut de l'accueil tant que ce téléphone ne reçoit pas les nouvelles courses.
+function PushBanner() {
+  const [st, setSt] = useState('on');
+  const [why, setWhy] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushState().then(setSt); }, []);
+  if (st === 'on') return null;
+  const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const go = async () => {
+    setBusy(true); setWhy('');
+    const r = await enablePush();
+    setBusy(false);
+    if (r.ok) { setSt('on'); ring(); return; }
+    setSt(r.error === 'ios' ? 'unsupported' : r.error === 'denied' ? 'denied' : st);
+    if (r.error === 'server' || r.error === 'login') setWhy(r.error === 'login' ? 'Reconnecte-toi puis réessaie.' : `Ça n’a pas marché${r.msg ? ` (${r.msg})` : ''}. Réessaie.`);
+  };
+  return (
+    <section className="dv-card dv-alert dv-push">
+      <div className="dv-card-h"><b><Ico n="bell" /> Active les notifications</b></div>
+      {st === 'unsupported' ? (
+        <p className="dv-muted">{ios ? 'Sur iPhone : touche Partager (carré avec flèche) → « Sur l’écran d’accueil », puis ouvre HMZ Drive depuis son icône. Le bouton apparaîtra ici.' : 'Installe l’appli sur l’écran d’accueil (menu ⋮ → « Installer l’application »), puis ouvre-la depuis son icône.'}</p>
+      ) : st === 'denied' ? (
+        <p className="dv-muted">Les notifications sont bloquées pour HMZ Drive. {ios ? 'Réglages → Notifications → HMZ Drive → Autoriser.' : 'Touche le cadenas à côté de l’adresse (ou Paramètres → Applis → HMZ Drive) → Notifications → Autoriser.'} Puis reviens ici.</p>
+      ) : (
+        <>
+          <p className="dv-muted">Sans ça, tu ne seras pas prévenu quand un client réserve.</p>
+          <button type="button" className="btn main full" onClick={go} disabled={busy}>{busy ? '…' : 'Activer les notifications'}</button>
+        </>
+      )}
+      {why && <div className="warn">{why}</div>}
+    </section>
+  );
+}
+
 function Home({ data, pending, act, go, open, openRide, openDrive }) {
   const { day, profile } = data;
   const steps = useSetup(data);
@@ -351,6 +385,7 @@ function Home({ data, pending, act, go, open, openRide, openDrive }) {
   const nowTitle = !now ? '' : now.status === 'enroute' ? 'En route vers le client' : now.status === 'arrived' ? 'Client à bord' : m <= 0 ? 'C’est l’heure' : `Prochaine course dans ${m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`}`;
   return (
     <>
+      <PushBanner />
       {data.billing?.locked && <ActivateCard b={data.billing} />}
 
       {now && (

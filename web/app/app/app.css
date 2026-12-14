@@ -183,3 +183,4 @@ button.dv-profile { width: 100%; text-align: left; color: inherit; font: inherit
 .dv-drive-say button { flex: 1 1 45%; min-height: 52px; border-radius: 16px; border: 1px solid var(--hair); background: var(--card-bg); color: var(--text); font: 600 15px Inter, sans-serif; cursor: pointer; }
 .dv-drive-step { margin-top: auto; }
 .dv-drive-step .btn { width: 100%; min-height: 76px; font-size: 21px; }
+.dv-push .dv-card-h b { display: inline-flex; align-items: center; gap: 8px; } .dv-push .dv-ico { color: var(--orange); }
