@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { NextResponse } from 'next/server';
 
 // Manifeste de l'appli « Mes chauffeurs » avec un point de départ propre au client :
@@ -12,7 +13,7 @@ export function GET(req) {
   if (b) p.set('b', b);
   p.set('installed', '1');
   return NextResponse.json({
-    name: 'Mes chauffeurs', short_name: 'Mes chauffeurs', id: '/client', start_url: `/client?${p}`, scope: '/', display: 'standalone',
+    name: BRAND, short_name: BRAND, id: '/client', start_url: `/client?${p}`, scope: '/', display: 'standalone',
     background_color: '#0d1014', theme_color: '#0d1014', description: 'Vos chauffeurs, vos courses et leur suivi en direct.',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

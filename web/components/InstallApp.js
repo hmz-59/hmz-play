@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import { useEffect, useState } from 'react';
 import { IClose } from './ppIcons';
 import '../app/particulier.css';
@@ -43,12 +44,12 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
     deferred = null;
     setState(r?.outcome === 'accepted' ? 'done' : 'prompt');
   };
-  if (state === 'done') return <div className="pp-install done">{en ? 'Installed. Open “My drivers” from your home screen to get your discount.' : 'C’est installé. Ouvrez « Mes chauffeurs » depuis votre écran d’accueil pour profiter de la remise.'}</div>;
+  if (state === 'done') return <div className="pp-install done">{en ? `Installed. Open “${BRAND}” from your home screen to get your discount.` : `C’est installé. Ouvrez « ${BRAND} » depuis votre écran d’accueil pour profiter de la remise.`}</div>;
   const title = promo
     ? (en ? `−${promo} % on every ride booked in the app` : `−${promo} % sur chaque course réservée depuis l’appli`)
-    : (en ? 'Install the “My drivers” app' : 'Installez l’appli « Mes chauffeurs »');
+    : (en ? `Install the ${BRAND} app` : `Installez l’appli ${BRAND}`);
   const sub = promo
-    ? (en ? `Install “My drivers”: ${driver || 'your driver'} in one tap, live tracking, and the discount applied automatically.` : `Installez « Mes chauffeurs » : ${driver || 'votre chauffeur'} en un geste, le suivi en direct et la remise appliquée automatiquement.`)
+    ? (en ? `Install ${BRAND}: ${driver || 'your driver'} in one tap, live tracking, and the discount applied automatically.` : `Installez ${BRAND} : ${driver || 'votre chauffeur'} en un geste, le suivi en direct et la remise appliquée automatiquement.`)
     : (en ? 'Book your drivers in one tap, follow your rides live and get notified when your car arrives.' : 'Vos chauffeurs en un geste, vos courses en direct, une alerte quand la voiture arrive.');
   const safari = /iphone|ipad|ipod/i.test(navigator.userAgent) && /crios|fxios|edgios/i.test(navigator.userAgent);
   return (
@@ -69,7 +70,7 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
           {safari && <li>{en ? <>Open this page in <b>Safari</b>.</> : <>Ouvrez cette page dans <b>Safari</b>.</>}</li>}
           <li>{en ? <>Tap <b>Share</b> <span className="pp-share" aria-hidden="true">⬆︎</span> at the bottom of the screen.</> : <>Touchez <b>Partager</b> <span className="pp-share" aria-hidden="true">⬆︎</span> en bas de l’écran.</>}</li>
           <li>{en ? <>Choose <b>Add to Home Screen</b>.</> : <>Choisissez <b>Sur l’écran d’accueil</b>.</>}</li>
-          <li>{en ? <>Open <b>My drivers</b> from your home screen.</> : <>Ouvrez <b>Mes chauffeurs</b> depuis l’écran d’accueil.</>}</li>
+          <li>{en ? <>Open <b>{BRAND}</b> from your home screen.</> : <>Ouvrez <b>{BRAND}</b> depuis l’écran d’accueil.</>}</li>
         </ol>
       )}
     </div>
@@ -77,6 +78,16 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
 }
 
 // Retrouve une réservation (par son numéro) et la garde dans l'appli : utilisé au premier lancement de l'appli installée.
+// Pour l'accueil du client : proposer l'installation native quand le navigateur le permet (Android, Chrome).
+export const canPrompt = () => Boolean(deferred);
+export async function promptInstall() {
+  if (!deferred) return 'unavailable';
+  deferred.prompt();
+  const r = await deferred.userChoice.catch(() => null);
+  deferred = null;
+  return r?.outcome || 'dismissed';
+}
+
 export async function importBooking(id) {
   const r = await fetch(`/api/status?id=${encodeURIComponent(id)}`, { cache: 'no-store' }).catch(() => null);
   if (!r || !r.ok) return null;

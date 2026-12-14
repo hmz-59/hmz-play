@@ -1,0 +1,104 @@
+'use client';
+import { BRAND } from '@/lib/brand';
+import { useEffect, useState } from 'react';
+import { isInstalled, canPrompt, promptInstall } from '@/components/InstallApp';
+import Permissions from '@/components/Permissions';
+import { getMe, saveMe } from '@/lib/clientStore';
+
+// Accueil du client, une seule fois : 1. son nom et son téléphone, 2. l'appli sur l'écran d'accueil, 3. localisation et notifications.
+// Chaque étape déjà faite est sautée (nom connu, appli installée, autorisations données).
+const done = (k) => { try { return localStorage.getItem(`hmz-ob-${k}`) === '1'; } catch { return false; } };
+const mark = (k) => { try { localStorage.setItem(`hmz-ob-${k}`, '1'); } catch {} };
+
+export function onboardingSteps() {
+  const me = getMe();
+  const installed = isInstalled();
+  const steps = [];
+  if (!me.name || !me.phone) steps.push('name');
+  if (!installed && !done('install')) steps.push('install');
+  let perms = false;
+  try { perms = localStorage.getItem('hmz-perms') === '1'; } catch {}
+  if (installed && !perms) steps.push('perms');
+  return steps;
+}
+
+export default function Onboarding({ driver, onDone }) {
+  const [steps] = useState(onboardingSteps);
+  const [i, setI] = useState(0);
+  const next = () => (i + 1 < steps.length ? setI(i + 1) : onDone());
+  const step = steps[i];
+  if (!step) return null;
+  if (step === 'perms') return <Permissions onDone={next} />;
+  return (
+    <div className="pm" role="dialog" aria-modal="true" aria-labelledby="ob-t">
+      <div className="pm-card">
+        {steps.length > 1 && <div className="ob-dots" aria-label={`Étape ${i + 1} sur ${steps.length}`}>{steps.map((s, k) => <i key={s} className={k <= i ? 'on' : ''} />)}</div>}
+        {step === 'name' && <NameStep driver={driver} next={next} />}
+        {step === 'install' && <InstallStep driver={driver} next={() => { mark('install'); next(); }} />}
+      </div>
+    </div>
+  );
+}
+
+function NameStep({ driver, next }) {
+  const me = getMe();
+  const [name, setName] = useState(me.name || '');
+  const [phone, setPhone] = useState(me.phone || '');
+  const ok = name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 9;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (!ok) return; saveMe({ ...getMe(), name: name.trim(), phone: phone.trim() }); next(); }} style={{ display: 'contents' }}>
+      <span className="pm-mark" aria-hidden="true" />
+      <h2 id="ob-t">Bienvenue{driver ? ` chez ${driver}` : ''}</h2>
+      <p>Votre nom et votre numéro, une seule fois : vos réservations seront remplies d’avance et votre chauffeur pourra vous joindre.</p>
+      <label className="field">Prénom et nom<input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required autoFocus /></label>
+      <label className="field">Téléphone<input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" inputMode="tel" required /></label>
+      <button type="submit" className="cu-btn brand full" disabled={!ok}>Continuer</button>
+      <p className="pm-fine">Gardé uniquement sur ce téléphone et transmis à votre chauffeur quand vous réservez.</p>
+    </form>
+  );
+}
+
+function InstallStep({ driver, next }) {
+  const [prompt, setPrompt] = useState(false);
+  const [os, setOs] = useState('other');
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setOs(/iphone|ipad|ipod/i.test(ua) ? 'ios' : /android/i.test(ua) ? 'android' : 'other');
+    setPrompt(canPrompt());
+    const f = () => setPrompt(true);
+    window.addEventListener('hmz-install-ready', f);
+    return () => window.removeEventListener('hmz-install-ready', f);
+  }, []);
+  const install = async () => { const r = await promptInstall(); if (r === 'accepted') next(); };
+  const steps = os === 'ios'
+    ? [['share', <>Touchez <b>Partager</b> en bas de l’écran (le carré avec une flèche vers le haut).</>], ['plus', <>Faites défiler et choisissez <b>Sur l’écran d’accueil</b>.</>], ['check', <>Touchez <b>Ajouter</b>, puis ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]]
+    : [['dots', <>Touchez le menu <b>⋮</b> en haut à droite du navigateur.</>], ['plus', <>Choisissez <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</>], ['check', <>Ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]];
+  return (
+    <>
+      <span className="pm-mark" aria-hidden="true" />
+      <h2 id="ob-t">Gardez {driver || 'votre chauffeur'} sur votre écran d’accueil</h2>
+      <p>Réservation en un geste, suivi en direct et notifications quand il arrive.{os === 'ios' ? ' Sur iPhone, les notifications ne marchent qu’une fois l’appli ajoutée.' : ''}</p>
+      {prompt ? (
+        <button type="button" className="cu-btn brand full" onClick={install}>Installer l’appli</button>
+      ) : (
+        <ol className="ob-steps">
+          {steps.map(([ic, txt], k) => (
+            <li key={ic}><span className="n">{k + 1}</span><StepIco k={ic} /><span>{txt}</span></li>
+          ))}
+        </ol>
+      )}
+      {!prompt && <button type="button" className="cu-btn brand full" onClick={next}>C’est fait</button>}
+      <button type="button" className="ob-later" onClick={next}>Plus tard</button>
+    </>
+  );
+}
+
+function StepIco({ k }) {
+  const d = {
+    share: 'M12 3v12M8 7l4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8',
+    plus: 'M4 4h16v16H4zM12 8v8M8 12h8',
+    check: 'm5 12 5 5 9-10',
+    dots: 'M12 5h.01M12 12h.01M12 19h.01',
+  }[k];
+  return <svg className="ob-ico" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+}

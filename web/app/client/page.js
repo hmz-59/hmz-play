@@ -5,6 +5,8 @@ import AddressBook from '@/components/AddressBook';
 import { brandStyle } from '@/components/brandStyle';
 import { IClose } from '@/components/ppIcons';
 import { PREFS, PAIRS } from '@/components/Ride';
+import Onboarding, { onboardingSteps } from '@/components/Onboarding';
+import { enablePush, pushState } from '@/lib/pushClient';
 import Address from '../r/[slug]/Address';
 import { getMe, saveMe, getMine, saveMine, PLACE_KINDS, placeLabel, topRoutes, bookUrl, short, fmtWhen } from '@/lib/clientStore';
 import '../particulier.css';
@@ -20,11 +22,14 @@ export default function ClientSpace() {
   const [me, setMe] = useState(getMe);
   const [tab, setTab] = useState('home');
   const [app, setApp] = useState(false);
+  const [perms, setPerms] = useState(false);
 
   useEffect(() => {
     setApp(isInstalled());
     const q = new URLSearchParams(location.search);
     if (q.get('tab')) setTab(q.get('tab'));
+    // accueil du client : nom, installation, autorisations (étapes déjà faites sautées)
+    if (!q.get('d') && !q.get('b') && onboardingSteps().length) setPerms(true);
     // premier lancement de l'appli installée : on retrouve le chauffeur et la réservation du client
     const d = q.get('d'), b = q.get('b');
     if (d || b) {
@@ -53,7 +58,11 @@ export default function ClientSpace() {
       if (!r || !r.ok) return x;
       const j = await r.json();
       return { ...x, status: j.status, price: j.price, payMode: j.payMode, place: j.place };
-    })).then((bookings) => { const n = { ...m, bookings }; setMine(n); saveMine(n); });
+    })).then((bookings) => {
+      const n = { ...m, bookings }; setMine(n); saveMine(n);
+      // notifications déjà autorisées : chaque course en cours est suivie sur ce téléphone
+      pushState().then((st) => { if (st === 'on' || (typeof Notification !== 'undefined' && Notification.permission === 'granted')) bookings.filter((b) => !FINAL.includes(b.status)).forEach((b) => enablePush(b.id).catch(() => {})); });
+    });
   }, []);
 
   if (!mine) return <div className="cu pp" style={brandStyle(null)} />;
@@ -64,6 +73,7 @@ export default function ClientSpace() {
 
   return (
     <div className="cu pp cl" style={brandStyle(null)}>
+      {perms && <Onboarding driver={mine.drivers[0]?.name} onDone={() => { setPerms(false); setMe(getMe()); mine.bookings.filter((b) => !FINAL.includes(b.status)).forEach((b) => enablePush(b.id).catch(() => {})); }} />}
       {tab === 'home' && <Home mine={mine} me={me} app={app} go={go} />}
       {tab === 'rides' && <Rides mine={mine} />}
       {tab === 'me' && <Account me={me} updMe={updMe} mine={mine} updMine={updMine} />}

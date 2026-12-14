@@ -73,7 +73,7 @@ export function ClientTools({ id, lang, onCancelled }) {
   const en = lang === 'en';
   const [push, setPush] = useState('');
   const [fee, setFee] = useState(null);
-  useEffect(() => { pushState().then((v) => { setPush(v); if (v === 'on' && id) enablePush(id).catch(() => {}); }); }, [id]);
+  useEffect(() => { pushState().then((v) => { setPush(v); if ((v === 'on' || (typeof Notification !== 'undefined' && Notification.permission === 'granted')) && id) enablePush(id).then((r) => r.ok && setPush('on')).catch(() => {}); }); }, [id]);
   const ask = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id, check: true }) }).then((x) => x.json()).catch(() => null); if (r) setFee(r.fee); };
   const cancel = async () => { const r = await fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null); if (r?.ok) onCancelled(); };
   return (
@@ -119,6 +119,8 @@ export default function Booking({ d }) {
     const q = new URLSearchParams(location.search);
     const prof = getMe();
     setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);
+    // localisation déjà autorisée : départ rempli tout seul (sans nouvelle demande)
+    if (!q.get('from')) { navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') here(); }).catch(() => {}); }
     setF((x) => ({ ...x, name: prof.name || '', phone: prof.phone || '', email: prof.email || '', from: q.get('from') || '', to: q.get('to') || '', time: q.get('time') || '' }));
     // nouvelle réservation demandée (trajet pré-rempli depuis l'appli) : formulaire neuf, sinon on rouvre la course en cours
     if (!q.get('to') && !q.get('from')) { try { const s = JSON.parse(localStorage.getItem(key) || 'null'); if (s && !['done', 'refused', 'cancelled'].includes(s.status)) setSent(s); } catch {} }
@@ -287,7 +289,7 @@ export default function Booking({ d }) {
             </div>
             {(mePlaces.length > 0 || !f.from) && (
               <div className="pp-quick mine">
-                {!f.from && <button type="button" onClick={here} disabled={locating}>{locating ? (lang === 'en' ? 'Locating…' : 'Localisation…') : (lang === 'en' ? '◎ My location' : '◎ Ma position')}</button>}
+                {!f.from && <button type="button" id="pp-here" onClick={here} disabled={locating}>{locating ? (lang === 'en' ? 'Locating…' : 'Localisation…') : (lang === 'en' ? '◎ My location' : '◎ Ma position')}</button>}
                 {mePlaces.map((p) => <button key={p.id} type="button" aria-pressed={f.from === p.text || f.to === p.text} onClick={() => usePlace(p)}><b>{placeLabel(p)}</b>&nbsp;{short(p.text)}</button>)}
                 {f.from && f.to && <button type="button" onClick={swap} aria-label={lang === 'en' ? 'Swap pickup and drop-off' : 'Inverser départ et arrivée'}>⇅ {lang === 'en' ? 'Swap' : 'Inverser'}</button>}
               </div>
