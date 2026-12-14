@@ -3,7 +3,7 @@ import { translate } from './ai';
 import { serviceClient } from './supa';
 import { flag } from './fraud';
 import { notifyUser, notifyBooking } from './push';
-import { mailAccepted, mailNote } from './mail';
+import { mailAccepted, mailRefused, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
 import { vehicleSnapshot, vehicleAct } from './vehicle';
 import { billingFor } from './billing';
@@ -415,7 +415,21 @@ export async function act(ctx, a) {
         await svc.rpc('advance_offers');   // personne d'autre : réseau de secours si l'établissement l'a activé, sinon « indisponible » await pushOffers().catch(() => {});
         break;
       }
-      await setStatus(b.id, { status: 'refused' }); break;
+      const reason = clean(a.reason, 200) || null;
+      await setStatus(b.id, { status: 'refused', refuse_reason: reason });
+      await mailRefused(b.id).catch(() => {});
+      break;
+    }
+    case 'cancel': {
+      // annulation par le chauffeur d'une course déjà acceptée : motif obligatoire, le client est prévenu (notif + e-mail)
+      const b = await booking();
+      if (!['accepted', 'enroute'].includes(b.status)) throw new Error('Seule une course acceptée et pas encore commencée peut être annulée');
+      const reason = clean(a.reason, 200);
+      if (!reason) throw new Error('Indiquez le motif de l’annulation');
+      await setStatus(b.id, { status: 'cancelled', refuse_reason: reason });
+      await serviceClient().from('ride_swaps').delete().eq('booking_id', b.id);
+      await mailRefused(b.id, true).catch(() => {});
+      break;
     }
     case 'enroute': { const b = await booking(); await setStatus(b.id, { status: 'enroute' }); await pos(b.id); break; }
     case 'position': { const b = await booking(); if (b.status === 'enroute') await pos(b.id); break; }

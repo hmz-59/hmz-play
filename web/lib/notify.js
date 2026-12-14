@@ -34,7 +34,7 @@ const STATUS_TXT = {
 // au client (sa course) et à l'hôtel qui a réservé
 export async function pushStatus(bookingId, status) {
   const txt = STATUS_TXT[status]; if (!txt) return;
-  const { data: b } = await svc().from('bookings').select('id, partner_id, guest_name, pickup_at, driver_id, price_estimate, price_final').eq('id', bookingId).maybeSingle();
+  const { data: b } = await svc().from('bookings').select('id, partner_id, guest_name, pickup_at, driver_id, price_estimate, price_final, refuse_reason').eq('id', bookingId).maybeSingle();
   if (!b) return;
   const done = status === 'done';
   // le client voit tout de suite qui vient, et avec quelle voiture
@@ -53,6 +53,8 @@ export async function pushStatus(bookingId, status) {
     enroute: `${who || 'Votre chauffeur'} part vous chercher.${car ? ` ${car}.` : ''} Suivez-le en direct.`,
     arrived: `${who || 'Votre chauffeur'} vous attend.${car ? ` ${car}.` : ''}`,
     done: 'Comment s’est passé le trajet ? Touchez pour noter votre chauffeur.',
+    cancelled: `${who || 'Votre chauffeur'} a dû annuler votre course ${when(b.pickup_at)}${b.refuse_reason ? ` : ${b.refuse_reason}` : ''}. Toutes nos excuses.`,
+    refused: `${who || 'Votre chauffeur'} ne peut pas assurer votre course ${when(b.pickup_at)}${b.refuse_reason ? ` : ${b.refuse_reason}` : ''}.`,
   }[status] || when(b.pickup_at);
   await notifyBooking(b.id, { title: txt, body, url: `/suivi/${b.id}${done ? '#avis' : ''}`, tag: `suivi-${b.id}`, kind: status === 'arrived' ? 'resa' : undefined });
   for (const u of await partnerUsers(b.partner_id)) await notifyUser(u, { title: `${b.guest_name || 'Client'} : ${txt.toLowerCase()}`, body: when(b.pickup_at), url: '/hotel', tag: `suivi-${b.id}` });

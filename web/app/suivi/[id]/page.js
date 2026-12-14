@@ -71,7 +71,7 @@ export default function Suivi() {
     : s.status === 'accepted' ? `${d?.name || 'Votre chauffeur'} sera là à l’heure prévue.`
     : s.status === 'enroute' ? `${d?.name || 'Votre chauffeur'} est en route vers vous.`
     : s.status === 'arrived' ? `${d?.name || 'Votre chauffeur'} vous attend${d?.car ? ` : ${[d.car, d.color].filter(Boolean).join(' ')}` : ''}.`
-    : s.status === 'done' ? 'Merci, à bientôt.' : s.status === 'refused' ? 'Aucun chauffeur n’est disponible à cette heure.' : '';
+    : s.status === 'done' ? 'Merci, à bientôt.' : s.status === 'cancelled' && s.reason ? `Annulée par le chauffeur. Motif : ${s.reason}` : s.status === 'refused' ? (s.reason ? `Motif : ${s.reason}` : 'Votre chauffeur n’est pas disponible à cette heure.') : '';
   return (
     <div className="cu pp" style={brandStyle(brand?.color)}>
       <header className={`pp-hero${cover ? ' photo' : ''}`} style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>

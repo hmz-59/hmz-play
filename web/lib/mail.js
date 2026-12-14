@@ -36,6 +36,14 @@ async function context(bookingId) {
   return { b, email, driver: p?.first_name || 'Votre chauffeur', driverEmail: p?.email, when };
 }
 
+export async function mailRefused(bookingId, cancelled = false) {
+  const c = await context(bookingId); if (!c?.email) return;
+  const why = c.b.refuse_reason ? `<p>Motif : <b>${esc(c.b.refuse_reason)}</b></p>` : '';
+  await sendMail({ to: c.email, replyTo: c.driverEmail, subject: cancelled ? `Course annulée : ${c.when}` : `Course non disponible : ${c.when}`, html: layout(cancelled ? 'Votre course est annulée' : 'Votre chauffeur n’est pas disponible',
+    `<p>${esc(c.driver)} ${cancelled ? 'a dû annuler' : 'ne peut pas assurer'} votre course <b>${esc(c.when)}</b> (${esc(c.b.from_address)} → ${esc(c.b.to_address)}).</p>${why}<p>Vous pouvez faire une nouvelle demande à un autre horaire.</p>`,
+    { href: `${SITE()}/suivi/${c.b.id}`, label: 'Voir ma demande' }) });
+}
+
 export async function mailAccepted(bookingId) {
   const c = await context(bookingId); if (!c?.email) return;
   const price = c.b.price_final ?? c.b.price_estimate;

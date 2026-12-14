@@ -78,6 +78,9 @@ export default function DriverApp() {
 
   const act = useCallback(async (body) => {
     try { navigator.vibrate?.(12); } catch { /* rien */ }
+    // refus : on demande d'abord le motif, transmis au client
+    if (body.action === 'refuse' && body.reason === undefined) { ringUntil.current = 0; setIncoming(null); setRefusing(body.id); return false; }
+    if (body.action === 'cancel' && body.reason === undefined) { setRefusing(body.id); return false; }
     // réponse immédiate à l'écran pour les gestes courants, confirmée ensuite par le serveur
     if (['accept', 'refuse', 'offer', 'change'].includes(body.action)) { ringUntil.current = 0; setIncoming(null); }
     const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
@@ -98,6 +101,7 @@ export default function DriverApp() {
   const seen = useRef(null);
   const ringUntil = useRef(0);
   const [incoming, setIncoming] = useState(null);
+  const [refusing, setRefusing] = useState(null);
   pace.current = (data?.bookings || []).some((b) => b.status === 'enroute' || b.status === 'arrived') ? 10000 : (data?.bookings || []).some((b) => b.status === 'pending') ? 20000 : 45000;
   const hasData = Boolean(data);
   const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending' || b.change).map((b) => `${b.id}${b.change ? ':c' : ''}`).join(',');
@@ -186,6 +190,7 @@ export default function DriverApp() {
           </button>
         ))}
       </nav>
+      {refusing && data?.bookings?.find((x) => x.id === refusing) && <RefuseSheet b={data.bookings.find((x) => x.id === refusing)} hasMates={(data.team?.colleagues || []).some((c) => c.status === 'accepted')} act={act} close={() => setRefusing(null)} />}
       {incomingRide && <Incoming b={incomingRide} rates={data.profile?.rates} past={incomingRide.phone ? data.bookings.filter((x) => x.phone === incomingRide.phone && x.status === 'done').length : 0} act={act} later={() => { ringUntil.current = 0; setIncoming(null); }} open={() => { ringUntil.current = 0; setIncoming(null); setRideId(incomingRide.id); }} />}
       {drive && <DriveMode b={drive} act={act} close={() => setDriveId(null)} openRide={setRideId} />}
       {ride && (
@@ -775,6 +780,7 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
       )}
 
       {(b.status === 'accepted' || b.status === 'enroute') && <NextStep b={b} act={act} />}
+      {(b.status === 'accepted' || b.status === 'enroute') && !b.offer && <button type="button" className="dv-link danger" style={{ alignSelf: 'center' }} onClick={() => act({ action: 'cancel', id: b.id })}>Annuler la course</button>}
 
       {b.status === 'arrived' && (
         <div className="dv-card">
@@ -876,6 +882,30 @@ function Incoming({ b, act, later, open, past = 0, rates }) {
       <div className="dv-inc-more">
         <button type="button" className="dv-link" onClick={open}>Changer le prix</button>
         <button type="button" className="dv-link" onClick={later}>Répondre plus tard</button>
+      </div>
+    </div>
+  );
+}
+
+// Refus : motif en un geste (le client le reçoit) ou, mieux, proposer la course à des collègues.
+const REASONS = ['Déjà en course à cette heure', 'Trop loin de ma zone', 'Horaire impossible pour moi', 'Véhicule indisponible'];
+const CANCEL_REASONS = ['Panne ou problème de véhicule', 'Imprévu personnel', 'Retard important sur la course précédente', 'Client injoignable'];
+function RefuseSheet({ b, act, close, hasMates }) {
+  const cancel = ['accepted', 'enroute'].includes(b.status);
+  const [why, setWhy] = useState('');
+  const [other, setOther] = useState('');
+  const reason = why === 'autre' ? other.trim() : why;
+  return (
+    <div className="dv-sheet-bg" onClick={close}>
+      <div className="dv-refuse" role="dialog" aria-modal="true" aria-label={cancel ? 'Annuler la course' : 'Refuser la course'} onClick={(e) => e.stopPropagation()}>
+        <div className="dv-card-h"><b>{cancel ? 'Annuler' : 'Refuser'} la course de {b.name}</b><button type="button" className="dv-iconbtn" onClick={close} aria-label="Fermer">×</button></div>
+        <p className="dv-muted small" style={{ margin: 0 }}>{b.time} · {b.from} → {b.to}. Le motif est envoyé au client.</p>
+        <div className="dv-reasons" role="radiogroup">
+          {[...(cancel ? CANCEL_REASONS : REASONS), 'autre'].map((r) => <button key={r} type="button" role="radio" aria-checked={why === r} className={why === r ? 'on' : ''} onClick={() => setWhy(r)}>{r === 'autre' ? 'Autre motif…' : r}</button>)}
+        </div>
+        {why === 'autre' && <label className="field">Votre motif<input autoFocus maxLength={200} value={other} onChange={(e) => setOther(e.target.value)} placeholder="Ex. : je serai à Paris ce jour-là" /></label>}
+        {hasMates && ['pending', 'accepted'].includes(b.status) && !b.offer && <button type="button" className="btn light full" onClick={() => { close(); act({ action: 'swap', id: b.id }); }}>Proposer plutôt à mes collègues</button>}
+        <button type="button" className="btn danger full" disabled={!reason} onClick={() => { close(); act(b.offer ? { action: 'offer', id: b.id, accept: false } : { action: cancel ? 'cancel' : 'refuse', id: b.id, reason }); }}>{cancel ? 'Annuler et prévenir le client' : 'Refuser et prévenir le client'}</button>
       </div>
     </div>
   );
