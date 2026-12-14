@@ -74,7 +74,7 @@ export default function DriverApp() {
 
   const act = useCallback(async (body) => {
     // réponse immédiate à l'écran pour les gestes courants, confirmée ensuite par le serveur
-    if (['accept', 'refuse', 'offer'].includes(body.action)) ringUntil.current = 0;
+    if (['accept', 'refuse', 'offer'].includes(body.action)) { ringUntil.current = 0; setIncoming(null); }
     const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
     if (quick && body.id) setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id === body.id ? { ...b, status: quick } : b)) } : d));
     seq.current++;
@@ -89,6 +89,7 @@ export default function DriverApp() {
   useEffect(() => { syncPush().catch(() => {}); const u = () => unlockAudio(); document.addEventListener('pointerdown', u); return () => document.removeEventListener('pointerdown', u); }, []);
   const seen = useRef(null);
   const ringUntil = useRef(0);
+  const [incoming, setIncoming] = useState(null);
   pace.current = (data?.bookings || []).some((b) => b.status === 'enroute' || b.status === 'arrived') ? 10000 : (data?.bookings || []).some((b) => b.status === 'pending') ? 20000 : 45000;
   const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending').map((b) => b.id).join(',');
   useEffect(() => {
@@ -96,11 +97,11 @@ export default function DriverApp() {
     if (seen.current === null) { seen.current = new Set(ids); if (!ids.length) return; }
     const fresh = ids.filter((id) => !seen.current.has(id));
     ids.forEach((id) => seen.current.add(id));
-    if (fresh.length) { ringUntil.current = Date.now() + 120000; ring(); }
+    if (fresh.length) { ringUntil.current = Date.now() + 90000; ring(); setIncoming(fresh[0]); }
   }, [pendingIds]);
   useEffect(() => {
     if (!pendingIds) { ringUntil.current = 0; return; }
-    const t = setInterval(() => { if (Date.now() < ringUntil.current && document.visibilityState === 'visible') ring(); }, 15000);
+    const t = setInterval(() => { if (Date.now() < ringUntil.current && document.visibilityState === 'visible') ring(); }, 4000);
     return () => clearInterval(t);
   }, [pendingIds]);
   // une notification reçue pendant que l'appli est ouverte : mise à jour immédiate
@@ -144,6 +145,7 @@ export default function DriverApp() {
 
   const sheetTitle = SHEETS[sheet]?.[0];
   const ride = rideId ? data.bookings.find((b) => b.id === rideId) : null;
+  const incomingRide = incoming ? data.bookings.find((b) => b.id === incoming && b.status === 'pending') : null;
   const drive = driveId ? data.bookings.find((b) => b.id === driveId && LIVE.includes(b.status)) : null;
   return (
     <div className="dv">
@@ -170,6 +172,7 @@ export default function DriverApp() {
           </button>
         ))}
       </nav>
+      {incomingRide && <Incoming b={incomingRide} act={act} later={() => { ringUntil.current = 0; setIncoming(null); }} open={() => { ringUntil.current = 0; setIncoming(null); setRideId(incomingRide.id); }} />}
       {drive && <DriveMode b={drive} act={act} close={() => setDriveId(null)} openRide={setRideId} />}
       {ride && (
         <Sheet title={ride.status === 'pending' ? 'Nouvelle demande' : 'Course'} onClose={() => setRideId(null)}>
@@ -723,6 +726,30 @@ function RideDetail({ b, data, act, openDoc, close }) {
           {b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Imprévu ? Confier" />}
         </div>
       )}
+    </div>
+  );
+}
+
+// Nouvelle course : plein écran façon appel entrant, la sonnerie continue jusqu'à la réponse (90 s max).
+function Incoming({ b, act, later, open }) {
+  const price = b.price ?? b.estimate;
+  useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; }; }, []);
+  return (
+    <div className="dv-incoming" role="alertdialog" aria-modal="true" aria-label="Nouvelle course">
+      <div className="dv-inc-pulse"><Ico n="car" /></div>
+      <small>{b.offer ? 'Offre d’un établissement' : 'Nouvelle course'}</small>
+      <b className="dv-inc-price">{price ? `${price} €` : 'Prix à fixer'}</b>
+      <div className="dv-inc-when">{b.date === new Date().toLocaleDateString('fr-CA') ? 'Aujourd’hui' : fmtDate(b.date)} à {b.time}{b.min ? ` · ${b.min} min · ${String(b.km).replace('.', ',')} km` : ''}</div>
+      <div className="dv-inc-route"><span><i />{b.from}</span><span><i className="to" />{b.to}</span></div>
+      <div className="dv-inc-who">{b.name}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}</div>
+      <div className="dv-inc-actions">
+        <button className="btn main" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: true }) : act({ action: 'accept', id: b.id, price }))}>Accepter</button>
+        <button className="btn" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: false }) : act({ action: 'refuse', id: b.id }))}>Refuser</button>
+      </div>
+      <div className="dv-inc-more">
+        <button type="button" className="dv-link" onClick={open}>Voir le détail ou changer le prix</button>
+        <button type="button" className="dv-link" onClick={later}>Plus tard</button>
+      </div>
     </div>
   );
 }

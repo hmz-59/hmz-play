@@ -184,3 +184,21 @@ button.dv-profile { width: 100%; text-align: left; color: inherit; font: inherit
 .dv-drive-step { margin-top: auto; }
 .dv-drive-step .btn { width: 100%; min-height: 76px; font-size: 21px; }
 .dv-push .dv-card-h b { display: inline-flex; align-items: center; gap: 8px; } .dv-push .dv-ico { color: var(--orange); }
+
+/* Nouvelle course : écran façon appel entrant */
+.dv-incoming { position: fixed; inset: 0; z-index: 70; background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 28%, #07090b), #07090b 70%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: calc(40px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.dv-inc-pulse { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); animation: dvPulse 1.2s ease-out infinite; margin-bottom: 8px; }
+.dv-inc-pulse .dv-ico { width: 42px; height: 42px; }
+@keyframes dvPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 100% { box-shadow: 0 0 0 34px transparent; } }
+@media (prefers-reduced-motion: reduce) { .dv-inc-pulse { animation: none; } }
+.dv-incoming small { color: var(--accent); font-size: 16px; font-weight: 600; }
+.dv-inc-price { font: 600 52px "Inter Tight", sans-serif; letter-spacing: -.03em; line-height: 1; }
+.dv-inc-when { color: var(--muted); font-size: 16px; }
+.dv-inc-route { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 16px; border-radius: 20px; background: var(--card-bg); border: 1px solid var(--hair); font-size: 18px; font-weight: 600; }
+.dv-inc-route span { display: flex; gap: 10px; align-items: center; }
+.dv-inc-route i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.dv-inc-route i.to { border-radius: 2px; background: #f4f1ea; }
+.dv-inc-who { font-size: 16px; }
+.dv-inc-actions { width: 100%; display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: auto; }
+.dv-inc-actions .btn { min-height: 72px; font-size: 20px; }
+.dv-inc-more { display: flex; justify-content: space-between; width: 100%; }
