@@ -32,7 +32,8 @@ create or replace function next_doc_number(c uuid, t doc_type) returns text lang
 declare y int := extract(year from now() at time zone 'Europe/Paris'); n int;
   prefix text := case t when 'bon' then 'BC' when 'devis' then 'D' when 'note' then 'N' when 'facture' then 'F' else 'AV' end;
 begin
-  if auth.uid() is not null and not is_member(c) then raise exception 'Accès refusé'; end if;
+  -- appel direct par un utilisateur : seulement sa société ; les automatismes internes (déclencheurs) restent autorisés
+  if auth.uid() is not null and pg_trigger_depth() = 0 and not is_member(c) then raise exception 'Accès refusé'; end if;
   insert into sequences (company_id, type, year, last) values (c, t, y, 1)
   on conflict (company_id, type, year) do update set last = sequences.last + 1
   returning last into n;
@@ -48,7 +49,7 @@ create or replace function seller_snapshot(c uuid, d uuid) returns jsonb languag
     'vehicle', (select v.brand || ' ' || v.model || ' · ' || v.plate from vehicles v where v.driver_id = d limit 1),
     'plate', (select v.plate from vehicles v where v.driver_id = d limit 1))
   from companies co join company_members m on m.company_id = co.id and m.user_id = d join profiles p on p.id = d
-  where co.id = c and (auth.uid() is null or (auth.uid() = d and is_member(c))) $$;
+  where co.id = c and (auth.uid() is null or pg_trigger_depth() > 0 or (auth.uid() = d and is_member(c))) $$;
 
 -- 4. Tarifs : plus lisibles par n'importe qui (coût au km, objectif horaire, remises = données privées).
 --    Les pages publiques les lisent côté serveur ; chaque chauffeur ne lit que les siens.
