@@ -11,7 +11,7 @@
 .dv-hello span.on { color: var(--accent); }
 .dv-iconbtn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--hair); background: #10151a; color: var(--text); display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 22px; line-height: 1; text-decoration: none; cursor: pointer; }
 .dv-iconbtn:active { transform: scale(.95); }
-.dv-err { margin: 10px 16px 0; padding: 10px 12px; border-radius: 14px; background: rgba(255,107,94,.12); color: #ffb2aa; font-size: 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.dv-err { position: fixed; z-index: 95; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); max-width: 576px; margin: 0 auto; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #3a1512 !important; border: 1px solid rgba(255,107,94,.5); padding: 10px 12px; border-radius: 14px; background: rgba(255,107,94,.12); color: #ffb2aa; font-size: 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .dv-err button { background: none; border: 0; color: inherit; font-size: 20px; }
 
 .dv-main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px; }
@@ -217,3 +217,9 @@ a.dv-row { color: inherit; text-decoration: none; }
   .noprint { display: none !important; }
 }
 .dv-sheet-body > * { flex-shrink: 0; }
+.dv-review + .dv-review { border-top: 1px solid var(--hair); padding-top: 12px; margin-top: 12px; }
+.dv-review > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.dv-review small { color: var(--muted); font-size: 13px; }
+.dv-review p { margin: 6px 0 0; line-height: 1.45; }
+.dv-stars { color: var(--accent); letter-spacing: 2px; }
+.dv-stars i { font-style: normal; color: #333b44; }

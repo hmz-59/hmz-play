@@ -196,7 +196,7 @@ export async function snapshot({ sb, uid, user }) {
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status,
       toBill: list.filter((b) => b.partner?.id === x.id && b.status === 'done' && b.payMode !== 'driver' && !b.invoiced).reduce((t, b) => t + Number(b.price || 0), 0) })),
-    profile, persistent: true, today: today(),
+    profile, persistent: true, today: today(), reviews: await reviewsFor(uid, 30).catch(() => ({ avg: 0, count: 0, items: [] })),
     complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
     day: { total: rides.reduce((s, r) => s + r.amount, 0), count: rides.length, rides },
     bookings: list,
@@ -556,8 +556,10 @@ export async function act(ctx, a) {
           svc.from('companies').select('siret, evtc_number').eq('id', m.company_id).maybeSingle(),
         ]);
         const norm = (x) => String(x || '').replace(/\s/g, '').toUpperCase();
-        const changed = norm(pr0?.first_name) !== norm(clean(p.firstName, 40)) || norm(pr0?.last_name) !== norm(clean(p.lastName, 40)) || norm(m.pro_card) !== norm(idNow.card)
-          || (idNow.siret !== null && norm(co0?.siret) !== norm(idNow.siret)) || (idNow.evtc !== null && norm(co0?.evtc_number) !== norm(idNow.evtc));
+        // compléter un champ vide n'est pas un changement d'identité ; modifier une valeur déjà vérifiée, si
+        const diff = (old, now) => Boolean(norm(old)) && norm(old) !== norm(now);
+        const changed = diff(pr0?.first_name, clean(p.firstName, 40)) || diff(pr0?.last_name, clean(p.lastName, 40)) || diff(m.pro_card, idNow.card)
+          || (idNow.siret !== null && diff(co0?.siret, idNow.siret)) || (idNow.evtc !== null && diff(co0?.evtc_number, idNow.evtc));
         if (changed) {
           const { data: was } = await svc.from('driver_verification').update({ status: 'pending', note: 'Identité modifiée : vérification à refaire', updated_at: new Date().toISOString() }).eq('driver_id', uid).eq('status', 'verified').select('driver_id');
           if (was?.length) await flag('doc-renamed', { userId: uid });
@@ -649,6 +651,20 @@ export async function act(ctx, a) {
   }
 }
 
+// Avis clients d'un chauffeur : moyenne, nombre, derniers commentaires (prénom + initiale du client).
+export async function reviewsFor(driverId, max = 3) {
+  const { data } = await serviceClient().from('booking_reviews').select('rating, comment, created_at, bookings!inner(driver_id, guest_name)')
+    .eq('bookings.driver_id', driverId).order('created_at', { ascending: false }).limit(500);
+  const all = data || [];
+  if (!all.length) return { avg: 0, count: 0, items: [] };
+  const who = (n) => { const [a, b] = String(n || 'Client').trim().split(/\s+/); return b ? `${a} ${b[0].toUpperCase()}.` : a; };
+  return {
+    avg: Math.round((all.reduce((t, r) => t + r.rating, 0) / all.length) * 10) / 10,
+    count: all.length,
+    items: all.filter((r) => r.comment).slice(0, max).map((r) => ({ rating: r.rating, comment: r.comment, name: who(r.bookings?.guest_name), at: r.created_at })),
+  };
+}
+
 // ---------- public side (booking page, client follow-up) ----------
 export async function driverBySlug(slug) {
   const svc = serviceClient();
@@ -661,13 +677,14 @@ export async function driverBySlug(slug) {
     svc.from('fixed_fares').select('label, price').eq('driver_id', m.user_id).then(must),
     svc.from('driver_verification').select('status').eq('driver_id', m.user_id).maybeSingle().then((x) => x.data),
   ]);
+  const reviews = await reviewsFor(m.user_id, 3).catch(() => ({ avg: 0, count: 0, items: [] }));
   const v = vehicles[0];
   return {
     member: m, rates,
     public: {
       slug: m.slug, name: p.first_name || 'Chauffeur', city: m.city || '',
       car: v ? `${v.brand || ''} ${v.model || ''}`.trim() : '', color: v?.color || '', seats: v?.seats || 4,
-      googleReview: m.google_review_url || '', taxi: Boolean(rates?.surcharges?.taxi), verified: ver?.status === 'verified', appPct: Number(rates?.surcharges?.app_pct ?? 10),
+      googleReview: m.google_review_url || '', taxi: Boolean(rates?.surcharges?.taxi), verified: ver?.status === 'verified', appPct: Number(rates?.surcharges?.app_pct ?? 10), reviews,
       rates: { pickup: Number(rates?.pickup ?? 0), perKm: Number(rates?.per_km ?? 0), minimum: Number(rates?.minimum ?? 0), cancelFee: Number(rates?.cancel_fee ?? 0), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })) },
     },
   };

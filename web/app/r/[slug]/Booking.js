@@ -249,6 +249,7 @@ export default function Booking({ d }) {
               <div style={{ minWidth: 0 }}>
                 <h1 className="pp-name">{d.name}</h1>
                 {(car || d.city) && <div className="pp-sub">{[car, d.city].filter(Boolean).join(' · ')}</div>}
+                {d.reviews?.count > 0 && <a href="#avis-clients" className="pp-rating" aria-label={`${String(d.reviews.avg).replace('.', ',')} sur 5, ${d.reviews.count} avis`}><span aria-hidden="true">★</span> {String(d.reviews.avg).replace('.', ',')} <small>· {d.reviews.count} avis</small></a>}
               </div>
             </div>
             <div className="pp-badges">
@@ -347,6 +348,19 @@ export default function Booking({ d }) {
             <li><span className="ico"><IUndo /></span><span><b>{t.tCancel}</b>{t.tCancelS}</span></li>
             <li><span className="ico"><IShield /></span><span><b>{lang === 'en' ? 'Verified driver' : 'Chauffeur vérifié'}</b>{lang === 'en' ? 'Professional licence, insurance and vehicle checked by our team.' : 'Carte pro, assurance et véhicule contrôlés par notre équipe.'}</span></li>
           </ul>
+
+          {d.reviews?.items?.length > 0 && (
+            <section className="pp-card pp-reviews" id="avis-clients">
+              <div className="pp-kicker">{lang === 'en' ? 'Customer reviews' : 'Avis des clients'} · ★ {String(d.reviews.avg).replace('.', ',')} ({d.reviews.count})</div>
+              {d.reviews.items.map((r, i) => (
+                <figure key={i}>
+                  <div className="pp-stars" aria-label={`${r.rating} sur 5`}>{'★'.repeat(r.rating)}<span>{'★'.repeat(5 - r.rating)}</span></div>
+                  <blockquote>{r.comment}</blockquote>
+                  <figcaption>{r.name} · {new Date(r.at).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' })}</figcaption>
+                </figure>
+              ))}
+            </section>
+          )}
 
           {d.rates && (d.rates.fixed?.length > 0 || d.rates.perKm > 0) && (
             <section className="pp-card">

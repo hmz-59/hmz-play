@@ -316,3 +316,14 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .ob-later { background: none; border: 0; padding: 8px; font: 600 14px Inter, sans-serif; color: var(--ink-3); cursor: pointer; }
 .pm-fine { font-size: 12px !important; color: var(--ink-3); margin: 0 !important; text-align: center; }
 .pm .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+
+/* Avis clients */
+.pp-rating { display: inline-flex; align-items: baseline; gap: 4px; margin-top: 4px; color: var(--night, #07090b); font-weight: 700; font-size: 15px; text-decoration: none; }
+.pp-rating span { color: #c99a3e; }
+.pp-rating small { font-weight: 500; color: var(--muted, #5d6670); font-size: 14px; }
+.pp-reviews figure { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--edge, #e6e2da); }
+.pp-reviews figure:first-of-type { border-top: 0; padding-top: 4px; }
+.pp-stars { color: #c99a3e; letter-spacing: 2px; font-size: 15px; }
+.pp-stars span { color: #d9d4ca; }
+.pp-reviews blockquote { margin: 6px 0; font-size: 15px; line-height: 1.45; }
+.pp-reviews figcaption { color: var(--muted, #5d6670); font-size: 13px; }

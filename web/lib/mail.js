@@ -49,7 +49,7 @@ export async function mailNote(bookingId) {
   const { data: doc } = await serviceClient().from('documents').select('id, number, type, total_ttc').eq('booking_id', bookingId).in('type', ['note', 'facture']).limit(1).maybeSingle();
   if (!doc) return;
   await sendMail({ to: c.email, replyTo: c.driverEmail, subject: `Votre ${doc.type === 'note' ? 'note' : 'facture'} ${doc.number}`, html: layout('Merci et à bientôt !',
-    `<p>Voici votre ${doc.type === 'note' ? 'note' : 'facture'} pour la course du ${esc(c.when)} (${esc(doc.total_ttc)} €).</p>`,
+    `<p>Voici votre ${doc.type === 'note' ? 'note' : 'facture'} pour la course du ${esc(c.when)} (${esc(doc.total_ttc)} €).</p><p>Le trajet vous a plu ? <a href="${SITE()}/suivi/${c.b.id}#avis">Notez votre chauffeur en 10 secondes</a> : ça l’aide beaucoup.</p>`,
     { href: `${SITE()}/note/${doc.id}`, label: 'Voir et télécharger' }) });
 }
 

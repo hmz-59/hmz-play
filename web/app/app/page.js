@@ -254,7 +254,7 @@ function Sheet({ title, onClose, children }) {
 }
 
 const SHEETS = {
-  qr: ['Mon QR code et mon lien'], course: ['Ajouter une course'], depense: ['Ajouter une dépense'],
+  avis: ['Mes avis clients'], qr: ['Mon QR code et mon lien'], course: ['Ajouter une course'], depense: ['Ajouter une dépense'],
   abonnement: ['Mon abonnement'], verif: ['Vérification du compte'], parrainage: ['Parrainage'],
   identite: ['Identité'], entreprise: ['Entreprise'], activite: ['Carte pro et activité'], vehicules: ['Véhicules'],
   pro: ['Mes infos pro'], prix: ['Tarifs et rentabilité'], tarifs: ['Mes tarifs'], rentabilite: ['Rentabilité des courses'], client: ['Mode client et objectif'],
@@ -262,6 +262,7 @@ const SHEETS = {
 };
 
 function SheetBody({ id, data, act, close }) {
+  if (id === 'avis') return <ReviewsSheet data={data} />;
   if (id === 'qr') return <QrSheet data={data} />;
   if (id === 'course') return <QuickRide act={act} close={close} />;
   if (id === 'depense') return <ExpenseForm data={data} act={act} done={close} />;
@@ -496,6 +497,31 @@ function QuickRide({ act, close }) {
         <label className="field grow">Autre montant (€)<input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} /></label>
         <button className="btn main" style={{ alignSelf: 'flex-end' }}>Ajouter</button>
       </form>
+    </div>
+  );
+}
+
+function ReviewsSheet({ data }) {
+  const r = data.reviews || { avg: 0, count: 0, items: [] };
+  const link = typeof window !== 'undefined' ? `${location.origin}/r/${data.profile.slug}` : '';
+  return (
+    <div className="col">
+      <section className="dv-card dv-today">
+        <span className="dv-muted">Ta note</span>
+        <div className="dv-big">{r.count ? `★ ${String(r.avg).replace('.', ',')}` : '—'}</div>
+        <span className="dv-muted">{r.count ? `${r.count} avis de clients` : 'Pas encore d’avis'}</span>
+      </section>
+      <p className="dv-muted small">Après chaque course terminée, le client reçoit une notification et un e-mail pour te noter. Ta note et les derniers commentaires s’affichent sur ta page de réservation : <a href={link} style={{ color: 'var(--accent)' }}>voir ma page</a>.</p>
+      {r.items.length === 0 ? <div className="dv-card"><p className="dv-empty">Les commentaires de tes clients apparaîtront ici.</p></div> : (
+        <div className="dv-card">
+          {r.items.map((x, i) => (
+            <div key={i} className="dv-review">
+              <div><span className="dv-stars">{'★'.repeat(x.rating)}<i>{'★'.repeat(5 - x.rating)}</i></span><small>{x.name} · {new Date(x.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</small></div>
+              <p>{x.comment}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1411,6 +1437,7 @@ function Me({ data, open }) {
       <div className="dv-card dv-list">
         <Row k="pro" ic="id" t="Mes infos pro" val={[p.company.siret ? 'SIRET ok' : 'SIRET à renseigner', p.vtcCard ? `Carte ${p.vtcCard}` : 'Carte pro à renseigner'].join(' · ')} />
         <Row k="prix" ic="euro" t="Tarifs et rentabilité" val={`${String(p.rates.perKm).replace('.', ',')} €/km · min. ${p.rates.minimum} € · objectif ${p.rates.targetHourly} €/h`} />
+        <Row k="avis" ic="badge" t="Mes avis clients" val={data.reviews?.count ? `★ ${String(data.reviews.avg).replace('.', ',')} · ${data.reviews.count} avis` : 'Pas encore d’avis'} />
         <Row k="vehicules" ic="car" t="Véhicules" val={vh ? `${vh.brand} ${vh.model} · ${vh.plate}` : 'Aucun véhicule'} />
         {v?.status !== 'verified' && <Row k="verif" ic="shield" t="Vérification du compte" val={v?.missing ? `${v.missing} pièce${v.missing > 1 ? 's' : ''} à envoyer` : 'Pièces envoyées'} pill={V} />}
       </div>

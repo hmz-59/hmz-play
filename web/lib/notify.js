@@ -36,7 +36,8 @@ export async function pushStatus(bookingId, status) {
   const txt = STATUS_TXT[status]; if (!txt) return;
   const { data: b } = await svc().from('bookings').select('id, partner_id, guest_name, pickup_at').eq('id', bookingId).maybeSingle();
   if (!b) return;
-  await notifyBooking(b.id, { title: txt, body: when(b.pickup_at), url: `/suivi/${b.id}`, tag: `suivi-${b.id}` });
+  const done = status === 'done';
+  await notifyBooking(b.id, { title: txt, body: done ? 'Comment s’est passé le trajet ? Touchez pour noter votre chauffeur.' : when(b.pickup_at), url: `/suivi/${b.id}${done ? '#avis' : ''}`, tag: `suivi-${b.id}` });
   for (const u of await partnerUsers(b.partner_id)) await notifyUser(u, { title: `${b.guest_name || 'Client'} : ${txt.toLowerCase()}`, body: when(b.pickup_at), url: '/hotel', tag: `suivi-${b.id}` });
 }
 
