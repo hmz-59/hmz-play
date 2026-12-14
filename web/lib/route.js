@@ -29,9 +29,19 @@ async function ign(text, index, near) {
   return close[0];
 }
 // near : point de repère (ville du chauffeur), pour départager les homonymes (« Mairie », « Gare »…)
+const BE = /bruxelles|brussel|zaventem|charleroi|belgique|belgium|tournai|mouscron|courtrai|kortrijk|gand\b|gent\b|anvers|antwerp|li[eè]ge|namur|ypres|ieper|ostende|oostende|bruges|brugge|\bmons(?![- ]en)\b/i;
+async function photon(text, near) {
+  const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=1&lang=fr${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`, { next: { revalidate: 86400 } }).then((x) => x.json()).catch(() => null);
+  const f = r?.features?.[0];
+  return f ? { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.name || text, score: 1 } : null;
+}
 export async function geocode(text, near) {
+  // Belgique (Zaventem, Charleroi, Bruxelles…) : la base IGN ne couvre que la France
+  if (BE.test(text) && !/\bmons[- ]en[- ]bar/i.test(text)) { const b = await photon(text, near); if (b) return b; }
   if (POI.test(text)) { const p = await ign(text, 'poi', near); if (p && (!near || crowKm(p, near) < 300)) return p; }
-  return ign(text, null, near);
+  const g = await ign(text, null, near);
+  if (g && g.score >= 0.45) return g;
+  return (await photon(text, near)) || g;
 }
 
 export async function route(a, b) {
