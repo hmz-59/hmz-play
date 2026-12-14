@@ -100,7 +100,7 @@ export default function DriverApp() {
       const st = { done: 'done', cancel: 'cancelled', refuse: 'refused' }[body.action];
       setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id !== body.id ? b : {
         ...b, ...(st ? { status: st } : {}),
-        ...(body.action === 'accept' ? { price: Number(body.price) || b.estimate, bon: { num: 'BC-2026-0044' } } : {}),
+        ...(body.action === 'accept' ? { price: Number(body.price) || b.estimate, answeredAt: new Date().toISOString(), bon: { num: 'BC-2026-0044', at: new Date().toISOString() } } : {}),
         ...(body.action === 'done' ? { payment: body.payment, price: Number(body.price) || b.price, noteNum: 'N-2026-0033', doneAt: new Date().toISOString() } : {}),
         ...(body.action === 'read' ? { unread: 0 } : {}),
       })) } : d));

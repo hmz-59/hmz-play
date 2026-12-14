@@ -44,7 +44,7 @@ export default function BonDoc({ b, d }) {
         </tbody>
       </table>
       <div style={{ fontSize: 12, color: '#3d4652', marginTop: 18 }}>
-        Réservation enregistrée par {{ qr: 'QR code', nfc: 'carte NFC', client: 'l’application client' }[b.source] || 'lien de réservation'} et acceptée le {fr(b.answeredAt || b.bon.at)}.
+        Réservation enregistrée par {{ qr: 'QR code', nfc: 'carte NFC', client: 'l’application client' }[b.source] || 'lien de réservation'} {(b.answeredAt || b.bon?.at) && !Number.isNaN(Date.parse(b.answeredAt || b.bon.at)) ? ` et acceptée le ${fr(b.answeredAt || b.bon.at)}` : ''}.
         Document à présenter en cas de contrôle : justificatif de réservation préalable (article R. 3120-2 du code des transports, arrêté du 6 août 2025).
       </div>
     </div>
