@@ -22,6 +22,7 @@ export default function DriverApp() {
   const [draft, setDraft] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [rideId, setRideId] = useState(null);
+  const [driveId, setDriveId] = useState(null);
 
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
 
@@ -114,6 +115,7 @@ export default function DriverApp() {
 
   const sheetTitle = SHEETS[sheet]?.[0];
   const ride = rideId ? data.bookings.find((b) => b.id === rideId) : null;
+  const drive = driveId ? data.bookings.find((b) => b.id === driveId && LIVE.includes(b.status)) : null;
   return (
     <div className="dv">
       <header className="dv-top">
@@ -126,7 +128,7 @@ export default function DriverApp() {
       </header>
       {err && <div className="dv-err" role="alert">{err}<button type="button" onClick={() => setErr('')} aria-label="Fermer">×</button></div>}
       <main className="dv-main">
-        {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} open={setSheet} openRide={setRideId} />}
+        {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} open={setSheet} openRide={setRideId} openDrive={setDriveId} />}
         {tab === 'resa' && <Bookings data={data} act={act} openRide={setRideId} />}
         {tab === 'clients' && <Clients data={data} />}
         {tab === 'docs' && <Docs data={data} act={act} draft={draft} setDraft={setDraft} openDoc={openDoc} open={setSheet} />}
@@ -139,6 +141,7 @@ export default function DriverApp() {
           </button>
         ))}
       </nav>
+      {drive && <DriveMode b={drive} act={act} close={() => setDriveId(null)} openRide={setRideId} />}
       {ride && (
         <Sheet title={ride.status === 'pending' ? 'Nouvelle demande' : 'Course'} onClose={() => setRideId(null)}>
           <RideDetail key={ride.id} b={ride} data={data} act={act} openDoc={openDoc} close={() => setRideId(null)} />
@@ -210,7 +213,7 @@ const SHEETS = {
   qr: ['Mon QR code et mon lien'], course: ['Ajouter une course'], depense: ['Ajouter une dépense'],
   abonnement: ['Mon abonnement'], verif: ['Vérification du compte'], parrainage: ['Parrainage'],
   identite: ['Identité'], entreprise: ['Entreprise'], activite: ['Carte pro et activité'], vehicules: ['Véhicules'],
-  tarifs: ['Mes tarifs'], rentabilite: ['Rentabilité des courses'], client: ['Mode client et objectif'],
+  pro: ['Mes infos pro'], prix: ['Tarifs et rentabilité'], tarifs: ['Mes tarifs'], rentabilite: ['Rentabilité des courses'], client: ['Mode client et objectif'],
   suivi: ['Suivi du véhicule'], alertes: ['Alertes et rappels'], hotels: ['Hôtels et établissements'], equipe: ['Équipe et flotte'], voiture: ['Écran de la voiture'],
 };
 
@@ -305,7 +308,7 @@ function TaxCard({ data }) {
   );
 }
 
-function Home({ data, pending, act, go, open, openRide }) {
+function Home({ data, pending, act, go, open, openRide, openDrive }) {
   const { day, profile } = data;
   const steps = useSetup(data);
   const todo = steps.filter((s) => !s[2]);
@@ -327,6 +330,7 @@ function Home({ data, pending, act, go, open, openRide }) {
           <RideRow b={now} onOpen={() => openRide(now.id)} />
           <NextStep b={now} act={act} onOpen={() => openRide(now.id)} />
           <QuickBar b={now} onOpen={() => openRide(now.id)} />
+          <button type="button" className="btn light full" onClick={() => openDrive(now.id)}><Ico n="car" />Mode conduite</button>
         </section>
       )}
 
@@ -540,7 +544,7 @@ function NextStep({ b, act, onOpen }) {
     </div>
   );
   if (b.status === 'accepted') return <button className="btn main full" onClick={() => startRide(act, b)}>Je pars le chercher</button>;
-  if (b.status === 'enroute') return <button className="btn main full" onClick={() => act({ action: 'arrived', id: b.id })}>Je suis arrivé</button>;
+  if (b.status === 'enroute') return <button className="btn main full" onClick={() => act({ action: 'arrived', id: b.id })}>Client à bord</button>;
   if (b.status === 'arrived') return <button className="btn main full" onClick={onOpen}>Terminer la course</button>;
   return null;
 }
@@ -655,6 +659,55 @@ function RideDetail({ b, data, act, openDoc, close }) {
           {b.status === 'accepted' && <HandOff b={b} data={data} act={act} label="Imprévu ? Confier" />}
         </div>
       )}
+    </div>
+  );
+}
+
+// Mode conduite : plein écran, gros boutons, écran maintenu allumé.
+function DriveMode({ b, act, close, openRide }) {
+  useEffect(() => {
+    let lock = null;
+    const take = () => navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
+    take();
+    const back = () => { if (document.visibilityState === 'visible') take(); };
+    document.addEventListener('visibilitychange', back); document.body.style.overflow = 'hidden';
+    return () => { lock?.release?.().catch(() => {}); document.removeEventListener('visibilitychange', back); document.body.style.overflow = ''; };
+  }, []);
+  const [sent, setSent] = useState('');
+  const nav = navLinks(b);
+  const onBoard = b.status === 'arrived';
+  const say = async (body) => { if (await act({ action: 'message', id: b.id, body, quick: true })) { setSent(body); setTimeout(() => setSent(''), 2500); } };
+  const STEP = { accepted: 'Course confirmée', enroute: 'En route vers le client', arrived: 'Client à bord' };
+  return (
+    <div className="dv-drive" role="dialog" aria-modal="true" aria-label="Mode conduite">
+      <header>
+        <span className="dv-pill mint">{STEP[b.status] || ''}</span>
+        <button type="button" className="dv-iconbtn" onClick={close} aria-label="Quitter le mode conduite">×</button>
+      </header>
+      <div className="dv-drive-who">
+        <b>{b.name}</b>
+        <span>{b.time}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.price ? ` · ${b.price} €` : ''}</span>
+      </div>
+      <div className="dv-drive-where">
+        <small>{onBoard ? 'Destination' : 'Prise en charge'}</small>
+        <b>{onBoard ? b.to : b.from}</b>
+        {b.note && !onBoard && <em>« {b.note} »</em>}
+      </div>
+      <div className="dv-drive-go">
+        <a className="btn" href={nav.waze} target="_blank" rel="noreferrer"><Ico n="nav" />Waze</a>
+        <a className="btn" href={nav.maps} target="_blank" rel="noreferrer"><Ico n="nav" />Maps</a>
+        {b.phone && <a className="btn" href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
+      </div>
+      {!onBoard && (
+        <div className="dv-drive-say">
+          {(b.status === 'enroute' ? ['Je suis devant', "J'ai 5 min de retard", 'Je vous vois'] : ['Je suis en route', "J'ai 5 min de retard"]).map((t) => <button type="button" key={t} onClick={() => say(t)}>{sent === t ? 'Envoyé ✓' : t}</button>)}
+        </div>
+      )}
+      <div className="dv-drive-step">
+        {b.status === 'accepted' && <button className="btn main" onClick={() => startRide(act, b)}>Je pars le chercher</button>}
+        {b.status === 'enroute' && <button className="btn main" onClick={() => act({ action: 'arrived', id: b.id })}>Client à bord</button>}
+        {b.status === 'arrived' && <button className="btn main" onClick={() => { close(); openRide(b.id); }}>Terminer la course</button>}
+      </div>
     </div>
   );
 }
@@ -1241,37 +1294,29 @@ function Me({ data, open }) {
   );
   return (
     <>
-      <section className="dv-card dv-profile">
+      <button type="button" className="dv-card dv-profile" onClick={() => open('pro')} aria-label="Modifier mes infos pro">
         <span className="dv-avatar big">{(p.firstName || '?')[0].toUpperCase()}{(p.lastName || '')[0]?.toUpperCase()}</span>
         <div><b>{p.firstName} {p.lastName}</b><small>{p.company.kind === 'taxi' ? 'Taxi' : 'Chauffeur VTC'}{p.city ? ` · ${p.city}` : ''}</small><span className={`dv-pill ${V[1]}`}>{V[0]}</span></div>
-      </section>
-
-      <h2 className="dv-h2">Mon compte</h2>
-      <div className="dv-card dv-list">
-        <Row k="abonnement" ic="card" t="Abonnement" val={plan} pill={b?.founder ? ['Prix de lancement', 'mint'] : null} />
-        <Row k="verif" ic="shield" t="Vérification du compte" val={v?.missing ? `${v.missing} pièce${v.missing > 1 ? 's' : ''} à envoyer` : 'Pièces envoyées'} pill={V} />
-        <Row k="parrainage" ic="gift" t="Parrainage" val={b?.code ? `Mon code : ${b.code}` : ''} />
-      </div>
+      </button>
 
       <h2 className="dv-h2">Mon activité</h2>
       <div className="dv-card dv-list">
-        <Row k="identite" ic="user" t="Identité" val={[p.phone, p.email].filter(Boolean).join(' · ')} />
-        <Row k="entreprise" ic="building" t="Entreprise" val={p.company.siret ? `SIRET ${p.company.siret}` : 'SIRET à renseigner'} />
-        <Row k="activite" ic="id" t="Carte pro et activité" val={p.vtcCard ? `Carte ${p.vtcCard}` : 'Numéro de carte à renseigner'} />
+        <Row k="pro" ic="id" t="Mes infos pro" val={[p.company.siret ? 'SIRET ok' : 'SIRET à renseigner', p.vtcCard ? `Carte ${p.vtcCard}` : 'Carte pro à renseigner'].join(' · ')} />
+        <Row k="prix" ic="euro" t="Tarifs et rentabilité" val={`${String(p.rates.perKm).replace('.', ',')} €/km · min. ${p.rates.minimum} € · objectif ${p.rates.targetHourly} €/h`} />
         <Row k="vehicules" ic="car" t="Véhicules" val={vh ? `${vh.brand} ${vh.model} · ${vh.plate}` : 'Aucun véhicule'} />
-        <Row k="tarifs" ic="euro" t="Mes tarifs" val={`${String(p.rates.perKm).replace('.', ',')} €/km · minimum ${p.rates.minimum} €`} />
-        <Row k="rentabilite" ic="chart" t="Rentabilité des courses" val={`Objectif ${p.rates.targetHourly} €/h net`} />
+        {v?.status !== 'verified' && <Row k="verif" ic="shield" t="Vérification du compte" val={v?.missing ? `${v.missing} pièce${v.missing > 1 ? 's' : ''} à envoyer` : 'Pièces envoyées'} pill={V} />}
       </div>
 
       <h2 className="dv-h2">Outils</h2>
+      <div className="dv-tiles">
+        {[['qr', 'qr', 'QR et carte NFC'], ['suivi', 'chart', 'Entretien voiture'], ['alertes', 'bell', 'Alertes trains, vols'], ['client', 'screen', 'Mode client'], ['hotels', 'hotel', `Hôtels${(data.partners || []).filter((x) => x.status === 'accepted').length ? ` · ${(data.partners || []).filter((x) => x.status === 'accepted').length}` : ''}`], ['equipe', 'team', 'Équipe'], ['voiture', 'link', 'Écran voiture'], ['parrainage', 'gift', 'Parrainage']].map(([k, ic, t]) => (
+          <button type="button" key={k} onClick={() => open(k)}><Ico n={ic} /><span>{t}</span></button>
+        ))}
+      </div>
+
+      <h2 className="dv-h2">Compte</h2>
       <div className="dv-card dv-list">
-        <Row k="qr" ic="qr" t="Mon QR code et ma carte NFC" />
-        <Row k="suivi" ic="chart" t="Suivi du véhicule" val={data.car?.odometer != null ? `${data.car.odometer.toLocaleString('fr-FR')} km au compteur` : 'Kilomètres, entretien, papiers'} />
-        <Row k="alertes" ic="bell" t="Alertes et rappels" val="Trains, vols, concerts, matchs" />
-        <Row k="client" ic="screen" t="Mode client et objectif" val={`Objectif ${p.goal} € par jour`} />
-        <Row k="hotels" ic="hotel" t="Hôtels et établissements" val={`${(data.partners || []).filter((x) => x.status === 'accepted').length} partenaire(s)`} />
-        <Row k="equipe" ic="team" t="Équipe et flotte" />
-        <Row k="voiture" ic="link" t="Écran de la voiture" val="Relier ma voiture" />
+        <Row k="abonnement" ic="card" t="Abonnement" val={plan} pill={b?.founder ? ['Prix de lancement', 'mint'] : null} />
       </div>
 
       <button type="button" className="dv-logout" onClick={logout}><Ico n="out" />Se déconnecter</button>
@@ -1279,6 +1324,8 @@ function Me({ data, open }) {
     </>
   );
 }
+
+const FORM_GROUPS = { pro: ['identite', 'entreprise', 'activite'], prix: ['tarifs', 'rentabilite'] };
 
 function ProfileForm({ section, data, act, close }) {
   const [p, setP] = useState(() => JSON.parse(JSON.stringify(data.profile)));
@@ -1291,9 +1338,11 @@ function ProfileForm({ section, data, act, close }) {
   const save = async (e) => { e.preventDefault(); setBusy(true); const ok = await act({ action: 'profile', profile: p }); setBusy(false); if (ok) close(); };
   const inp = { height: 48, borderRadius: 14, border: '1px solid #232a32', background: '#0b0f13', color: 'var(--text)', padding: '0 12px', minWidth: 0, fontSize: 16 };
   const taxi = p.company.kind === 'taxi';
+  const multi = Boolean(FORM_GROUPS[section]);
+  const has = (k) => section === k || (FORM_GROUPS[section] || []).includes(k);
   return (
     <form className="col dv-form" onSubmit={save}>
-      {section === 'identite' && <>
+      {has('identite') && <>{multi && <h3 className="dv-h3">Identité</h3>}
         <div className="row">
           <label className="field grow">Prénom<input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="given-name" /></label>
           <label className="field grow">Nom<input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name" /></label>
@@ -1302,7 +1351,7 @@ function ProfileForm({ section, data, act, close }) {
         <label className="field">Ville<input value={p.city} onChange={(e) => set('city', e.target.value)} placeholder="Lille" /></label>
         <p className="dv-muted small">E-mail du compte : {p.email}</p>
       </>}
-      {section === 'entreprise' && <>
+      {has('entreprise') && <>{multi && <h3 className="dv-h3">Entreprise</h3>}
         <label className="field">Nom commercial ou raison sociale<input value={p.company.name} onChange={(e) => setC('name', e.target.value)} placeholder="ex. HMZ Drive" /></label>
         <div className="seg"><button type="button" className={p.company.status === 'micro' ? 'on' : ''} onClick={() => setC('status', 'micro')}>Micro-entreprise</button><button type="button" className={p.company.status === 'societe' ? 'on' : ''} onClick={() => setC('status', 'societe')}>Société</button></div>
         <label className="field">SIRET<input inputMode="numeric" value={p.company.siret} onChange={(e) => setC('siret', e.target.value)} /></label>
@@ -1311,7 +1360,7 @@ function ProfileForm({ section, data, act, close }) {
         {p.company.vat === 'assujetti' && <label className="field">N° de TVA intracommunautaire<input value={p.company.vatNumber} onChange={(e) => setC('vatNumber', e.target.value)} /></label>}
         <p className="dv-muted small">Ces informations apparaissent sur tes bons de commande, notes et factures.</p>
       </>}
-      {section === 'activite' && <>
+      {has('activite') && <>{multi && <h3 className="dv-h3">Carte pro et activité</h3>}
         <div className="seg"><button type="button" className={!taxi ? 'on' : ''} onClick={() => setC('kind', 'vtc')}>Chauffeur VTC</button><button type="button" className={taxi ? 'on' : ''} onClick={() => setC('kind', 'taxi')}>Taxi</button></div>
         <label className="field">N° de carte professionnelle {taxi ? 'taxi' : 'VTC'}<input value={p.vtcCard} onChange={(e) => set('vtcCard', e.target.value)} /></label>
         {taxi ? <>
@@ -1321,7 +1370,7 @@ function ProfileForm({ section, data, act, close }) {
         </> : <label className="field">N° d’inscription au registre VTC<input value={p.evtc} onChange={(e) => set('evtc', e.target.value)} /></label>}
         <label className="field">Assurance (compagnie et n° de contrat)<input value={p.insurance} onChange={(e) => set('insurance', e.target.value)} /></label>
       </>}
-      {section === 'vehicules' && <>
+      {has('vehicules') && <>
         {p.vehicles.map((v, i) => (
           <div key={v.id || i} className="dv-card col">
             <div className="row">
@@ -1341,7 +1390,7 @@ function ProfileForm({ section, data, act, close }) {
         ))}
         <button type="button" className="btn full" onClick={() => up((x) => { x.vehicles.push({ brand: '', model: '', plate: '', color: '', seats: 4, energy: '' }); return x; })}><Ico n="plus" />Ajouter un véhicule</button>
       </>}
-      {section === 'tarifs' && <>
+      {has('tarifs') && <>{multi && <h3 className="dv-h3">Tarifs</h3>}
         <p className="dv-muted small">{taxi ? 'Ton tarif préfectoral, pour les estimations. Le taximètre fait foi.' : 'Le client voit le prix calculé avec ces tarifs avant de réserver.'}</p>
         <div className="row">
           <label className="field grow">Prise en charge (€)<input inputMode="decimal" value={p.rates.pickup} onChange={(e) => setR('pickup', e.target.value)} /></label>
@@ -1371,7 +1420,7 @@ function ProfileForm({ section, data, act, close }) {
           ? ((Number(p.rates.pickup) > 4.48 || Number(p.rates.perKm) > 1.3 || Number(p.rates.nightPct) > 50) && <div className="warn">Plafonds nationaux 2026 : 4,48 € de prise en charge, 1,30 €/km, nuit +50 % maximum.</div>)
           : ((Number(p.rates.perKm) < 1.5 || Number(p.rates.minimum) < 12) && <div className="warn">Tarif conseillé : 1,50 €/km et 12 € minimum. C’est toi qui décides.</div>)}
       </>}
-      {section === 'rentabilite' && <>
+      {has('rentabilite') && <>{multi && <h3 className="dv-h3">Rentabilité</h3>}
         <p className="dv-muted small">Sert à dire si une demande est rentable avant de l’accepter.</p>
         <div className="row">
           <label className="field grow">Coût au km (€)<input inputMode="decimal" value={p.rates.costPerKm} onChange={(e) => setR('costPerKm', e.target.value)} /></label>
@@ -1380,7 +1429,7 @@ function ProfileForm({ section, data, act, close }) {
         <label className="check"><input type="checkbox" checked={p.rates.countReturn} onChange={(e) => setR('countReturn', e.target.checked)} />Compter le retour à vide</label>
         <label className="check"><input type="checkbox" checked={p.rates.notesAlways} onChange={(e) => setR('notesAlways', e.target.checked)} />Faire une note même sous 25 €</label>
       </>}
-      {section === 'client' && <>
+      {has('client') && <>
         <p className="dv-muted small">Ce que voit ton passager sur l’écran de la voiture.</p>
         <div className="row">
           <label className="field grow">Wi-Fi : nom<input value={p.wifiName} onChange={(e) => set('wifiName', e.target.value)} /></label>

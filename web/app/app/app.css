@@ -157,3 +157,29 @@ button.dv-ride.tap:active { background: rgba(255,255,255,.04); }
 .dv-now { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, var(--card-bg)), var(--card-bg)); }
 .dv-detail .btn .dv-ico { width: 18px; height: 18px; }
 .dv-detail .dv-actions .btn, .dv-today .dv-actions .btn { white-space: nowrap; min-width: 0; flex: 1 1 0; }
+
+/* Moi : outils en tuiles */
+button.dv-profile { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; display: flex; }
+.dv-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.dv-tiles button { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 12px 14px; border-radius: 18px; border: 1px solid var(--hair); background: var(--card-bg); color: var(--text); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer; }
+.dv-tiles button:active { transform: scale(.98); }
+.dv-tiles .dv-ico { flex: none; color: var(--accent); }
+.dv-h3 { margin: 10px 0 0; font: 600 15px Inter, sans-serif; color: var(--accent); }
+.dv-h3:first-child { margin-top: 0; }
+
+/* Mode conduite */
+.dv-drive { position: fixed; inset: 0; z-index: 60; background: #07090b; display: flex; flex-direction: column; gap: 18px; padding: calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.dv-drive header { display: flex; justify-content: space-between; align-items: center; }
+.dv-drive header .dv-iconbtn { font-size: 28px; line-height: 1; }
+.dv-drive-who b { display: block; font: 600 34px "Inter Tight", sans-serif; letter-spacing: -.02em; }
+.dv-drive-who span { color: var(--muted); font-size: 17px; }
+.dv-drive-where { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 20px; background: var(--card-bg); border: 1px solid var(--hair); }
+.dv-drive-where small { color: var(--accent); font-size: 14px; font-weight: 600; }
+.dv-drive-where b { font-size: 22px; font-weight: 600; line-height: 1.25; }
+.dv-drive-where em { color: var(--muted); font-size: 15px; }
+.dv-drive-go { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
+.dv-drive-go .btn { min-height: 64px; font-size: 17px; white-space: nowrap; }
+.dv-drive-say { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-drive-say button { flex: 1 1 45%; min-height: 52px; border-radius: 16px; border: 1px solid var(--hair); background: var(--card-bg); color: var(--text); font: 600 15px Inter, sans-serif; cursor: pointer; }
+.dv-drive-step { margin-top: auto; }
+.dv-drive-step .btn { width: 100%; min-height: 76px; font-size: 21px; }
