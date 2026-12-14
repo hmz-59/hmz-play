@@ -115,7 +115,7 @@ export default function Booking({ d }) {
   const [stops, setStops] = useState([]); // arrêts intermédiaires : [{ text, lat, lon }]
   const stopsKey = stops.map((x) => `${x.text}|${x.lat || ''}`).join(';');
   const [est, setEst] = useState(null);
-  const [f, setF] = useState({ from: '', to: '', date: todayStr(), time: '', name: '', phone: '', email: '', passengers: 1, flight: '', weekly: false, note: '' });
+  const [f, setF] = useState({ from: '', to: '', date: todayStr(), time: '', name: '', phone: '', email: '', passengers: 1, flight: '', weekly: false, note: '', pay: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(null);
@@ -216,6 +216,7 @@ export default function Booking({ d }) {
 
   async function submit(e) {
     e.preventDefault();
+    if (!f.pay) { setError(lang === 'en' ? 'Choose how you will pay (card or cash)' : 'Choisissez comment vous payerez (carte ou espèces)'); document.querySelector('.pp-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     setSending(true); setError('');
     const source = new URLSearchParams(location.search).get('src') || 'lien';
     const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, note: withPrefs(f.note), slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon, stops: stops.filter((x) => x.text.length >= 4) }) }).catch(() => null);
@@ -350,6 +351,15 @@ export default function Booking({ d }) {
           {d.appPct > 0 && (app
             ? <div className="pp-perk on">{lang === 'en' ? `App discount −${d.appPct} % applied to this ride` : `Remise appli −${d.appPct} % appliquée à cette course`}</div>
             : <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug }} compact />)}
+
+          <section className="pp-card">
+            <div className="pp-card-h"><b>{lang === 'en' ? 'How will you pay?' : 'Comment souhaitez-vous payer ?'}</b></div>
+            <div className="pp-pay" role="radiogroup">
+              {[['card', lang === 'en' ? 'Card' : 'Carte bancaire', lang === 'en' ? 'Card terminal on board, contactless' : 'Terminal à bord, sans contact accepté'], ['cash', lang === 'en' ? 'Cash' : 'Espèces', lang === 'en' ? 'Paid to the driver at the end' : 'À régler au chauffeur à l’arrivée']].map(([k, l, s2]) => (
+                <button key={k} type="button" role="radio" aria-checked={f.pay === k} className={f.pay === k ? 'on' : ''} onClick={() => setF((x) => ({ ...x, pay: k }))}><b>{l}</b><small>{s2}</small></button>
+              ))}
+            </div>
+          </section>
 
           <section className="pp-card">
             <div className="pp-card-h"><span className="n">3</span><b>{t.who}</b></div>

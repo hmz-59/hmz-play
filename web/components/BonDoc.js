@@ -39,6 +39,7 @@ export default function BonDoc({ b, d }) {
           <Row k="Destination">{b.to}</Row>
           <Row k="Passagers">{b.passengers}</Row>
           {b.flight && <Row k="Vol / train">{b.flight}</Row>}
+          {b.payWish && <Row k="Paiement prévu">{b.payWish === 'card' ? 'Carte bancaire (terminal à bord)' : 'Espèces'}</Row>}
           <Row k="Prix convenu">{b.price ? `${b.price} € TTC` : 'Communiqué au client'}{b.payMode && b.payMode !== 'driver' ? `, facturé à ${b.partner?.name || 'l’établissement'}` : ', payable à bord'}</Row>
         </tbody>
       </table>

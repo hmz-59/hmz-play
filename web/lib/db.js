@@ -320,7 +320,7 @@ function mapBooking(b, byBooking, msgBy, partnerName) {
     km: b.distance_km != null ? Number(b.distance_km) : null, min: b.duration_min, estimate: b.price_estimate != null ? Number(b.price_estimate) : null,
     detail: b.price_detail || null, fromLat: b.from_lat, fromLon: b.from_lon,
     partner: b.partner_id ? { id: b.partner_id, name: partnerName[b.partner_id] || 'Hôtel' } : null, room: b.room || '',
-    offer: b._offer ? { expiresAt: b._offer.expires_at } : null, payMode: b.pay_mode || 'driver', network: Boolean(b.network), byGuest: b.booked_via === 'guest', invoiced: Boolean(b.invoiced_in),
+    offer: b._offer ? { expiresAt: b._offer.expires_at } : null, payMode: b.pay_mode || 'driver', payWish: b.pay_wish || null, network: Boolean(b.network), byGuest: b.booked_via === 'guest', invoiced: Boolean(b.invoiced_in),
     messages: msgBy[b.id] || [], unread: (msgBy[b.id] || []).filter((x) => x.sender === 'client' && !x.read).length,
   };
 }

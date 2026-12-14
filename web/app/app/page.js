@@ -485,6 +485,7 @@ function RideRow({ b, onOpen }) {
           {l && <span className={`dv-pill ${c}`}>{l}</span>}
           {b.min ? <span className="dv-chip">{b.min} min · {String(b.km).replace('.', ',')} km</span> : null}
           {b.passengers > 1 && <span className="dv-chip">{b.passengers} pers.</span>}
+          {b.payWish && <span className="dv-chip">{b.payWish === 'card' ? 'Paie par carte' : 'Paie en espèces'}</span>}
           {b.flight && <span className="dv-chip">{b.flight}</span>}
           {b.weekly && <span className="dv-chip">Chaque semaine</span>}
         </div>
@@ -766,8 +767,8 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
           <div className="dv-card-h"><b>Fin de course</b></div>
           <label className="field">{data.profile.company.kind === 'taxi' ? 'Montant au taximètre (€)' : 'Prix final (€)'}<input inputMode="decimal" value={final} onChange={(e) => setFinal(e.target.value)} /></label>
           {paidByPartner ? <button className="btn main full" onClick={() => finish()}>Terminer (facture du mois de {b.partner?.name || 'l’établissement'})</button> : <>
-            <div className="dv-muted small">Payée en :</div>
-            <div className="dv-actions">{[['cash', 'Espèces'], ['card', 'Carte'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className="btn main grow" onClick={() => finish(k)}>{l}</button>)}</div>
+            <div className="dv-muted small">Payée en :{b.payWish ? ` (le client a choisi : ${b.payWish === 'card' ? 'carte, TPE' : 'espèces'})` : ''}</div>
+            <div className="dv-actions">{[['card', 'Carte (TPE)'], ['cash', 'Espèces'], ['transfer', 'Virement']].map(([k, l]) => <button key={k} className={`btn grow${!b.payWish || b.payWish === k ? ' main' : ''}`} onClick={() => finish(k)}>{l}</button>)}</div>
           </>}
         </div>
       )}
@@ -805,7 +806,7 @@ function Incoming({ b, act, later, open }) {
       <b className="dv-inc-price">{price ? `${price} €` : 'Prix à fixer'}</b>
       <div className="dv-inc-when">{b.date === new Date().toLocaleDateString('fr-CA') ? 'Aujourd’hui' : fmtDate(b.date)} à {b.time}{b.min ? ` · ${b.min} min · ${String(b.km).replace('.', ',')} km` : ''}</div>
       <div className="dv-inc-route"><span><i />{b.from}</span>{(b.stops || []).map((x, i) => <span key={i} className="stop"><i className="via" />Arrêt {i + 1} · {x.text}</span>)}<span><i className="to" />{b.to}</span></div>
-      <div className="dv-inc-who">{b.name}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}</div>
+      <div className="dv-inc-who">{b.name}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.payWish ? ` · ${b.payWish === 'card' ? 'carte (TPE)' : 'espèces'}` : ''}</div>
       <div className="dv-inc-actions">
         <button className="btn main" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: true }) : act({ action: 'accept', id: b.id, price }))}>Accepter</button>
         <button className="btn" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: false }) : act({ action: 'refuse', id: b.id }))}>Refuser</button>

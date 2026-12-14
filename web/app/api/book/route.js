@@ -29,7 +29,7 @@ export async function POST(req) {
     from_address: clean(b.from, 200), to_address: clean(b.to, 200),
     guest_name: clean(b.name, 80), guest_phone: clean(b.phone, 30), guest_email: clean(b.email, 120) || null,
     passengers: Math.min(8, Math.max(1, Number(b.passengers) || 1)), flight_number: clean(b.flight, 20) || null,
-    note: clean(b.note, 300) || null, weekly: Boolean(b.weekly), lang: en ? 'en' : 'fr', booked_by: null,
+    note: clean(b.note, 300) || null, weekly: Boolean(b.weekly), pay_wish: ['card', 'cash'].includes(b.pay) ? b.pay : null, lang: en ? 'en' : 'fr', booked_by: null,
   };
   if (!row.from_address || !row.to_address || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) || !row.guest_name || !row.guest_phone) {
     return NextResponse.json({ error: en ? 'Please fill in all fields' : 'Merci de remplir tous les champs' }, { status: 400 });
