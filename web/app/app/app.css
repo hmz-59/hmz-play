@@ -289,3 +289,7 @@ button, a, .dv-ride.tap { touch-action: manipulation; -webkit-tap-highlight-colo
 .btn.danger[disabled] { opacity: .45; }
 .dv-link.danger { color: #ff8a80; }
 .dv-sheet.top { z-index: 85; }
+.dv-clients { display: flex; flex-direction: column; gap: 8px; }
+.dv-client { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--hair); }
+.dv-client .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dv-client small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }

@@ -109,12 +109,21 @@ function soonTime() {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+const addDay = (d, n = 1) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return x.toLocaleDateString('fr-CA'); };
+// du lendemain au vendredi (ou la semaine suivante si c'est déjà vendredi ou le week-end)
+function weekRest(d, time) {
+  const out = []; let x = d;
+  for (let k = 0; k < 7 && out.length < 5; k++) { x = addDay(x); const wd = new Date(`${x}T12:00:00`).getDay(); if (wd === 0 || wd === 6) { if (out.length) break; continue; } out.push({ date: x, time }); if (wd === 5) break; }
+  return out;
+}
+
 export default function Booking({ d }) {
   const [lang, setLang] = useState('fr');
   const [geo, setGeo] = useState({ from: null, to: null });
   const [stops, setStops] = useState([]); // arrêts intermédiaires : [{ text, lat, lon }]
   const stopsKey = stops.map((x) => `${x.text}|${x.lat || ''}`).join(';');
   const [est, setEst] = useState(null);
+  const [more, setMore] = useState([]); // autres jours du même trajet (trajets planifiés)
   const [f, setF] = useState({ from: '', to: '', date: todayStr(), time: '', name: '', phone: '', email: '', passengers: 1, flight: '', weekly: false, note: '', pay: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -136,6 +145,7 @@ export default function Booking({ d }) {
     const q = new URLSearchParams(location.search);
     if (q.get('reset') === '1') { try { Object.keys(localStorage).filter((k) => k.startsWith('hmz')).forEach((k) => localStorage.removeItem(k)); } catch { /* rien */ } history.replaceState(null, '', location.pathname); }
     const prof = getMe();
+    if (prof.name && prof.phone) setTimeout(() => signup(prof), 800); // déjà inscrit sur ce téléphone : apparaît dans « Mes clients »
     // ?resa=1 : lien envoyé par message, on va droit au formulaire de réservation (sans le tuto)
     if (q.get('resa') === '1') setTimeout(() => document.querySelector('.pp-sheet form, form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
     else if (onboardingSteps().length) setIntro(true);
@@ -217,18 +227,29 @@ export default function Booking({ d }) {
   const swap = () => { setF((v) => ({ ...v, from: v.to, to: v.from })); setGeo((x) => ({ from: x.to, to: x.from })); };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
+  // inscrit chez ce chauffeur (une fois par téléphone) : il le voit dans « Mes clients »
+  function signup(me) {
+    if (!me?.name || !me?.phone) return;
+    const k = `hmz-signed-${d.slug}`;
+    try { if (localStorage.getItem(k) === me.phone) return; } catch { /* rien */ }
+    fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: d.slug, name: me.name, phone: me.phone, source: new URLSearchParams(location.search).get('src') || 'lien' }) })
+      .then((r) => { if (r.ok) try { localStorage.setItem(k, me.phone); } catch { /* rien */ } }).catch(() => {});
+  }
+
   async function submit(e) {
     e.preventDefault();
     if (!f.pay) { setError(lang === 'en' ? 'Choose how you will pay (card or cash)' : 'Choisissez comment vous payerez (carte ou espèces)'); document.querySelector('.pp-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     setSending(true); setError('');
     const source = new URLSearchParams(location.search).get('src') || 'lien';
-    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, note: withPrefs(f.note), slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon, stops: stops.filter((x) => x.text.length >= 4) }) }).catch(() => null);
+    const r = await fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, more: more.filter((x) => x.date && x.time), note: withPrefs(f.note), slug: d.slug, source, app, lang, fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon, stops: stops.filter((x) => x.text.length >= 4) }) }).catch(() => null);
     setSending(false);
     if (!r) return setError(t.err);
     const j = await r.json();
     if (!r.ok) return setError(j.error || t.err);
-    const s = { id: j.id, status: 'pending', price: j.price || null, app: Boolean(j.app), date: f.date, time: f.time, from: f.from, to: f.to, weekly: f.weekly, when: `${f.date} ${f.time}`, route: `${f.from} → ${f.to}` };
+    const s = { id: j.id, extra: j.extra || 0, status: 'pending', price: j.price || null, app: Boolean(j.app), date: f.date, time: f.time, from: f.from, to: f.to, weekly: f.weekly, when: `${f.date} ${f.time}`, route: `${f.from} → ${f.to}` };
     setSent(s);
+    setMore([]);
+    signup({ name: f.name, phone: f.phone });
     try {
       localStorage.setItem(key, JSON.stringify(s));
       saveMe({ ...getMe(), name: f.name, phone: f.phone, email: f.email || getMe().email });
@@ -262,7 +283,7 @@ export default function Booking({ d }) {
 
   return (
     <div className="cu pp" lang={lang} style={brandStyle(null)}>
-      {intro && d.verified && !sent && <Onboarding driver={d.name} start={d.slug} onDone={() => { const me = getMe(); setF((x) => ({ ...x, name: me.name || x.name, phone: me.phone || x.phone })); setIntro(false); try { window.scrollTo({ top: 0 }); } catch { /* rien */ } }} />}
+      {intro && d.verified && !sent && <Onboarding driver={d.name} start={d.slug} onDone={() => { const me = getMe(); setF((x) => ({ ...x, name: me.name || x.name, phone: me.phone || x.phone })); signup(me); setIntro(false); try { window.scrollTo({ top: 0 }); } catch { /* rien */ } }} />}
       <header className="pp-hero">
         <div className="pp-hero-top"><span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><HomeLink /><span className="pp-kicker">{d.taxi ? t.taxi : t.driver}</span></span><LangSw /></div>
         {!sent ? (
@@ -336,6 +357,22 @@ export default function Booking({ d }) {
               <label className="field grow">{t.day}<input required type="date" value={f.date} min={todayStr()} onChange={set('date')} /></label>
               <label className="field grow">{t.hour}<input required type="time" value={f.time} onChange={set('time')} /></label>
             </div>
+            {more.map((x, i) => (
+              <div key={i} className="cu-row pp-more-trip">
+                <label className="field grow">{lang === 'en' ? `Trip ${i + 2}` : `Trajet ${i + 2}`}<input type="date" value={x.date} min={todayStr()} onChange={(e) => setMore((m) => m.map((y, k) => (k === i ? { ...y, date: e.target.value } : y)))} /></label>
+                <label className="field grow">{t.hour}<input type="time" value={x.time} onChange={(e) => setMore((m) => m.map((y, k) => (k === i ? { ...y, time: e.target.value } : y)))} /></label>
+                <button type="button" className="pp-x" aria-label={lang === 'en' ? 'Remove' : 'Retirer'} onClick={() => setMore((m) => m.filter((_, k) => k !== i))}>×</button>
+              </div>
+            ))}
+            {more.length < 14 && (
+              <div className="pp-plan">
+                <button type="button" className="pp-addstop" onClick={() => setMore((m) => { const last = m.length ? m[m.length - 1] : { date: f.date, time: f.time }; return [...m, { date: addDay(last.date || f.date), time: last.time || f.time }]; })}>
+                  + {lang === 'en' ? 'Add another day (same trip)' : 'Planifier un autre jour (même trajet)'}
+                </button>
+                {more.length === 0 && <button type="button" className="pp-addstop" onClick={() => setMore(weekRest(f.date, f.time))}>+ {lang === 'en' ? 'Rest of the week' : 'Tous les jours jusqu’à vendredi'}</button>}
+              </div>
+            )}
+            {more.length > 0 && <p className="pp-fine" style={{ margin: 0 }}>{lang === 'en' ? `${more.length + 1} trips will be sent to your driver, each at the price shown.` : `${more.length + 1} trajets seront envoyés à votre chauffeur, chacun au prix indiqué.`}</p>}
           </section>
 
           {est && (
@@ -435,7 +472,7 @@ export default function Booking({ d }) {
                   {sent.to && <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{sent.to}</div>}
                 </div>
               </div>
-              <p className="pp-note">{sent.date && sent.time ? new Date(`${sent.date}T${sent.time}:00`).toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : sent.when}{sent.price ? ` · ${sent.price} €, ${lang === 'en' ? 'paid on board' : 'à régler à bord'}` : ''}</p>
+              <p className="pp-note">{sent.date && sent.time ? new Date(`${sent.date}T${sent.time}:00`).toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : sent.when}{sent.price ? ` · ${sent.price} €, ${lang === 'en' ? 'paid on board' : 'à régler à bord'}` : ''}{sent.extra ? (lang === 'en' ? ` · + ${sent.extra} other planned trip${sent.extra > 1 ? 's' : ''}` : ` · + ${sent.extra} autre${sent.extra > 1 ? 's' : ''} trajet${sent.extra > 1 ? 's' : ''} planifié${sent.extra > 1 ? 's' : ''}`) : ''}</p>
             </section>
           )}
           {!app && st !== 'cancelled' && <InstallApp lang={lang} promo={d.appPct} driver={d.name} start={{ d: d.slug, b: sent.id }} persistent />}

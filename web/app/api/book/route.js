@@ -47,7 +47,27 @@ export async function POST(req) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   // preuve d'acceptation des conditions par le client (version, heure, IP, navigateur)
   await serviceClient().from('booking_events').insert({ booking_id: data.id, type: 'terms_accepted', by_user: null, data: { version: TERMS_VERSION, ip: ipOf(req), ua: (req.headers.get('user-agent') || '').slice(0, 200) } }).then(() => {}, () => {});
-  await pushNewBooking(data).catch(() => {});
+  // trajets planifiés : mêmes infos, autres jours (14 max), prix recalculé si l'heure change (nuit, week-end)
+  let extra = 0;
+  const more = (Array.isArray(b.more) ? b.more : []).slice(0, 14)
+    .map((x) => ({ date: clean(x?.date, 10), time: clean(x?.time, 5) }))
+    .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && /^\d{2}:\d{2}$/.test(x.time) && !(x.date === date && x.time === time));
+  if (more.length) {
+    const rows = [];
+    for (const x of more) {
+      const at = parisToISO(x.date, x.time);
+      if (new Date(at) < new Date()) continue;
+      const q2 = q ? await quote(d, { ...b, app: b.app === true, date: x.date, time: x.time }).catch(() => q) : null;
+      const { id: _id, created_at: _c, updated_at: _u, ...base } = data;
+      rows.push({ ...base, pickup_at: at, status: 'pending', ...(q2 ? { price_estimate: q2.price, price_detail: q2.detail } : {}) });
+    }
+    if (rows.length) {
+      const { data: ins } = await serviceClient().from('bookings').insert(rows).select('id');
+      extra = ins?.length || 0;
+      if (ins?.length) await serviceClient().from('booking_events').insert(ins.map((x) => ({ booking_id: x.id, type: 'terms_accepted', by_user: null, data: { version: TERMS_VERSION, ip: ipOf(req), planned_with: data.id } }))).then(() => {}, () => {});
+    }
+  }
+  await pushNewBooking(extra ? { ...data, note: `${extra + 1} trajets planifiés (même trajet, autres jours)${data.note ? ` · ${data.note}` : ''}` } : data).catch(() => {});
   // détection : le chauffeur qui se réserve lui-même (même téléphone, ou même appareil que son compte)
   try {
     const svc = serviceClient();
@@ -57,5 +77,5 @@ export async function POST(req) {
     const { data: same } = dev ? await svc.from('device_links').select('user_id').eq('device_id', dev).eq('user_id', d.member.user_id).limit(1) : { data: [] };
     if ((n(dp?.phone) && n(dp?.phone) === n(row.guest_phone)) || same?.length) await flag('self-booking', { userId: d.member.user_id, bookingId: data.id });
   } catch { /* rien */ }
-  return NextResponse.json({ id: data.id, price: data.price_estimate, app: Boolean(q?.app) });
+  return NextResponse.json({ id: data.id, price: data.price_estimate, app: Boolean(q?.app), extra });
 }

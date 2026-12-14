@@ -97,6 +97,7 @@ export async function snapshot({ sb, uid, user }) {
     sb.from('quick_rides').select('amount, at').eq('driver_id', uid).gte('at', sixAgo).then(must),
   ]);
   const swapsP = swapsFor(svcx, uid).catch(() => []);
+  const clientsP = svcx.from('client_signups').select('name, phone, source, created_at').eq('driver_id', uid).order('created_at', { ascending: false }).limit(300).then((x) => x.data || [], () => []);
   const carP = vehicleSnapshot(uid).catch(() => null);
   const billingP = billingFor(m.company_id).catch(() => null);
   for (const x of [offersP, linksP, teamP, moneyP]) x.catch(() => {}); // évite les rejets orphelins si la lecture principale échoue
@@ -208,7 +209,7 @@ export async function snapshot({ sb, uid, user }) {
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status,
       toBill: list.filter((b) => b.partner?.id === x.id && b.status === 'done' && b.payMode !== 'driver' && !b.invoiced).reduce((t, b) => t + Number(b.price || 0), 0) })),
-    profile, persistent: true, today: today(), reviews: await reviewsP,
+    profile, persistent: true, today: today(), reviews: await reviewsP, clients: await clientsP,
     complete: Boolean(p.first_name && p.last_name && co.siret && m.pro_card && vehicles.length),
     day: { total: rides.reduce((s, r) => s + r.amount, 0), count: rides.length, rides },
     bookings: list,

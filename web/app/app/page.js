@@ -269,9 +269,40 @@ function Sheet({ title, onClose, children, top }) {
   );
 }
 
+// Mes clients : inscrits via ma page (tuto terminé) et clients qui ont déjà réservé, avec leurs courses
+function ClientsSheet({ data }) {
+  const n = (x) => String(x || '').replace(/\D/g, '').slice(-9);
+  const by = new Map();
+  for (const c of data.clients || []) by.set(n(c.phone), { name: c.name, phone: c.phone, since: c.created_at, source: c.source, rides: 0, done: 0 });
+  for (const b of data.bookings || []) {
+    if (!b.phone) continue;
+    const k = n(b.phone); const c = by.get(k) || { name: b.name, phone: b.phone, since: null, source: b.source, rides: 0, done: 0 };
+    c.rides += 1; if (b.status === 'done') c.done += 1; by.set(k, c);
+  }
+  const list = [...by.values()].sort((a, b) => (b.since || '').localeCompare(a.since || '') || b.rides - a.rides);
+  const SRC = { qr: 'carte (QR)', nfc: 'carte NFC', link: 'lien', client_app: 'appli' };
+  if (!list.length) return <p className="dv-muted">Aucun client pour l’instant. Dès qu’une personne termine le tuto sur votre page, elle apparaît ici et vous êtes prévenu.</p>;
+  return (
+    <div className="dv-list dv-clients">
+      <p className="dv-muted small" style={{ margin: '0 0 6px' }}>{list.length} client{list.length > 1 ? 's' : ''} · {list.filter((c) => !c.rides).length} pas encore de course</p>
+      {list.map((c) => (
+        <div key={n(c.phone)} className="dv-client">
+          <span className="dv-inc-av" aria-hidden="true">{(c.name || '?')[0].toUpperCase()}</span>
+          <div className="t">
+            <b>{c.name}</b>
+            <small>{c.rides ? `${c.done} course${c.done > 1 ? 's' : ''} faite${c.done > 1 ? 's' : ''}${c.rides > c.done ? ` · ${c.rides - c.done} à venir` : ''}` : 'Inscrit, pas encore de course'}{c.since ? ` · depuis le ${new Date(c.since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}` : ''}{c.source && SRC[c.source] ? ` · via ${SRC[c.source]}` : ''}</small>
+          </div>
+          <a className="dv-inc-call" href={`tel:${c.phone}`} aria-label={`Appeler ${c.name}`}><Ico n="phone" /></a>
+          <a className="dv-inc-call" href={`sms:${c.phone}`} aria-label={`Écrire à ${c.name}`}><Ico n="msg" /></a>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const SHEETS = {
   avis: ['Mes avis clients'], qr: ['Mon QR code et mon lien'], course: ['Ajouter une course'], depense: ['Ajouter une dépense'],
-  abonnement: ['Mon abonnement'], verif: ['Vérification du compte'], parrainage: ['Parrainage'],
+  abonnement: ['Mon abonnement'], verif: ['Vérification du compte'], parrainage: ['Parrainage'], clients: ['Mes clients'],
   identite: ['Identité'], entreprise: ['Entreprise'], activite: ['Carte pro et activité'], vehicules: ['Véhicules'],
   pro: ['Mes infos pro'], prix: ['Tarifs et rentabilité'], tarifs: ['Mes tarifs'], rentabilite: ['Rentabilité des courses'], client: ['Mode client et objectif'],
   suivi: ['Suivi du véhicule'], alertes: ['Alertes et rappels'], hotels: ['Hôtels et établissements'], equipe: ['Équipe et flotte'], voiture: ['Écran de la voiture'],
@@ -285,6 +316,7 @@ function SheetBody({ id, data, act, close }) {
   if (id === 'abonnement') return <BillingCard b={data.billing} />;
   if (id === 'verif') return <VerifyCard v={data.verification} reload={() => act({ action: 'noop' })} />;
   if (id === 'parrainage') return <ReferralCard b={data.billing} act={act} />;
+  if (id === 'clients') return <ClientsSheet data={data} />;
   if (id === 'suivi') return <VehicleCard data={data} act={act} />;
   if (id === 'alertes') return <AlertsCard data={data} act={act} />;
   if (id === 'equipe') return <Team data={data} act={act} />;
@@ -1574,7 +1606,7 @@ function Me({ data, open }) {
 
       <h2 className="dv-h2">Outils</h2>
       <div className="dv-tiles">
-        {[['qr', 'qr', 'QR et carte NFC'], ['suivi', 'chart', 'Entretien voiture'], ['alertes', 'bell', 'Alertes trains, vols'], ['client', 'screen', 'Mode client'], ['hotels', 'hotel', `Hôtels${(data.partners || []).filter((x) => x.status === 'accepted').length ? ` · ${(data.partners || []).filter((x) => x.status === 'accepted').length}` : ''}`], ['equipe', 'team', 'Équipe'], ['voiture', 'link', 'Écran voiture'], ['parrainage', 'gift', 'Parrainage']].map(([k, ic, t]) => (
+        {[['clients', 'team', `Mes clients${(data.clients || []).length ? ` · ${data.clients.length}` : ''}`], ['qr', 'qr', 'QR et carte NFC'], ['suivi', 'chart', 'Entretien voiture'], ['alertes', 'bell', 'Alertes trains, vols'], ['client', 'screen', 'Mode client'], ['hotels', 'hotel', `Hôtels${(data.partners || []).filter((x) => x.status === 'accepted').length ? ` · ${(data.partners || []).filter((x) => x.status === 'accepted').length}` : ''}`], ['equipe', 'team', 'Équipe'], ['voiture', 'link', 'Écran voiture'], ['parrainage', 'gift', 'Parrainage']].map(([k, ic, t]) => (
           <button type="button" key={k} onClick={() => open(k)}><Ico n={ic} /><span>{t}</span></button>
         ))}
       </div>
