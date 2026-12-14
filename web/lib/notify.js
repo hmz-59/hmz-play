@@ -13,7 +13,7 @@ async function partnerUsers(partnerId) {
 // au chauffeur : nouvelle demande directe
 export async function pushNewBooking(b) {
   const price = b.price_estimate ? ` · ${Number(b.price_estimate)} €` : '';
-  return notifyUser(b.driver_id, { title: 'Nouvelle réservation', body: `${when(b.pickup_at)} · ${b.from_address} → ${b.to_address}${price}`, url: '/app?tab=resa', tag: `resa-${b.id}`, kind: 'resa' });
+  return notifyUser(b.driver_id, { title: 'Nouvelle réservation', body: `${when(b.pickup_at)} · ${b.from_address} → ${b.to_address}${b.stops?.length ? ` (via ${b.stops.length} arrêt${b.stops.length > 1 ? 's' : ''})` : ''}${price}`, url: '/app?tab=resa', tag: `resa-${b.id}`, kind: 'resa' });
 }
 
 // offres d'hôtel nouvellement proposées (cascade) : une notification par chauffeur concerné

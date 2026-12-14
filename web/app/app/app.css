@@ -243,3 +243,9 @@ a.dv-row { color: inherit; text-decoration: none; }
 .dv-change b { color: var(--orange); }
 .dv-change strong { color: var(--text); }
 .dv-change .dv-actions { margin-top: 6px; }
+.dv-inc-route span.stop { font-size: 15px; font-weight: 500; color: #b9b4aa; }
+.dv-inc-route i.via { background: transparent; border: 2px solid var(--accent); width: 9px; height: 9px; }
+.dv-drive-next { font-size: 15px; color: #b9b4aa; line-height: 1.4; }
+/* fluidité : pas d'effet de flou coûteux, défilement et appuis instantanés */
+.dv-top, .dv-nav { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+button, a, .dv-ride.tap { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

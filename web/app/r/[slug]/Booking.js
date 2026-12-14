@@ -177,15 +177,16 @@ export default function Booking({ d }) {
 
   // prix estimé dès que départ et arrivée sont choisis
   useEffect(() => {
-    setEst(null);
-    if (!f.from || !f.to || f.from.length < 4 || f.to.length < 4) return;
+    // l'ancien prix reste affiché pendant le recalcul : pas de clignotement
+    if (!f.from || !f.to || f.from.length < 4 || f.to.length < 4) { setEst(null); return; }
+    let live = true;
     const id = setTimeout(async () => {
       const r = await fetch('/api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         slug: d.slug, app, from: f.from, to: f.to, date: f.date, time: f.time,
         fromLat: geo.from?.lat, fromLon: geo.from?.lon, toLat: geo.to?.lat, toLon: geo.to?.lon, stops: stops.filter((x) => x.text.length >= 4) }) }).catch(() => null);
-      if (r?.ok) setEst(await r.json());
-    }, 600);
-    return () => clearTimeout(id);
+      if (r?.ok) { const j = await r.json(); if (live) setEst(j); }
+    }, geo.from?.lat && geo.to?.lat ? 250 : 500);
+    return () => { live = false; clearTimeout(id); };
   }, [f.from, f.to, f.date, f.time, geo, d.slug, app, stopsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // préférences de trajet enregistrées dans le compte client : ajoutées à la précision envoyée au chauffeur

@@ -35,6 +35,7 @@ export default function BonDoc({ b, d }) {
           <tr><td colSpan={2} style={{ padding: '10px', background: '#eef2f6', fontWeight: 700 }}>Prestation</td></tr>
           <Row k="Date et heure de prise en charge">{frDate(b.date)} à {b.time}</Row>
           <Row k="Lieu de prise en charge">{b.from}</Row>
+          {(b.stops || []).map((x, i) => <Row key={i} k={`Arrêt ${b.stops.length > 1 ? i + 1 : ''}`.trim()}>{x.text}</Row>)}
           <Row k="Destination">{b.to}</Row>
           <Row k="Passagers">{b.passengers}</Row>
           {b.flight && <Row k="Vol / train">{b.flight}</Row>}

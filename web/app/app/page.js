@@ -146,7 +146,7 @@ export default function DriverApp() {
     setDraft({
       type,
       client: { name: booking?.name || '', address: '', email: booking?.email || '', siret: '' },
-      lines: [{ label: booking ? `Transport de personnes le ${fmtDate(booking.date)} à ${booking.time} : ${booking.from} → ${booking.to}` : 'Transport de personnes', qty: 1, unit: booking?.price || '' }],
+      lines: [{ label: booking ? `Transport de personnes le ${fmtDate(booking.date)} à ${booking.time} : ${[booking.from, ...(booking.stops || []).map((x) => x.text), booking.to].join(' → ')}` : 'Transport de personnes', qty: 1, unit: booking?.price || '' }],
       bookingId: booking?.id || '', dueDays: 0, note: '', serviceDate: booking?.date || data.today,
     });
     setTab('docs');
@@ -804,7 +804,7 @@ function Incoming({ b, act, later, open }) {
       <small>{b.offer ? 'Offre d’un établissement' : 'Nouvelle course'}</small>
       <b className="dv-inc-price">{price ? `${price} €` : 'Prix à fixer'}</b>
       <div className="dv-inc-when">{b.date === new Date().toLocaleDateString('fr-CA') ? 'Aujourd’hui' : fmtDate(b.date)} à {b.time}{b.min ? ` · ${b.min} min · ${String(b.km).replace('.', ',')} km` : ''}</div>
-      <div className="dv-inc-route"><span><i />{b.from}</span><span><i className="to" />{b.to}</span></div>
+      <div className="dv-inc-route"><span><i />{b.from}</span>{(b.stops || []).map((x, i) => <span key={i} className="stop"><i className="via" />Arrêt {i + 1} · {x.text}</span>)}<span><i className="to" />{b.to}</span></div>
       <div className="dv-inc-who">{b.name}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}</div>
       <div className="dv-inc-actions">
         <button className="btn main" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: true }) : act({ action: 'accept', id: b.id, price }))}>Accepter</button>
@@ -847,6 +847,7 @@ function DriveMode({ b, act, close, openRide }) {
         <small>{onBoard ? (b.stops?.length ? `Destination, via ${b.stops.length} arrêt${b.stops.length > 1 ? 's' : ''}` : 'Destination') : 'Prise en charge'}</small>
         {onBoard && (b.stops || []).map((x, i) => <span key={i} className="dv-drive-via">Arrêt {i + 1} · {x.text}</span>)}
         <b>{onBoard ? b.to : b.from}</b>
+        {!onBoard && b.stops?.length > 0 && <span className="dv-drive-next">Ensuite : {b.stops.map((x, i) => `arrêt ${i + 1} (${x.text})`).join(', ')}, puis {b.to}</span>}
         {b.note && !onBoard && <em>« {b.note} »</em>}
       </div>
       <div className="dv-drive-go">

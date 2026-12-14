@@ -291,7 +291,7 @@ ol.pp-install-how li::before { content: counter(s); width: 26px; height: 26px; b
 .cl { overflow-x: clip; }
 .pp-quick.mine button[aria-pressed="true"] { background: var(--night); color: #f4f1ea; border-color: var(--night); }
 /* autorisations à la première ouverture */
-.pm { position: fixed; inset: 0; z-index: 60; background: rgba(7,9,11,.72); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.pm { position: fixed; inset: 0; z-index: 60; background: rgba(7,9,11,.8); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .pm-card { width: 100%; max-width: 440px; max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; background: #fff; border-radius: 24px; padding: 24px 20px 20px; display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
 .pm-mark { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold); position: relative; }
 .pm-mark::after { content: ""; position: absolute; inset: 0; margin: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); }

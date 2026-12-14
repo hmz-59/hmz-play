@@ -1,9 +1,12 @@
 import { notFound } from 'next/navigation';
-import { driverBySlug } from '@/lib/db';
+import { cache } from 'react';
+import { driverBySlug as load } from '@/lib/db';
 import { configured } from '@/lib/supa';
 import Booking from './Booking';
 
 export const dynamic = 'force-dynamic';
+// une seule lecture par affichage (titre + page)
+const driverBySlug = cache((slug) => load(slug));
 
 export async function generateMetadata(props) {
   const params = await props.params;

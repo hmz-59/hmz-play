@@ -79,8 +79,27 @@ const docStatus = (d) => (d.type === 'devis'
 export async function snapshot({ sb, uid, user }) {
   const m = await ensureDriver(uid, user);
   const reviewsP = reviewsFor(uid, 30).catch(() => ({ avg: 0, count: 0, items: [] }));
-  await serviceClient().rpc('advance_offers');
-  pushOffers().catch(() => {});
+  const svcx = serviceClient();
+  // tout ce qui ne dépend de rien d'autre part tout de suite, en parallèle : l'appli s'ouvre plus vite
+  const advP = svcx.rpc('advance_offers').then(() => pushOffers().catch(() => {}));
+  const offersP = advP.then(async () => {
+    const offers = must(await svcx.from('booking_offers').select('booking_id, expires_at').eq('driver_id', uid).eq('status', 'offered'));
+    return [offers, offers.length ? must(await svcx.from('bookings').select('*').in('id', offers.map((o) => o.booking_id))) : []];
+  });
+  const linksP = svcx.from('partner_drivers').select('partner_id, status, position').eq('driver_id', uid).then(must).then(async (links) => [links, links.length ? must(await svcx.from('partners').select('id, name, kind, monthly_billing').in('id', links.map((l) => l.partner_id))) : []]);
+  const teamP = Promise.all([
+    svcx.from('company_members').select('user_id, role, slug, active').eq('company_id', m.company_id).eq('active', true).then(must),
+    svcx.from('colleagues').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`).then(must),
+  ]);
+  const sixAgo = `${new Date(new Date().setMonth(new Date().getMonth() - 5)).toLocaleDateString('fr-CA', { timeZone: TZ }).slice(0, 7)}-01`;
+  const moneyP = Promise.all([
+    sb.from('expenses').select('*').eq('driver_id', uid).gte('spent_on', sixAgo).order('spent_on', { ascending: false }).then(must),
+    sb.from('quick_rides').select('amount, at').eq('driver_id', uid).gte('at', sixAgo).then(must),
+  ]);
+  const swapsP = swapsFor(svcx, uid).catch(() => []);
+  const carP = vehicleSnapshot(uid).catch(() => null);
+  const billingP = billingFor(m.company_id).catch(() => null);
+  for (const x of [offersP, linksP, teamP, moneyP]) x.catch(() => {}); // évite les rejets orphelins si la lecture principale échoue
   const since = startOfParisDay();
   const [p, co, vehicles, rates, fixed, device, bookings, docs, quick] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid).single().then(must),
@@ -94,11 +113,8 @@ export async function snapshot({ sb, uid, user }) {
     sb.from('quick_rides').select('*').eq('driver_id', uid).gte('at', since).order('at').then(must),
   ]);
   // offres d'hôtels en attente de réponse de ce chauffeur, et ses hôtels partenaires
-  const svcx = serviceClient();
-  const offers = must(await svcx.from('booking_offers').select('booking_id, expires_at').eq('driver_id', uid).eq('status', 'offered'));
-  const offerBookings = offers.length ? must(await svcx.from('bookings').select('*').in('id', offers.map((o) => o.booking_id))) : [];
-  const links = must(await svcx.from('partner_drivers').select('partner_id, status, position').eq('driver_id', uid));
-  const partners = links.length ? must(await svcx.from('partners').select('id, name, kind, monthly_billing').in('id', links.map((l) => l.partner_id))) : [];
+  const verificationP = verificationOf(uid, co.kind).catch(() => null);
+  const [[offers, offerBookings], [links, partners]] = await Promise.all([offersP, linksP]);
   const partnerName = Object.fromEntries(partners.map((x) => [x.id, x.name]));
   const otherP = [...new Set([...bookings, ...offerBookings].map((b) => b.partner_id).filter((id) => id && !partnerName[id]))];
   if (otherP.length) for (const x of must(await svcx.from('partners').select('id, name').in('id', otherP))) partnerName[x.id] = x.name;
@@ -154,8 +170,7 @@ export async function snapshot({ sb, uid, user }) {
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
   };
   // ---- équipe : flotte et collègues ----
-  const fleetRows = must(await svcx.from('company_members').select('user_id, role, slug, active').eq('company_id', m.company_id).eq('active', true));
-  const colRows = must(await svcx.from('colleagues').select('*').or(`requester_id.eq.${uid},addressee_id.eq.${uid}`));
+  const [fleetRows, colRows] = await teamP;
   const peopleIds = [...new Set([...fleetRows.map((r) => r.user_id), ...colRows.flatMap((c) => [c.requester_id, c.addressee_id])])].filter((x) => x !== uid);
   const people = peopleIds.length ? must(await svcx.from('profiles').select('id, first_name, last_name').in('id', peopleIds)) : [];
   const nameOf = (id) => { const x = people.find((y) => y.id === id); return x ? `${x.first_name} ${x.last_name}`.trim() : 'Chauffeur'; };
@@ -178,11 +193,7 @@ export async function snapshot({ sb, uid, user }) {
     colleagues: colRows.map((c) => { const other = c.requester_id === uid ? c.addressee_id : c.requester_id; return { id: other, name: nameOf(other), status: c.status, incoming: c.addressee_id === uid }; }),
   };
   // ---- dépenses et chiffre du mois ----
-  const sixAgo = `${new Date(new Date().setMonth(new Date().getMonth() - 5)).toLocaleDateString('fr-CA', { timeZone: TZ }).slice(0, 7)}-01`;
-  const [exp, qrm] = await Promise.all([
-    sb.from('expenses').select('*').eq('driver_id', uid).gte('spent_on', sixAgo).order('spent_on', { ascending: false }).then(must),
-    sb.from('quick_rides').select('amount, at').eq('driver_id', uid).gte('at', sixAgo).then(must),
-  ]);
+  const [exp, qrm] = await moneyP;
   const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return d.toLocaleDateString('fr-CA', { timeZone: TZ }).slice(0, 7); });
   const revenue = months.map((mo) => {
     const invoiced = docsOut.filter((x) => x.type !== 'devis' && x.status === 'payée' && (x.paidAt || x.date).startsWith(mo)).reduce((a, x) => a + (x.type === 'avoir' ? -x.totalTTC : x.totalTTC), 0);
@@ -191,9 +202,9 @@ export async function snapshot({ sb, uid, user }) {
     const spent = exp.filter((e) => e.spent_on.startsWith(mo)).reduce((a, e) => a + Number(e.amount), 0);
     return { month: mo, invoiced, directNoDoc, quick, total: invoiced + directNoDoc + quick, spent };
   });
-  const [car, billing, verification] = await Promise.all([vehicleSnapshot(uid).catch(() => null), billingFor(m.company_id).catch(() => null), verificationOf(uid, co.kind).catch(() => null)]);
+  const [car, billing, verification, swaps] = await Promise.all([carP, billingP, verificationP, swapsP]);
   return {
-    team, revenue, car, billing, verification, swaps: await swapsFor(svcx, uid).catch(() => []),
+    team, revenue, car, billing, verification, swaps,
     expenses: exp.map((e) => ({ id: e.id, date: e.spent_on, category: e.category, amount: Number(e.amount), note: e.note || '' })),
     partners: partners.map((x) => ({ ...x, status: links.find((l) => l.partner_id === x.id)?.status,
       toBill: list.filter((b) => b.partner?.id === x.id && b.status === 'done' && b.payMode !== 'driver' && !b.invoiced).reduce((t, b) => t + Number(b.price || 0), 0) })),
@@ -211,9 +222,9 @@ export async function snapshot({ sb, uid, user }) {
 // Version légère pour l'actualisation toutes les 10 s : seulement les courses en cours et la journée.
 // Le reste (factures, clients, véhicule, abonnement…) est rechargé à l'ouverture et toutes les minutes.
 export async function liveSnapshot({ sb, uid, user }) {
-  const m = await ensureDriver(uid, user);
   const svcx = serviceClient();
-  await svcx.rpc('advance_offers');
+  // en parallèle : chaque aller-retour en moins, c'est l'appli qui répond plus vite
+  await Promise.all([ensureDriver(uid, user), svcx.rpc('advance_offers')]);
   pushOffers().catch(() => {});
   const since = startOfParisDay();
   const [bookings, quick, offers] = await Promise.all([
@@ -225,10 +236,11 @@ export async function liveSnapshot({ sb, uid, user }) {
   for (const ob of offerBookings) { ob._offer = offers.find((o) => o.booking_id === ob.id); bookings.unshift(ob); }
   const ids = bookings.map((b) => b.id);
   const pids = [...new Set(bookings.map((b) => b.partner_id).filter(Boolean))];
-  const [msgs, docs, partners] = await Promise.all([
+  const [msgs, docs, partners, swaps] = await Promise.all([
     ids.length ? svcx.from('booking_messages').select('*').in('booking_id', ids).order('created_at').then(must) : [],
     ids.length ? svcx.from('documents').select('id, number, type, booking_id').in('booking_id', ids).then(must) : [],
     pids.length ? svcx.from('partners').select('id, name').in('id', pids).then(must) : [],
+    swapsFor(svcx, uid).catch(() => []),
   ]);
   const msgBy = {};
   for (const x of msgs) (msgBy[x.booking_id] ||= []).push({ id: x.id, sender: x.sender, body: x.sender === 'client' && x.translated ? x.translated : x.body, orig: x.sender === 'client' && x.translated ? x.body : undefined, at: x.created_at, read: Boolean(x.read_at) });
@@ -238,7 +250,7 @@ export async function liveSnapshot({ sb, uid, user }) {
   const list = bookings.map((b) => mapBooking(b, byBooking, msgBy, partnerName));
   const doneToday = list.filter((b) => b.status === 'done' && b.doneAt && b.doneAt >= since && b.price);
   const rides = [...quick.map((r) => ({ at: r.at, amount: Number(r.amount), from: r.source })), ...doneToday.map((b) => ({ at: b.doneAt, amount: Number(b.price), from: 'resa' }))];
-  return { light: true, today: today(), bookings: list, swaps: await swapsFor(svcx, uid).catch(() => []), day: { total: rides.reduce((a, r) => a + r.amount, 0), count: rides.length, rides } };
+  return { light: true, today: today(), bookings: list, swaps, day: { total: rides.reduce((a, r) => a + r.amount, 0), count: rides.length, rides } };
 }
 
 // Bourse : courses que mes collègues proposent (je peux les prendre) et celles que je propose
@@ -688,14 +700,14 @@ export async function driverBySlug(slug) {
   const svc = serviceClient();
   const m = must(await svc.from('company_members').select('*').eq('slug', clean(slug, 40).toLowerCase()).eq('active', true).maybeSingle());
   if (!m || m.suspended_at) return null; // compte suspendu : page de réservation fermée
-  const [p, vehicles, rates, fixed, ver] = await Promise.all([
+  const [p, vehicles, rates, fixed, ver, reviews] = await Promise.all([
     svc.from('profiles').select('first_name').eq('id', m.user_id).single().then(must),
     svc.from('vehicles').select('*').eq('driver_id', m.user_id).limit(1).then(must),
     svc.from('rates').select('*').eq('driver_id', m.user_id).maybeSingle().then(must),
     svc.from('fixed_fares').select('label, price').eq('driver_id', m.user_id).then(must),
     svc.from('driver_verification').select('status').eq('driver_id', m.user_id).maybeSingle().then((x) => x.data),
+    reviewsFor(m.user_id, 3).catch(() => ({ avg: 0, count: 0, items: [] })),
   ]);
-  const reviews = await reviewsFor(m.user_id, 3).catch(() => ({ avg: 0, count: 0, items: [] }));
   const v = vehicles[0];
   return {
     member: m, rates,
