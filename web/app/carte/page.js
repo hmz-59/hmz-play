@@ -33,7 +33,7 @@ export default function Card() {
         <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: '.08em', color: '#3d4652' }}>VOTRE PROCHAIN TRAJET</div>
         <div className="num" style={{ fontSize: 26, marginTop: 8 }}>Réservez {d.firstName} directement</div>
         {qr && <img src={qr} alt="QR code de réservation" style={{ width: 220, height: 220, margin: '16px auto', display: 'block' }} />}
-        <div style={{ fontSize: 14, color: '#3d4652' }}>Scannez ou approchez votre téléphone. Sans appli, paiement à bord.</div>
+        <div style={{ fontSize: 14, color: '#3d4652' }}>Scannez ou approchez votre téléphone. Paiement à bord : carte ou espèces.</div>
         <div style={{ fontSize: 13, color: '#3d4652', marginTop: 8 }}>{[v && `${v.brand} ${v.model}`, d.city].filter(Boolean).join(' · ')}</div>
       </div>
     </div>
