@@ -185,7 +185,7 @@ export default function DriverApp() {
           </button>
         ))}
       </nav>
-      {incomingRide && <Incoming b={incomingRide} act={act} later={() => { ringUntil.current = 0; setIncoming(null); }} open={() => { ringUntil.current = 0; setIncoming(null); setRideId(incomingRide.id); }} />}
+      {incomingRide && <Incoming b={incomingRide} rates={data.profile?.rates} past={incomingRide.phone ? data.bookings.filter((x) => x.phone === incomingRide.phone && x.status === 'done').length : 0} act={act} later={() => { ringUntil.current = 0; setIncoming(null); }} open={() => { ringUntil.current = 0; setIncoming(null); setRideId(incomingRide.id); }} />}
       {drive && <DriveMode b={drive} act={act} close={() => setDriveId(null)} openRide={setRideId} />}
       {ride && (
         <Sheet title={ride.status === 'pending' ? 'Nouvelle demande' : 'Course'} onClose={() => setRideId(null)}>
@@ -796,24 +796,72 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
 }
 
 // Nouvelle course : plein écran façon appel entrant, la sonnerie continue jusqu'à la réponse (90 s max).
-function Incoming({ b, act, later, open }) {
+// Tout ce qu'il faut pour décider en 3 secondes : quand, combien, rentabilité, trajet, client, paiement, précisions.
+function Incoming({ b, act, later, open, past = 0, rates }) {
   const price = b.price ?? b.estimate;
   useEffect(() => { document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; }; }, []);
+  const isToday = b.date === new Date().toLocaleDateString('fr-CA');
+  const startMs = b.date && b.time ? Date.parse(`${b.date}T${b.time}:00`) : NaN;
+  const inMin = Number.isFinite(startMs) ? Math.round((startMs - Date.now()) / 60e3) : null;
+  const soon = inMin == null ? '' : inMin <= 0 ? 'maintenant' : inMin < 60 ? `dans ${inMin} min` : inMin < 24 * 60 ? `dans ${Math.floor(inMin / 60)} h ${String(inMin % 60).padStart(2, '0')}` : '';
+  const perH = price && b.min ? Math.round(price / (b.min / 60)) : null;
+  const net = price && b.km ? Math.round(price - b.km * (rates?.costPerKm ?? 0.15)) : null;
+  const pay = b.payWish === 'card' ? 'Carte (TPE)' : b.payWish === 'cash' ? 'Espèces' : b.payMode && b.payMode !== 'driver' ? `Facturé à ${b.partner?.name || 'l’établissement'}` : 'Non précisé';
+  const facts = [
+    ['Durée', b.min ? `${b.min} min` : '—'],
+    ['Distance', b.km ? `${String(b.km).replace('.', ',')} km` : '—'],
+    ['Passagers', String(b.passengers || 1)],
+    ['Paiement', pay],
+  ];
   return (
     <div className="dv-incoming" role="alertdialog" aria-modal="true" aria-label="Nouvelle course">
-      <div className="dv-inc-pulse"><Ico n="car" /></div>
-      <small>{b.offer ? 'Offre d’un établissement' : 'Nouvelle course'}</small>
-      <b className="dv-inc-price">{price ? `${price} €` : 'Prix à fixer'}</b>
-      <div className="dv-inc-when">{b.date === new Date().toLocaleDateString('fr-CA') ? 'Aujourd’hui' : fmtDate(b.date)} à {b.time}{b.min ? ` · ${b.min} min · ${String(b.km).replace('.', ',')} km` : ''}</div>
-      <div className="dv-inc-route"><span><i />{b.from}</span>{(b.stops || []).map((x, i) => <span key={i} className="stop"><i className="via" />Arrêt {i + 1} · {x.text}</span>)}<span><i className="to" />{b.to}</span></div>
-      <div className="dv-inc-who">{b.name}{b.passengers > 1 ? ` · ${b.passengers} pers.` : ''}{b.payWish ? ` · ${b.payWish === 'card' ? 'carte (TPE)' : 'espèces'}` : ''}</div>
+      <div className="dv-inc-head">
+        <span className="dv-inc-dot" aria-hidden="true"><Ico n="car" /></span>
+        <div><b>{b.offer ? 'Offre d’un établissement' : 'Nouvelle course'}</b><small>{origin(b)}</small></div>
+      </div>
+
+      <div className="dv-inc-top">
+        <div>
+          <span className="dv-inc-k">Prise en charge</span>
+          <b className="dv-inc-time">{b.time}</b>
+          <span className="dv-inc-sub">{isToday ? 'Aujourd’hui' : fmtDate(b.date)}{soon ? ` · ${soon}` : ''}</span>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <span className="dv-inc-k">Prix</span>
+          <b className="dv-inc-price">{price ? `${price} €` : 'À fixer'}</b>
+          {perH ? <span className="dv-inc-sub">≈ {perH} €/h{net != null ? ` · ${net} € net` : ''}</span> : null}
+        </div>
+      </div>
+
+      <div className="dv-inc-route">
+        <div className="r"><i /><div><small>Départ</small><span>{b.from}</span></div></div>
+        {(b.stops || []).map((x, i) => <div key={i} className="r stop"><i className="via" /><div><small>Arrêt {b.stops.length > 1 ? i + 1 : ''}</small><span>{x.text}</span></div></div>)}
+        <div className="r"><i className="to" /><div><small>Arrivée</small><span>{b.to}</span></div></div>
+      </div>
+
+      <div className="dv-inc-facts">{facts.map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}</div>
+
+      <div className="dv-inc-client">
+        <span className="dv-inc-av" aria-hidden="true">{(b.name || '?')[0].toUpperCase()}</span>
+        <div className="t"><b>{b.name}</b><small>{past > 0 ? `Client fidèle · ${past} course${past > 1 ? 's' : ''} avec vous` : 'Nouveau client'}</small></div>
+        {b.phone && <a className="dv-inc-call" href={`tel:${b.phone}`} aria-label={`Appeler ${b.name}`}><Ico n="phone" /></a>}
+      </div>
+
+      {(b.flight || b.note || b.weekly) && (
+        <div className="dv-inc-notes">
+          {b.flight && <span>✈︎ Vol / train : <b>{b.flight}</b></span>}
+          {b.weekly && <span>↻ Course chaque semaine</span>}
+          {b.note && <span>« {b.note} »</span>}
+        </div>
+      )}
+
       <div className="dv-inc-actions">
-        <button className="btn main" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: true }) : act({ action: 'accept', id: b.id, price }))}>Accepter</button>
         <button className="btn" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: false }) : act({ action: 'refuse', id: b.id }))}>Refuser</button>
+        <button className="btn main" onClick={() => (b.offer ? act({ action: 'offer', id: b.id, accept: true }) : act({ action: 'accept', id: b.id, price }))}>Accepter{price ? ` · ${price} €` : ''}</button>
       </div>
       <div className="dv-inc-more">
-        <button type="button" className="dv-link" onClick={open}>Voir le détail ou changer le prix</button>
-        <button type="button" className="dv-link" onClick={later}>Plus tard</button>
+        <button type="button" className="dv-link" onClick={open}>Changer le prix</button>
+        <button type="button" className="dv-link" onClick={later}>Répondre plus tard</button>
       </div>
     </div>
   );
