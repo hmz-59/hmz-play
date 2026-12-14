@@ -226,3 +226,16 @@ a.dv-row { color: inherit; text-decoration: none; }
 .dv-route span.stop { color: var(--muted); font-size: 13px; }
 .dv-route i.via { background: transparent; border: 1.5px solid var(--accent); width: 6px; height: 6px; }
 .dv-drive-via { font-size: 16px; color: #b9b4aa; }
+
+/* Mouvement */
+.dv-alert { animation: mo-glow 2.4s ease-in-out infinite; }
+.dv-nav button.on .dv-ico { animation: mo-bounce .35s ease; }
+.dv-nav button::after { content: ''; display: block; width: 0; height: 3px; border-radius: 3px; background: var(--accent); margin: 3px auto 0; transition: width .25s cubic-bezier(.2,.8,.2,1); }
+.dv-nav button.on::after { width: 18px; }
+.dv-live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.dv-live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: mo-dot 1.4s ease-out infinite; }
+.dv-progress i { transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.dv-card { transition: border-color .3s ease, background-color .3s ease; }
+.dv-ride.tap { transition: background-color .15s ease, transform .12s ease; }
+.dv-ride.tap:active { transform: scale(.99); }
+@media (prefers-reduced-motion: reduce) { .dv-alert, .dv-nav button.on .dv-ico, .dv-live i { animation: none; } .dv-nav button::after, .dv-progress i { transition: none; } }

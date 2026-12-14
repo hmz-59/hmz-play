@@ -119,3 +119,25 @@ button, a, .btn { touch-action: manipulation; }
 /* iPhone : la zone de l'heure et de la batterie reste d'une couleur pleine.
    Sans ça, iOS floute ce qui passe dessous et le haut des écrans paraît à moitié caché. */
 .sb-cover { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #07090b; z-index: 1000; pointer-events: none; }
+
+/* ---------- Mouvement : entrées, retours tactiles, confirmations ---------- */
+@keyframes mo-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mo-pop { 0% { transform: scale(.92); opacity: 0; } 60% { transform: scale(1.03); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes mo-toast { 0% { opacity: 0; transform: translate(-50%, 16px) scale(.96); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1); } 88% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes mo-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,166,77,0); } 50% { box-shadow: 0 0 0 6px rgba(255,166,77,.16); } }
+@keyframes mo-bounce { 0% { transform: translateY(0); } 40% { transform: translateY(-4px); } 100% { transform: translateY(0); } }
+@keyframes mo-dot { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 8px transparent; } }
+.mo-view > * { animation: mo-rise .5s cubic-bezier(.2,.8,.2,1) both; }
+.mo-view > *:nth-child(2) { animation-delay: .05s; } .mo-view > *:nth-child(3) { animation-delay: .1s; } .mo-view > *:nth-child(4) { animation-delay: .15s; }
+.mo-view > *:nth-child(5) { animation-delay: .2s; } .mo-view > *:nth-child(6) { animation-delay: .25s; } .mo-view > *:nth-child(n+7) { animation-delay: .3s; }
+.mo-pop { animation: mo-pop .45s cubic-bezier(.2,.8,.2,1) both; }
+.btn, .cu-btn, .dv-tool, .dv-row, .dv-tiles button, .dv-quick a, .dv-quick button, .pp-quick button, .cl-tabs button, .dv-nav button { transition: transform .12s ease, background-color .2s ease, border-color .2s ease, opacity .2s ease; }
+.btn:active, .cu-btn:active, .dv-tool:active, .dv-row:active, .pp-quick button:active { transform: scale(.97); }
+.mo-toast { transform: translateX(-50%); position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 120; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 999px; background: #f4f1ea; color: #0b0d10; font: 600 15px Inter, sans-serif; box-shadow: 0 14px 40px rgba(0,0,0,.35); animation: mo-toast 2.4s cubic-bezier(.2,.8,.2,1) both; pointer-events: none; }
+.mo-toast svg { width: 20px; height: 20px; fill: none; stroke: #1f9d68; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.mo-toast.err { background: #3a1512; color: #ffd1cb; }
+@media (prefers-reduced-motion: reduce) {
+  .mo-view > *, .mo-pop, .mo-toast { animation: none !important; }
+  .btn:active, .cu-btn:active, .dv-tool:active, .dv-row:active, .pp-quick button:active { transform: none; }
+}

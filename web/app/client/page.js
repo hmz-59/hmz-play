@@ -107,7 +107,7 @@ function Home({ mine, me, app, go }) {
         </div>
       </header>
 
-      <div className="pp-sheet short cl-sheet">
+      <div className="pp-sheet short cl-sheet mo-view">
         {drv ? (
           <section className="pp-card first cl-where">
             <a className="cl-search" href={bookUrl(drv.slug)}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><span>Où allez-vous ?</span></a>
@@ -193,7 +193,7 @@ function Rides({ mine }) {
   return (
     <>
       <header className="pp-hero cl-hero-s"><div className="pp-status"><h1>Mes courses</h1><p>{live.length ? `${live.length} à venir` : 'Aucune course à venir'}{past.length ? ` · ${past.length} passée${past.length > 1 ? 's' : ''}` : ''}</p></div></header>
-      <div className="pp-sheet short cl-sheet">
+      <div className="pp-sheet short cl-sheet mo-view">
         {mine.bookings.length === 0 && <div className="pp-card first pp-empty">Vos courses apparaîtront ici dès votre première réservation, avec le suivi en direct et les reçus.</div>}
         {live.length > 0 && <><h2 className="pp-h2">À venir</h2><div className="pp-rides">{live.map((b) => <Ride key={b.id} b={b} />)}</div></>}
         {past.length > 0 && <><h2 className="pp-h2">Historique</h2><div className="pp-rides">{past.map((b) => <Ride key={b.id} b={b} />)}</div></>}
@@ -223,7 +223,7 @@ function Account({ me, updMe, mine, updMine }) {
   return (
     <>
       <header className="pp-hero cl-hero-s"><div className="pp-status"><h1>Mon compte</h1><p>Gardé sur ce téléphone : pas de mot de passe.</p></div></header>
-      <div className="pp-sheet short cl-sheet">
+      <div className="pp-sheet short cl-sheet mo-view">
         <section className="pp-card first">
           <div className="pp-card-h"><b>Mes coordonnées</b><button className="cu-btn quiet sm" onClick={() => { if (edit) { updMe({ ...me, name: draft.name, phone: draft.phone, email: draft.email }); setEdit(false); } else { setDraft(me); setEdit(true); } }}>{edit ? 'Enregistrer' : 'Modifier'}</button></div>
           {edit ? (

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { every } from '@/lib/poll';
 import Address from './Address';
+import { Count } from '@/components/Motion';
 import { getMe, saveMe, placeLabel, short } from '@/lib/clientStore';
 import { PREFS } from '@/components/Ride';
 import Chat from '@/components/Chat';
@@ -290,7 +291,7 @@ export default function Booking({ d }) {
       )}
 
       {!sent && d.verified && (
-        <form className="pp-sheet" onSubmit={submit}>
+        <form className="pp-sheet mo-view" onSubmit={submit}>
           <section className="pp-card first">
             <div className="pp-card-h"><span className="n">1</span><b>{t.trip}</b></div>
             <div className="pp-legs">
@@ -328,7 +329,7 @@ export default function Booking({ d }) {
           </section>
 
           {est && (
-            <div className="pp-price" aria-live="polite">
+            <div className="pp-price mo-pop" aria-live="polite">
               <div className="l">
                 <b>{t.estimate}{est.app ? (lang === 'en' ? `, app discount −${est.appPct} %` : `, remise appli −${est.appPct} %`) : ''}</b>
                 <small>{est.min} min · {String(est.km).replace('.', ',')} km{est.detail?.fixed ? ` · ${t.fixed}` : ''}{est.detail?.extras?.length ? ` · ${est.detail.extras.map((x) => `${x.label} +${x.pct} %`).join(', ')}` : ''}{est.detail?.applied === 'minimum' ? ` · ${t.minimum}` : ''}{est.detail?.stops ? ` · ${est.detail.stops} ${lang === 'en' ? (est.detail.stops > 1 ? 'stops' : 'stop') : (est.detail.stops > 1 ? 'arrêts' : 'arrêt')}` : ''}</small>
@@ -336,7 +337,7 @@ export default function Booking({ d }) {
                 {est.far && <div className="pp-far">{lang === 'en' ? `That is a ${Math.round(est.km)} km trip. If that is not right, pick each address from the suggestions.` : `Trajet de ${Math.round(est.km)} km. Si ce n’est pas le bon trajet, choisissez chaque adresse dans la liste des suggestions.`}</div>}
                 <small>{d.taxi ? (lang === 'en' ? 'Taxi: estimate at the regulated fare, the taximeter price applies.' : 'Taxi : estimation au tarif réglementé, le prix du taximètre fait foi.') : t.confirmPrice(d.name)}</small>
               </div>
-              <span className="v">{est.app && est.full > est.price && <s>{est.full} €</s>}{est.price} €</span>
+              <span className="v">{est.app && est.full > est.price && <s>{est.full} €</s>}<span><Count value={est.price} /> €</span></span>
             </div>
           )}
 

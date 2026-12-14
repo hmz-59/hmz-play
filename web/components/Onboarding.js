@@ -70,8 +70,10 @@ function InstallStep({ driver, next }) {
     return () => window.removeEventListener('hmz-install-ready', f);
   }, []);
   const install = async () => { const r = await promptInstall(); if (r === 'accepted') next(); };
+  // iPhone dans l'appli Google, Chrome, Instagram, Facebook… : seul Safari crée une vraie appli
+  const notSafari = os === 'ios' && typeof navigator !== 'undefined' && /crios|fxios|edgios|gsa\/|instagram|fban|fbav|snapchat|tiktok|line\//i.test(navigator.userAgent);
   const steps = os === 'ios'
-    ? [['share', <>Touchez <b>Partager</b> en bas de l’écran (le carré avec une flèche vers le haut).</>], ['plus', <>Faites défiler et choisissez <b>Sur l’écran d’accueil</b>.</>], ['check', <>Touchez <b>Ajouter</b>, puis ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]]
+    ? [...(notSafari ? [['share', <><b>Ouvrez d’abord cette page dans Safari</b> (menu ⋯ ou ⋮, puis « Ouvrir dans Safari ») : depuis Google ou Chrome, l’icône ouvrirait juste un lien.</>]] : []), ['share', <>Touchez <b>Partager</b> en bas de l’écran (le carré avec une flèche vers le haut).</>], ['plus', <>Faites défiler et choisissez <b>Sur l’écran d’accueil</b>.</>], ['check', <>Touchez <b>Ajouter</b>, puis ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]]
     : [['dots', <>Touchez le menu <b>⋮</b> en haut à droite du navigateur.</>], ['plus', <>Choisissez <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</>], ['check', <>Ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]];
   return (
     <>

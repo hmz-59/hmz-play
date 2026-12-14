@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { profit } from '@/lib/route';
 import Chat from '@/components/Chat';
 import BonDoc from '@/components/BonDoc';
+import { Count, useToast } from '@/components/Motion';
 import { enablePush, pushState, syncPush, testPush } from '@/lib/pushClient';
 import { ring, unlockAudio } from '@/lib/ring';
 import './app.css';
@@ -21,6 +22,7 @@ export default function DriverApp() {
   const [tab, setTabRaw] = useState('home');
   const setTab = useCallback((t) => { setTabRaw(t); if (typeof window !== 'undefined') window.scrollTo(0, 0); }, []);
   const [err, setErr] = useState('');
+  const [toastNode, toast] = useToast();
   const [draft, setDraft] = useState(null);
   const [sheet, setSheet] = useState(null);
   const [rideId, setRideId] = useState(null);
@@ -84,8 +86,11 @@ export default function DriverApp() {
     if (!r) { setErr('Pas de connexion'); if (quick) load(true); return false; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setErr(j.error || 'Erreur'); if (quick) load(true); return false; }
-    setErr(''); lastFull.current = Date.now(); keep(j); return true;
-  }, [load]);
+    setErr(''); lastFull.current = Date.now(); keep(j);
+    const DONE = { accept: 'Course acceptée, le client est prévenu', refuse: 'Demande refusée', enroute: 'En route : le client vous suit en direct', arrived: 'Client prévenu : vous êtes arrivé', done: 'Course terminée', message: 'Message envoyé', profile: 'Enregistré', ride: 'Course ajoutée', expense: 'Dépense ajoutée', offer: body.accept ? 'Course prise' : 'Offre passée', swap: 'Course proposée aux collègues', transfer: 'Course confiée' };
+    if (DONE[body.action]) toast(DONE[body.action]);
+    return true;
+  }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sonnerie : une nouvelle demande fait sonner l'appli ouverte, et ça recommence toutes les 15 s (2 min max) tant qu'elle attend.
   useEffect(() => { syncPush().catch(() => {}); const u = () => unlockAudio(); document.addEventListener('pointerdown', u); return () => document.removeEventListener('pointerdown', u); }, []);
@@ -164,12 +169,15 @@ export default function DriverApp() {
       </header>
       {err && <div className="dv-err" role="alert">{err}<button type="button" onClick={() => setErr('')} aria-label="Fermer">×</button></div>}
       <main className="dv-main">
+        <div key={tab} className="mo-view dv-view">
         {tab === 'home' && <Home data={data} pending={pending} act={act} go={setTab} open={setSheet} openRide={setRideId} openDrive={setDriveId} />}
         {tab === 'resa' && <Bookings data={data} act={act} openRide={setRideId} />}
         {tab === 'clients' && <Clients data={data} />}
         {tab === 'docs' && <Docs data={data} act={act} draft={draft} setDraft={setDraft} openDoc={openDoc} open={setSheet} />}
         {tab === 'profil' && <Me data={data} open={setSheet} />}
+        </div>
       </main>
+      {toastNode}
       <nav className="dv-nav" aria-label="Navigation">
         {[['home', 'Accueil', 'home'], ['resa', 'Courses', 'cal'], ['clients', 'Clients', 'users'], ['docs', 'Argent', 'wallet'], ['profil', 'Moi', 'user']].map(([id, label, ic]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined}>
@@ -406,7 +414,7 @@ function Home({ data, pending, act, go, open, openRide, openDrive }) {
 
       {now && (
         <section className="dv-card dv-now">
-          <div className="dv-card-h"><b>{nowTitle}</b><span className="dv-muted">{origin(now)}</span></div>
+          <div className="dv-card-h"><b>{nowTitle}</b>{now.status !== 'accepted' ? <span className="dv-live"><i />En direct</span> : <span className="dv-muted">{origin(now)}</span>}</div>
           <RideRow b={now} onOpen={() => openRide(now.id)} />
           <NextStep b={now} act={act} onOpen={() => openRide(now.id)} />
           <QuickBar b={now} onOpen={() => openRide(now.id)} />
@@ -425,7 +433,7 @@ function Home({ data, pending, act, go, open, openRide, openDrive }) {
 
       <section className="dv-card dv-today">
         <div className="dv-card-h"><span className="dv-muted">Aujourd’hui</span><span className="dv-muted">Objectif {profile.goal} €</span></div>
-        <div className="dv-big">{euros(day.total)}</div>
+        <div className="dv-big"><Count value={day.total} format={euros} /></div>
         <div className="dv-progress"><i style={{ width: `${pct}%` }} /></div>
         <div className="dv-stats">
           <div><b>{day.count}</b><span>course{day.count > 1 ? 's' : ''}</span></div>
@@ -692,7 +700,7 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
   const finish = async (payment) => { if (await act({ action: 'done', id: b.id, payment, price: String(final).replace(',', '.') })) close(); };
   const tell = (ok) => ok && close();
   return (
-    <div className="col dv-detail">
+    <div className="col dv-detail mo-view">
       <div className="dv-card">
         <div className="dv-card-h"><span className="dv-muted">{origin(b)}</span><span className="dv-muted">{fmtDate(b.date)} · {b.time}</span></div>
         <RideRow b={b} />
@@ -899,7 +907,7 @@ function Docs({ data, act, draft, setDraft, openDoc, open }) {
       <h1 className="dv-h1">Argent</h1>
       <section className="dv-card dv-today">
         <span className="dv-muted">Encaissé ce mois</span>
-        <div className="dv-big">{euros(data.revenue?.[0]?.total || 0)}</div>
+        <div className="dv-big"><Count value={data.revenue?.[0]?.total || 0} format={euros} /></div>
         <div className="dv-stats">
           <div><b>{euros(due)}</b><span>à encaisser</span></div>
           <div><b>{euros(spent)}</b><span>dépenses du mois</span></div>

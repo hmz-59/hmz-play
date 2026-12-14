@@ -53,7 +53,7 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
   const sub = promo
     ? (en ? `Install ${BRAND}: ${driver || 'your driver'} in one tap, live tracking, and the discount applied automatically.` : `Installez ${BRAND} : ${driver || 'votre chauffeur'} en un geste, le suivi en direct et la remise appliquée automatiquement.`)
     : (en ? 'Book your drivers in one tap, follow your rides live and get notified when your car arrives.' : 'Vos chauffeurs en un geste, vos courses en direct, une alerte quand la voiture arrive.');
-  const safari = /iphone|ipad|ipod/i.test(navigator.userAgent) && /crios|fxios|edgios/i.test(navigator.userAgent);
+  const safari = /iphone|ipad|ipod/i.test(navigator.userAgent) && /crios|fxios|edgios|gsa\/|instagram|fban|fbav|snapchat|tiktok|line\//i.test(navigator.userAgent);
   return (
     <div className={`pp-install${promo ? ' promo' : ''}`}>
       <div className="pp-install-top">
@@ -69,7 +69,7 @@ export default function InstallApp({ lang = 'fr', compact = false, promo = 0, dr
       {!short && state === 'other' && <div className="pp-install-how">{en ? <>Open your browser menu, then <b>Install app</b> or <b>Add to Home screen</b>.</> : <>Ouvrez le menu du navigateur, puis <b>Installer l’appli</b> ou <b>Ajouter à l’écran d’accueil</b>.</>}</div>}
       {!short && state === 'ios' && (
         <ol className="pp-install-how">
-          {safari && <li><span>{en ? <>Open this page in <b>Safari</b>.</> : <>Ouvrez cette page dans <b>Safari</b>.</>}</span></li>}
+          {safari && <li><span>{en ? <>Open this page in <b>Safari</b>.</> : <><b>Ouvrez cette page dans Safari</b> (menu ⋯ puis « Ouvrir dans Safari ») : depuis Google ou Chrome, l’icône ouvrirait juste un lien.</>}</span></li>}
           <li><span>{en ? <>Tap <b>Share</b> <span className="pp-share" aria-hidden="true">⬆︎</span> at the bottom of the screen.</> : <>Touchez <b>Partager</b> <span className="pp-share" aria-hidden="true">⬆︎</span> en bas de l’écran.</>}</span></li>
           <li><span>{en ? <>Choose <b>Add to Home Screen</b>.</> : <>Choisissez <b>Sur l’écran d’accueil</b>.</>}</span></li>
           <li><span>{en ? <>Open <b>{BRAND}</b> from your home screen.</> : <>Ouvrez <b>{BRAND}</b> depuis l’écran d’accueil.</>}</span></li>

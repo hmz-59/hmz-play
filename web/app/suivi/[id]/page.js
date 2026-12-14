@@ -80,13 +80,13 @@ export default function Suivi() {
           {live && <span className="pp-live"><i />En direct</span>}
         </div>
         <div className="pp-status" aria-live="polite">
-          <h1>{LABEL[s.status] || s.status}</h1>
+          <h1 key={s.status} className="mo-pop">{LABEL[s.status] || s.status}</h1>
           {sub && <p>{sub}</p>}
           {!['refused', 'cancelled'].includes(s.status) && <div className="pp-track" aria-hidden="true">{STEPS.map((l, i) => <div key={l} className={i + 1 <= step ? 'on' : ''}>{l}</div>)}</div>}
         </div>
       </header>
 
-      <div className="pp-sheet short">
+      <div className="pp-sheet short mo-view">
         {d && ['accepted', 'enroute', 'arrived'].includes(s.status) && <Approach s={s} d={d} />}
         {d && (
           <section className="pp-card first">

@@ -21,6 +21,8 @@ export const metadata = {
   alternates: { canonical: '/' },
   manifest: '/manifest.json',
   appleWebApp: { capable: true, title: `${BRAND}`, statusBarStyle: 'black' },
+  // iPhone : ouvrir l'icône de l'écran d'accueil en plein écran, comme une appli (et non comme un lien)
+  other: { 'apple-mobile-web-app-capable': 'yes' },
   icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
 };
 export const viewport = { themeColor: '#07090b', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
