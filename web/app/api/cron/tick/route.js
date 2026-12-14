@@ -28,21 +28,29 @@ export async function POST(req) {
 
   // 1) rappels de mes courses (chauffeur) + rappel 1 h avant au client
   const { data: soon } = await svc.from('bookings').select('id, driver_id, guest_name, from_address, to_address, pickup_at, flight_number')
-    .eq('status', 'accepted').gte('pickup_at', new Date(now).toISOString()).lte('pickup_at', new Date(now + 4 * 36e5).toISOString());
+    .eq('status', 'accepted').gte('pickup_at', new Date(now).toISOString()).lte('pickup_at', new Date(now + 40 * 36e5).toISOString());
+  const pDay = (t) => new Date(t).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+  const pHour = Number(new Date(now).toLocaleString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }));
+  const tomorrow = pDay(now + 864e5);
   for (const b of soon || []) {
     const mins = (Date.parse(b.pickup_at) - now) / 60e3;
     const m = members?.find((x) => x.user_id === b.driver_id);
     const a = m?.alerts || {};
     if (m && a.push !== false && a.reminders !== false) {
-      for (const o of a.reminderOffsets || [60, 15]) {
+      // la veille à 20 h, puis 1 h, 30 min et 10 min avant (toujours), plus les rappels choisis dans les réglages
+      const offs = [...new Set([...(a.reminderOffsets || []), 1440, 60, 30, 10])];
+      if (offs.includes(1440) && pDay(b.pickup_at) === tomorrow && pHour >= 20 && await once(b.driver_id, `rem:${b.id}:veille`)) {
+        stats.reminders += await notifyUser(b.driver_id, { title: `Demain à ${hm(b.pickup_at)} : course de ${b.guest_name || 'votre client'}`, body: `${b.from_address} → ${b.to_address}${b.flight_number ? ` · vol/train ${b.flight_number}` : ''}`, url: '/app?tab=resa', tag: `rem-${b.id}` });
+      }
+      for (const o of offs.filter((x) => x < 1440)) {
         if (mins <= o && mins > o - 5 && await once(b.driver_id, `rem:${b.id}:${o}`)) {
-          stats.reminders += await notifyUser(b.driver_id, { title: `Course dans ${o >= 60 ? `${o / 60} h` : `${o} min`}`, body: `${hm(b.pickup_at)} · ${b.guest_name || 'Client'} · ${b.from_address} → ${b.to_address}${o <= 20 ? ' · pensez à toucher « Je pars le chercher »' : ''}`, url: '/app?tab=resa', tag: `rem-${b.id}` });
+          stats.reminders += await notifyUser(b.driver_id, { title: `Course dans ${o >= 60 ? `${o / 60} h` : `${o} min`}`, body: `${hm(b.pickup_at)} · ${b.guest_name || 'Client'} · ${b.from_address} → ${b.to_address}${o <= 20 ? ' · pensez à toucher « Je pars le chercher »' : ''}`, url: '/app?tab=resa', tag: `rem-${b.id}`, ...(o <= 10 ? { kind: 'resa' } : {}) });
         }
       }
     }
     if (mins <= 60 && mins > 55 && await once(b.driver_id, `crem:${b.id}`)) await notifyBooking(b.id, { title: 'Votre chauffeur arrive dans 1 h', body: `Prise en charge à ${hm(b.pickup_at)}`, url: `/suivi/${b.id}` });
     // 2) retard de vol : on prévient le chauffeur (toutes les 30 min au plus par course)
-    if (b.flight_number && process.env.AIRLABS_API_KEY && await once(b.driver_id, `fl:${b.id}:${Math.floor(now / 18e5)}`)) {
+    if (mins <= 240 && b.flight_number && process.env.AIRLABS_API_KEY && await once(b.driver_id, `fl:${b.id}:${Math.floor(now / 18e5)}`)) {
       const d = await flightDelay(b.flight_number);
       if (d) {
         await svc.from('tracked_trips').upsert({ booking_id: b.id, kind: 'flight', number: b.flight_number, estimated: d.arrival.toISOString(), status: d.status, updated_at: new Date().toISOString() });

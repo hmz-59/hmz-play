@@ -166,7 +166,7 @@ export async function snapshot({ sb, uid, user }) {
       costPerKm: Number(rates?.cost_per_km ?? 0.15), targetHourly: Number(rates?.target_hourly ?? 30), countReturn: Boolean(rates?.count_return),
       notesAlways: Boolean(rates?.notes_always), cancelFee: Number(rates?.cancel_fee ?? 0), nightPct: Number(rates?.surcharges?.night?.pct ?? 0), bookingFee: Number(rates?.surcharges?.booking ?? 0), sundayPct: Number(rates?.surcharges?.sunday_pct ?? 0), appPct: Number(rates?.surcharges?.app_pct ?? 10), fixed: fixed.map((f) => ({ label: f.label, price: Number(f.price) })),
     },
-    alerts: { trains: true, flights: true, shows: true, matches: true, reminders: true, offsets: [60, 30, 10], reminderOffsets: [60, 15], push: true, ...(m.alerts || {}) },
+    alerts: { trains: true, flights: true, shows: true, matches: true, reminders: true, offsets: [60, 30, 10], reminderOffsets: [1440, 60, 30, 10], push: true, ...(m.alerts || {}) },
     goal: m.daily_goal, googleReview: m.google_review_url || '', wifiName: m.wifi_name || '', wifiCode: m.wifi_code || '', city: m.city || '',
   };
   // ---- équipe : flotte et collègues ----
@@ -641,7 +641,7 @@ export async function act(ctx, a) {
       must(await serviceClient().from('company_members').update({ alerts: {
         trains: x.trains !== false, flights: x.flights !== false, shows: x.shows !== false, matches: x.matches !== false,
         reminders: x.reminders !== false, push: x.push !== false,
-        offsets: pick(x.offsets, [120, 90, 60, 30, 15, 10, 5]), reminderOffsets: pick(x.reminderOffsets, [1440, 120, 60, 30, 15, 5]),
+        offsets: pick(x.offsets, [120, 90, 60, 30, 15, 10, 5]), reminderOffsets: pick(x.reminderOffsets, [1440, 120, 60, 30, 15, 10, 5]),
       } }).eq('company_id', m.company_id).eq('user_id', uid));
       break;
     }

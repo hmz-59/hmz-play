@@ -1461,7 +1461,7 @@ function JoinHotel({ act }) {
 
 // ---------------- Alertes et rappels ----------------
 const OFFS = [[120, '2 h'], [90, '1 h 30'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [10, '10 min'], [5, '5 min']];
-const ROFFS = [[1440, 'La veille'], [120, '2 h'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [5, '5 min']];
+const ROFFS = [[1440, 'La veille (20 h)'], [120, '2 h'], [60, '1 h'], [30, '30 min'], [15, '15 min'], [10, '10 min'], [5, '5 min']];
 
 function AlertsCard({ data, act }) {
   const [a, setA] = useState(data.profile.alerts);
