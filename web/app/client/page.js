@@ -286,6 +286,11 @@ function Account({ me, updMe, mine, updMine }) {
           </section>
         )}
 
+        <button type="button" className="cu-btn text full" onClick={() => {
+          if (!window.confirm('Effacer de ce téléphone votre nom, vos adresses, vos chauffeurs et l’historique de vos courses ?')) return;
+          try { Object.keys(localStorage).filter((k) => k.startsWith('hmz')).forEach((k) => localStorage.removeItem(k)); } catch { /* rien */ }
+          location.href = '/client';
+        }}>Effacer mes données de ce téléphone</button>
         <p className="pp-fine">Vos informations restent sur ce téléphone et ne servent qu’à vos réservations. <a href="/confidentialite">Confidentialité</a> · <a href="/conditions">Conditions</a></p>
       </div>
     </>
