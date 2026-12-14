@@ -77,6 +77,7 @@ export default function DriverApp() {
   }, [load]);
 
   const act = useCallback(async (body) => {
+    try { navigator.vibrate?.(12); } catch { /* rien */ }
     // réponse immédiate à l'écran pour les gestes courants, confirmée ensuite par le serveur
     if (['accept', 'refuse', 'offer', 'change'].includes(body.action)) { ringUntil.current = 0; setIncoming(null); }
     const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
@@ -659,10 +660,23 @@ function NextStep({ b, act, onOpen }) {
       <button className="btn grow" onClick={() => act({ action: 'refuse', id: b.id })}>Refuser</button>
     </div>
   );
-  if (b.status === 'accepted') return <button className="btn main full" onClick={() => startRide(act, b)}>Je pars le chercher</button>;
-  if (b.status === 'enroute') return <button className="btn main full" onClick={() => act({ action: 'arrived', id: b.id })}>Client à bord</button>;
-  if (b.status === 'arrived') return <button className="btn main full" onClick={onOpen}>Terminer la course</button>;
+  const late = dueHint(b);
+  const wrap = (btn) => (late ? <div className="dv-due"><span className="dv-due-t"><i aria-hidden="true" />{late}</span>{btn}</div> : btn);
+  if (b.status === 'accepted') return wrap(<button className={`btn main full${late ? ' pulse' : ''}`} onClick={() => startRide(act, b)}>Je pars le chercher</button>);
+  if (b.status === 'enroute') return wrap(<button className={`btn main full${late ? ' pulse' : ''}`} onClick={() => act({ action: 'arrived', id: b.id })}>Client à bord</button>);
+  if (b.status === 'arrived') return wrap(<button className={`btn main full${late ? ' pulse' : ''}`} onClick={onOpen}>Terminer la course</button>);
   return null;
+}
+
+// Rappel visible quand l'étape suivante tarde (partir, prise en charge, fin de course) : rien ne s'oublie.
+function dueHint(b) {
+  const t = b.date && b.time ? Date.parse(`${b.date}T${b.time}:00`) : NaN;
+  if (!Number.isFinite(t)) return '';
+  const now = Date.now(), m = (now - t) / 60e3;
+  if (b.status === 'accepted' && m >= -20) return m >= 0 ? `Prise en charge prévue à ${b.time} : partez maintenant` : `Départ conseillé : prise en charge dans ${Math.ceil(-m)} min`;
+  if (b.status === 'enroute' && m >= 5) return 'Client à bord ? Validez la prise en charge';
+  if (b.status === 'arrived' && m >= (Number(b.min) || 20) + 10) return 'Arrivé ? Terminez la course et notez le paiement';
+  return '';
 }
 
 // Raccourcis du bas d'une carte : appeler, itinéraire, détail (avec les messages non lus).

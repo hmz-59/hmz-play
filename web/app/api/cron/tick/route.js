@@ -36,7 +36,7 @@ export async function POST(req) {
     if (m && a.push !== false && a.reminders !== false) {
       for (const o of a.reminderOffsets || [60, 15]) {
         if (mins <= o && mins > o - 5 && await once(b.driver_id, `rem:${b.id}:${o}`)) {
-          stats.reminders += await notifyUser(b.driver_id, { title: `Course dans ${o >= 60 ? `${o / 60} h` : `${o} min`}`, body: `${hm(b.pickup_at)} · ${b.guest_name || 'Client'} · ${b.from_address} → ${b.to_address}`, url: '/app?tab=resa', tag: `rem-${b.id}` });
+          stats.reminders += await notifyUser(b.driver_id, { title: `Course dans ${o >= 60 ? `${o / 60} h` : `${o} min`}`, body: `${hm(b.pickup_at)} · ${b.guest_name || 'Client'} · ${b.from_address} → ${b.to_address}${o <= 20 ? ' · pensez à toucher « Je pars le chercher »' : ''}`, url: '/app?tab=resa', tag: `rem-${b.id}` });
         }
       }
     }
@@ -51,6 +51,19 @@ export async function POST(req) {
         }
       }
     }
+  }
+
+  // 2 bis) étapes oubliées : partir, valider la prise en charge, terminer la course (une fois chacune)
+  const { data: live } = await svc.from('bookings').select('id, driver_id, status, guest_name, from_address, to_address, pickup_at, duration_min')
+    .in('status', ['accepted', 'enroute', 'arrived']).gte('pickup_at', new Date(now - 6 * 36e5).toISOString()).lte('pickup_at', new Date(now + 30 * 60e3).toISOString());
+  for (const b of live || []) {
+    const m = (now - Date.parse(b.pickup_at)) / 60e3;
+    const who = b.guest_name || 'le client';
+    let n = null;
+    if (b.status === 'accepted' && m >= 0) n = ['go', `Course de ${hm(b.pickup_at)} : partez-vous ?`, `Touchez « Je pars le chercher » : ${who} vous suit en direct.`];
+    else if (b.status === 'enroute' && m >= 10) n = ['onboard', `${who} est à bord ?`, 'Validez la prise en charge dans l’appli.'];
+    else if (b.status === 'arrived' && m >= (Number(b.duration_min) || 20) + 15) n = ['end', 'Course terminée ?', `Validez la fin et le paiement de ${who} (${b.to_address}).`];
+    if (n && await once(b.driver_id, `step:${b.id}:${n[0]}`)) stats.reminders += await notifyUser(b.driver_id, { title: n[1], body: n[2], url: '/app', tag: `step-${b.id}`, kind: 'resa' });
   }
 
   // 3) alertes de demande, selon les choix de chaque chauffeur (types et délais)
