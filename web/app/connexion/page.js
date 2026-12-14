@@ -10,6 +10,7 @@ export default function Connexion() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [resetMsg, setResetMsg] = useState('');
+  useEffect(() => { const q = new URLSearchParams(location.search); if (q.get('lien') === 'expire') setErr(q.get('reset') ? 'Ce lien a expiré ou a déjà servi. Écris ton e-mail ci-dessous et touche « Mot de passe oublié » pour en recevoir un nouveau.' : 'Ce lien a expiré ou a déjà servi. Connecte-toi ou redemande un lien.'); }, []);
   const forgot = async () => {
     setErr(''); setResetMsg('');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return setErr('Écris d’abord ton e-mail ci-dessus, puis touche « Mot de passe oublié ».');
