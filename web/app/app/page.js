@@ -28,6 +28,8 @@ export default function DriverApp() {
   const [rideId, setRideId] = useState(null);
   const [driveId, setDriveId] = useState(null);
   const [bonId, setBonId] = useState(null);
+  // bon de commande ouvrable de partout (carte, mode conduite) : contrôle routier en un geste
+  useEffect(() => { const f = (e) => setBonId(e.detail); window.addEventListener('hmz-bon', f); return () => window.removeEventListener('hmz-bon', f); }, []);
 
   useEffect(() => { const t = new URLSearchParams(location.search).get('tab'); if (t) setTab(t); }, []);
 
@@ -199,7 +201,7 @@ export default function DriverApp() {
         </Sheet>
       )}
       {bonRide && (
-        <Sheet title={`Bon ${bonRide.bon.num}`} onClose={() => setBonId(null)}>
+        <Sheet top title={`Bon de commande ${bonRide.bon.num}`} onClose={() => setBonId(null)}>
           <div className="dv-bon"><BonDoc b={bonRide} d={data.profile} /></div>
           <button type="button" className="btn main full noprint" onClick={() => window.print()}><Ico n="receipt" />Imprimer ou enregistrer en PDF</button>
           <p className="dv-muted small noprint">À montrer en cas de contrôle : ce bon prouve que la course a été réservée à l’avance.</p>
@@ -253,14 +255,14 @@ const IC = {
 function Ico({ n }) { return <svg className="dv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d={IC[n]} /></svg>; }
 
 // ---------------- Feuille plein écran (pages du compte, QR, formulaires) ----------------
-function Sheet({ title, onClose, children }) {
+function Sheet({ title, onClose, children, top }) {
   useEffect(() => {
     const k = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', k); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [onClose]);
   return (
-    <div className="dv-sheet" role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`dv-sheet${top ? ' top' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
       <header><button type="button" className="dv-iconbtn" onClick={onClose} aria-label="Retour"><Ico n="back" /></button><b>{title}</b><span /></header>
       <div className="dv-sheet-body">{children}</div>
     </div>
@@ -684,6 +686,8 @@ function dueHint(b) {
   return '';
 }
 
+const openBon = (id) => window.dispatchEvent(new CustomEvent('hmz-bon', { detail: id }));
+
 // Raccourcis du bas d'une carte : appeler, itinéraire, détail (avec les messages non lus).
 function QuickBar({ b, onOpen }) {
   const nav = navLinks(b);
@@ -692,6 +696,7 @@ function QuickBar({ b, onOpen }) {
     <div className="dv-quick">
       {live && b.phone && <a href={`tel:${b.phone}`}><Ico n="phone" />Appeler</a>}
       {live && <a href={nav.waze} target="_blank" rel="noreferrer"><Ico n="nav" />Itinéraire</a>}
+      {b.bon && <button type="button" onClick={() => openBon(b.id)}><Ico n="receipt" />Bon</button>}
       <button type="button" onClick={onOpen}>{b.unread ? <em>{b.unread}</em> : <Ico n="msg" />}Détail</button>
     </div>
   );
@@ -943,6 +948,7 @@ function DriveMode({ b, act, close, openRide }) {
         {!onBoard && b.stops?.length > 0 && <span className="dv-drive-next">Ensuite : {b.stops.map((x, i) => `arrêt ${i + 1} (${x.text})`).join(', ')}, puis {b.to}</span>}
         {b.note && !onBoard && <em>« {b.note} »</em>}
       </div>
+      {b.bon && <button type="button" className="btn light full dv-drive-bon" onClick={() => openBon(b.id)}><Ico n="receipt" />Bon de commande {b.bon.num} (contrôle)</button>}
       <div className="dv-drive-go">
         <a className="btn" href={nav.waze} target="_blank" rel="noreferrer"><Ico n="nav" />Waze</a>
         <a className="btn" href={nav.maps} target="_blank" rel="noreferrer"><Ico n="nav" />Maps</a>

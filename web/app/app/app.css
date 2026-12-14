@@ -288,3 +288,4 @@ button, a, .dv-ride.tap { touch-action: manipulation; -webkit-tap-highlight-colo
 .btn.danger { background: #b42318; color: #fff; border-color: #b42318; }
 .btn.danger[disabled] { opacity: .45; }
 .dv-link.danger { color: #ff8a80; }
+.dv-sheet.top { z-index: 85; }
