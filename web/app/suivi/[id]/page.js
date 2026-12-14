@@ -1,4 +1,5 @@
 'use client';
+import HomeLink from '@/components/HomeLink';
 import { useEffect, useState } from 'react';
 import { every } from '@/lib/poll';
 import { useParams } from 'next/navigation';
@@ -75,6 +76,7 @@ export default function Suivi() {
     <div className="cu pp" style={brandStyle(brand?.color)}>
       <header className={`pp-hero${cover ? ' photo' : ''}`} style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
         <div className="pp-hero-top">
+          <HomeLink />
           {place
             ? <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span className="pp-mono sm">{logo ? <img src={logo} alt="" /> : (place[0] || '').toUpperCase()}</span><span className="pp-kicker" style={{ opacity: 1, fontWeight: 600 }}>{place}</span></span>
             : <span className="pp-kicker">Votre course</span>}

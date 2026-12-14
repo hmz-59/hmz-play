@@ -1,4 +1,5 @@
 'use client';
+import HomeLink from '@/components/HomeLink';
 import { useEffect, useState } from 'react';
 import { every } from '@/lib/poll';
 import Address from './Address';
@@ -259,7 +260,7 @@ export default function Booking({ d }) {
     <div className="cu pp" lang={lang} style={brandStyle(null)}>
       {intro && d.verified && !sent && <Onboarding driver={d.name} start={d.slug} onDone={() => { const me = getMe(); setF((x) => ({ ...x, name: me.name || x.name, phone: me.phone || x.phone })); setIntro(false); try { window.scrollTo({ top: 0 }); } catch { /* rien */ } }} />}
       <header className="pp-hero">
-        <div className="pp-hero-top"><span className="pp-kicker">{d.taxi ? t.taxi : t.driver}</span><LangSw /></div>
+        <div className="pp-hero-top"><span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><HomeLink /><span className="pp-kicker">{d.taxi ? t.taxi : t.driver}</span></span><LangSw /></div>
         {!sent ? (
           <>
             <div className="pp-who">
