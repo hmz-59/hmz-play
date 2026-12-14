@@ -134,6 +134,7 @@ export default function Booking({ d }) {
     if ((navigator.language || '').slice(0, 2) !== 'fr') setLang('en');
     setApp(isInstalled());
     const q = new URLSearchParams(location.search);
+    if (q.get('reset') === '1') { try { Object.keys(localStorage).filter((k) => k.startsWith('hmz')).forEach((k) => localStorage.removeItem(k)); } catch { /* rien */ } history.replaceState(null, '', location.pathname); }
     const prof = getMe();
     if (onboardingSteps().length) setIntro(true);
     setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);

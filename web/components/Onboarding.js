@@ -7,8 +7,9 @@ import { getMe, saveMe } from '@/lib/clientStore';
 
 // Accueil du client, une seule fois : 1. son nom et son téléphone, 2. l'appli sur l'écran d'accueil, 3. localisation et notifications.
 // Chaque étape déjà faite est sautée (nom connu, appli installée, autorisations données).
-const done = (k) => { try { return localStorage.getItem(`hmz-ob-${k}`) === '1'; } catch { return false; } };
-const mark = (k) => { try { localStorage.setItem(`hmz-ob-${k}`, '1'); } catch {} };
+// tant que l'appli n'est pas sur l'écran d'accueil, le tuto revient à chaque visite (au plus une fois toutes les 12 h)
+const done = (k) => { try { const v = Number(localStorage.getItem(`hmz-ob-${k}`)); return v > 1 && Date.now() - v < 12 * 3600e3; } catch { return false; } };
+const mark = (k) => { try { localStorage.setItem(`hmz-ob-${k}`, String(Date.now())); } catch {} };
 
 export function onboardingSteps() {
   const me = getMe();
