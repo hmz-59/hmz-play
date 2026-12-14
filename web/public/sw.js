@@ -22,7 +22,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 // Hors connexion : l'appli s'ouvre même sans réseau (dernière version connue), les fichiers fixes se chargent instantanément.
-const CACHE = 'hmz-v3';
+const CACHE = 'hmz-v4';
 const SHELL = ['/app', '/client', '/hotel'];
 const SHELLS = ['/app', '/client', '/hotel'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})));

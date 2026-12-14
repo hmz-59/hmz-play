@@ -68,7 +68,7 @@ function NameStep({ driver, next }) {
 function CopyLink() {
   const [ok, setOk] = useState(false);
   const copy = async () => { try { await navigator.clipboard.writeText(location.href); setOk(true); } catch { /* rien */ } };
-  return <button type="button" className="cu-btn quiet full" onClick={copy}>{ok ? 'Lien copié : collez-le dans Safari' : 'Copier le lien pour l’ouvrir dans Safari'}</button>;
+  return <button type="button" className="cu-btn brand full" onClick={copy}>{ok ? 'Lien copié ✓ Ouvrez Safari' : 'Copier le lien'}</button>;
 }
 
 function InstallStep({ driver, next }) {
@@ -86,28 +86,43 @@ function InstallStep({ driver, next }) {
   // iPhone dans l'appli Google, Chrome, Instagram, Facebook… : seul Safari crée une vraie appli
   const notSafari = os === 'ios' && typeof navigator !== 'undefined' && /crios|fxios|edgios|gsa\/|instagram|fban|fbav|snapchat|tiktok|line\//i.test(navigator.userAgent);
   const steps = os === 'ios'
-    ? [...(notSafari ? [['share', <><b>Ouvrez d’abord cette page dans Safari</b> (menu ⋯ ou ⋮, puis « Ouvrir dans Safari ») : depuis Google ou Chrome, l’icône ouvrirait juste un lien.</>]] : []), ['share', <>Touchez <b>Partager</b> en bas de l’écran (le carré avec une flèche vers le haut).</>], ['plus', <>Faites défiler et choisissez <b>Sur l’écran d’accueil</b>.</>], ['check', <>Touchez <b>Ajouter</b>, puis ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]]
-    : [['dots', <>Touchez le menu <b>⋮</b> en haut à droite du navigateur.</>], ['plus', <>Choisissez <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</>], ['check', <>Ouvrez <b>{BRAND}</b> depuis votre écran d’accueil.</>]];
+    ? [['share', <>Touchez <b>Partager</b> <Ico k="share" /> en bas de l’écran.</>], ['plus', <>Choisissez <b>Sur l’écran d’accueil</b> <Ico k="plus" /> (faites défiler si besoin).</>], ['check', <>Touchez <b>Ajouter</b>, puis ouvrez <b>{BRAND}</b> depuis l’écran d’accueil.</>]]
+    : [['dots', <>Touchez le menu <b>⋮</b> en haut à droite.</>], ['plus', <>Choisissez <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</>], ['check', <>Ouvrez <b>{BRAND}</b> depuis l’écran d’accueil.</>]];
+  // iPhone hors Safari : un seul écran, simple, pour passer dans Safari
+  if (notSafari) return (
+    <>
+      <span className="pm-mark" aria-hidden="true" />
+      <h2 id="ob-t">Ouvrez cette page dans Safari</h2>
+      <p>Sur iPhone, seule Safari installe {BRAND} comme une vraie appli, avec les notifications.</p>
+      <ol className="ob-steps">
+        <li><span className="n">1</span><span className="t">Copiez le lien avec le bouton ci-dessous.</span></li>
+        <li><span className="n">2</span><span className="t">Ouvrez <b>Safari</b> et collez-le dans la barre d’adresse.</span></li>
+      </ol>
+      <CopyLink />
+      <button type="button" className="ob-later" onClick={next}>Continuer sans l’appli</button>
+    </>
+  );
   return (
     <>
       <span className="pm-mark" aria-hidden="true" />
-      <h2 id="ob-t">Gardez {driver || 'votre chauffeur'} sur votre écran d’accueil</h2>
-      <p>Réservation en un geste, suivi en direct et notifications quand il arrive.{os === 'ios' ? ' Sur iPhone, les notifications ne marchent qu’une fois l’appli ajoutée.' : ''}</p>
+      <h2 id="ob-t">Ajoutez {BRAND} à votre écran d’accueil</h2>
+      <p>Réservez en un geste et suivez votre chauffeur en direct.{os === 'ios' ? ' Sur iPhone, c’est indispensable pour recevoir les notifications.' : ''}</p>
       {prompt ? (
         <button type="button" className="cu-btn brand full" onClick={install}>Installer l’appli</button>
       ) : (
         <ol className="ob-steps">
-          {steps.map(([ic, txt], k) => (
-            <li key={k}><span className="n">{k + 1}</span><StepIco k={ic} /><span>{txt}</span></li>
+          {steps.map(([, txt], k) => (
+            <li key={k}><span className="n">{k + 1}</span><span className="t">{txt}</span></li>
           ))}
         </ol>
       )}
-      {notSafari && <CopyLink />}
       {!prompt && <button type="button" className="cu-btn brand full" onClick={next}>C’est fait</button>}
       <button type="button" className="ob-later" onClick={next}>Plus tard</button>
     </>
   );
 }
+
+function Ico({ k }) { return <StepIco k={k} />; }
 
 function StepIco({ k }) {
   const d = {
