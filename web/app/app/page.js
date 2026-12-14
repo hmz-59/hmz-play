@@ -78,7 +78,7 @@ export default function DriverApp() {
 
   const act = useCallback(async (body) => {
     // réponse immédiate à l'écran pour les gestes courants, confirmée ensuite par le serveur
-    if (['accept', 'refuse', 'offer'].includes(body.action)) { ringUntil.current = 0; setIncoming(null); }
+    if (['accept', 'refuse', 'offer', 'change'].includes(body.action)) { ringUntil.current = 0; setIncoming(null); }
     const quick = { accept: 'accepted', refuse: 'refused', enroute: 'enroute', arrived: 'arrived' }[body.action];
     if (quick && body.id) setData((d) => (d ? { ...d, bookings: d.bookings.map((b) => (b.id === body.id ? { ...b, status: quick } : b)) } : d));
     seq.current++;
@@ -87,7 +87,7 @@ export default function DriverApp() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setErr(j.error || 'Erreur'); if (quick) load(true); return false; }
     setErr(''); lastFull.current = Date.now(); keep(j);
-    const DONE = { accept: 'Course acceptée, le client est prévenu', refuse: 'Demande refusée', enroute: 'En route : le client vous suit en direct', arrived: 'Client prévenu : vous êtes arrivé', done: 'Course terminée', message: 'Message envoyé', profile: 'Enregistré', ride: 'Course ajoutée', expense: 'Dépense ajoutée', offer: body.accept ? 'Course prise' : 'Offre passée', swap: 'Course proposée aux collègues', transfer: 'Course confiée' };
+    const DONE = { accept: 'Course acceptée, le client est prévenu', refuse: 'Demande refusée', enroute: 'En route : le client vous suit en direct', arrived: 'Client prévenu : vous êtes arrivé', done: 'Course terminée', message: 'Message envoyé', profile: 'Enregistré', ride: 'Course ajoutée', expense: 'Dépense ajoutée', offer: body.accept ? 'Course prise' : 'Offre passée', change: body.accept ? 'Changement accepté, le client est prévenu' : 'Changement refusé, le client est prévenu', swap: 'Course proposée aux collègues', transfer: 'Course confiée' };
     if (DONE[body.action]) toast(DONE[body.action]);
     return true;
   }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -99,14 +99,14 @@ export default function DriverApp() {
   const [incoming, setIncoming] = useState(null);
   pace.current = (data?.bookings || []).some((b) => b.status === 'enroute' || b.status === 'arrived') ? 10000 : (data?.bookings || []).some((b) => b.status === 'pending') ? 20000 : 45000;
   const hasData = Boolean(data);
-  const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending').map((b) => b.id).join(',');
+  const pendingIds = (data?.bookings || []).filter((b) => b.status === 'pending' || b.change).map((b) => `${b.id}${b.change ? ':c' : ''}`).join(',');
   useEffect(() => {
     if (!hasData) return;
     const ids = pendingIds ? pendingIds.split(',') : [];
     if (seen.current === null) { seen.current = new Set(ids); if (!ids.length) return; }
     const fresh = ids.filter((id) => !seen.current.has(id));
     ids.forEach((id) => seen.current.add(id));
-    if (fresh.length) { ringUntil.current = Date.now() + 90000; ring(); setIncoming(fresh[0]); }
+    if (fresh.length) { ringUntil.current = Date.now() + 90000; ring(); const r = fresh.find((x) => !x.endsWith(':c')); if (r) setIncoming(r); }
   }, [pendingIds, hasData]);
   useEffect(() => {
     if (!pendingIds) { ringUntil.current = 0; return; }
@@ -416,6 +416,7 @@ function Home({ data, pending, act, go, open, openRide, openDrive }) {
         <section className="dv-card dv-now">
           <div className="dv-card-h"><b>{nowTitle}</b>{now.status !== 'accepted' ? <span className="dv-live"><i />En direct</span> : <span className="dv-muted">{origin(now)}</span>}</div>
           <RideRow b={now} onOpen={() => openRide(now.id)} />
+          <ChangeBox b={now} act={act} />
           <NextStep b={now} act={act} onOpen={() => openRide(now.id)} />
           <QuickBar b={now} onOpen={() => openRide(now.id)} />
           <button type="button" className="btn light full" onClick={() => openDrive(now.id)}><Ico n="car" />Mode conduite</button>
@@ -676,11 +677,29 @@ function QuickBar({ b, onOpen }) {
   );
 }
 
+// Le client a demandé un changement après acceptation (arrêt ajouté) : accepter le nouveau prix ou refuser.
+function ChangeBox({ b, act }) {
+  if (!b.change) return null;
+  const names = b.change.stops.map((x) => x.text).join(' · ') || 'Retirer les arrêts';
+  return (
+    <div className="dv-change mo-pop" role="alert">
+      <b>Le client demande un changement</b>
+      <span>{b.change.stops.length ? `Arrêt : ${names}` : names}</span>
+      <span>Nouveau prix <strong>{b.change.price} €</strong>{b.change.was ? ` au lieu de ${b.change.was} €` : ''}{b.change.km ? ` · ${String(b.change.km).replace('.', ',')} km` : ''}</span>
+      <div className="dv-actions">
+        <button className="btn main grow" onClick={() => act({ action: 'change', id: b.id, accept: true })}>Accepter · {b.change.price} €</button>
+        <button className="btn grow" onClick={() => act({ action: 'change', id: b.id, accept: false })}>Refuser</button>
+      </div>
+    </div>
+  );
+}
+
 function RideCard({ b, act, onOpen }) {
   return (
     <section className={`dv-card${b.status === 'pending' ? ' dv-alert' : ''}`}>
       <div className="dv-card-h"><span className="dv-muted">{origin(b)}</span>{b.bon && <span className="dv-muted">Bon {b.bon.num}</span>}</div>
       <RideRow b={b} onOpen={onOpen} />
+      <ChangeBox b={b} act={act} />
       {b.offer && <div className="warn">Réponds avant {new Date(b.offer.expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, sinon l’offre passe au chauffeur suivant.</div>}
       <NextStep b={b} act={act} onOpen={onOpen} />
       <QuickBar b={b} onOpen={onOpen} />
@@ -704,6 +723,7 @@ function RideDetail({ b, data, act, openDoc, close, openBon }) {
       <div className="dv-card">
         <div className="dv-card-h"><span className="dv-muted">{origin(b)}</span><span className="dv-muted">{fmtDate(b.date)} · {b.time}</span></div>
         <RideRow b={b} />
+        <ChangeBox b={b} act={act} />
         {b.room && <div className="dv-muted small">Chambre {b.room}</div>}
         {b.partner && paidByPartner && <div className="dv-muted small" style={{ color: 'var(--accent)' }}>Réglé par {b.partner.name} sur facture mensuelle : rien à encaisser auprès du client.</div>}
         {b.network && b.offer && <div className="dv-muted small">Course du réseau : l’établissement n’a trouvé personne dans sa liste.</div>}

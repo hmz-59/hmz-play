@@ -4,6 +4,7 @@ import { every } from '@/lib/poll';
 import Address from './Address';
 import { Count } from '@/components/Motion';
 import { getMe, saveMe, placeLabel, short } from '@/lib/clientStore';
+import Onboarding, { onboardingSteps } from '@/components/Onboarding';
 import { PREFS } from '@/components/Ride';
 import Chat from '@/components/Chat';
 import { enablePush, pushState } from '@/lib/pushClient';
@@ -123,6 +124,7 @@ export default function Booking({ d }) {
   const [info, setInfo] = useState(null);
   const [mePlaces, setMePlaces] = useState([]);
   const [mePrefs, setMePrefs] = useState([]);
+  const [intro, setIntro] = useState(false); // premier passage : nom, appli sur l'écran d'accueil, autorisations, puis réservation
   const key = `hmz-booking-${d.slug}`;
   const t = T[lang];
   const car = [d.car, d.color].filter(Boolean).join(' · ');
@@ -132,6 +134,7 @@ export default function Booking({ d }) {
     setApp(isInstalled());
     const q = new URLSearchParams(location.search);
     const prof = getMe();
+    if (onboardingSteps().length) setIntro(true);
     setMePlaces(prof.places || []); setMePrefs(prof.prefs || []);
     // localisation déjà autorisée : départ rempli tout seul (sans nouvelle demande)
     if (!q.get('from')) { navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') here(); }).catch(() => {}); }
@@ -253,6 +256,7 @@ export default function Booking({ d }) {
 
   return (
     <div className="cu pp" lang={lang} style={brandStyle(null)}>
+      {intro && d.verified && !sent && <Onboarding driver={d.name} start={d.slug} onDone={() => { const me = getMe(); setF((x) => ({ ...x, name: me.name || x.name, phone: me.phone || x.phone })); setIntro(false); try { window.scrollTo({ top: 0 }); } catch { /* rien */ } }} />}
       <header className="pp-hero">
         <div className="pp-hero-top"><span className="pp-kicker">{d.taxi ? t.taxi : t.driver}</span><LangSw /></div>
         {!sent ? (

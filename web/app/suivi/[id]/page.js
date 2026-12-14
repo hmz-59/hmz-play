@@ -9,6 +9,7 @@ import { brandStyle, safeImg } from '@/components/brandStyle';
 import InstallApp, { rememberBooking } from '@/components/InstallApp';
 import { IPhone } from '@/components/ppIcons';
 import { Approach, RidePrefs, ShareTrip } from '@/components/Ride';
+import AddStop from '@/components/AddStop';
 import '../../particulier.css';
 
 const STEP = { pending: 1, accepted: 2, enroute: 3, arrived: 4, done: 4 };
@@ -124,6 +125,7 @@ export default function Suivi() {
           </section>
         )}
 
+        {['pending', 'accepted'].includes(s.status) && <AddStop id={id} s={s} driver={d?.name} onDone={() => setS({ ...s, _r: Date.now() })} />}
         {d && ['accepted', 'enroute'].includes(s.status) && <RidePrefs id={id} name={d.name} onSend={send} />}
         {['accepted', 'enroute', 'arrived'].includes(s.status) && <ShareTrip id={id} />}
         {s.status === 'done' && !s.reviewed && <div id="avis" />}

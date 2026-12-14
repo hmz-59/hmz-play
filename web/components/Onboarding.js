@@ -22,7 +22,14 @@ export function onboardingSteps() {
   return steps;
 }
 
-export default function Onboarding({ driver, onDone }) {
+export default function Onboarding({ driver, onDone, start = '' }) {
+  // icône ajoutée depuis la page d'un chauffeur : l'appli s'ouvrira sur lui
+  useEffect(() => {
+    if (!start) return;
+    let l = document.querySelector('link[rel="manifest"]');
+    if (!l) { l = document.createElement('link'); l.rel = 'manifest'; document.head.appendChild(l); }
+    l.href = `/m?d=${encodeURIComponent(start)}`;
+  }, [start]);
   const [steps] = useState(onboardingSteps);
   const [i, setI] = useState(0);
   const next = () => (i + 1 < steps.length ? setI(i + 1) : onDone());
@@ -58,6 +65,12 @@ function NameStep({ driver, next }) {
   );
 }
 
+function CopyLink() {
+  const [ok, setOk] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(location.href); setOk(true); } catch { /* rien */ } };
+  return <button type="button" className="cu-btn quiet full" onClick={copy}>{ok ? 'Lien copié : collez-le dans Safari' : 'Copier le lien pour l’ouvrir dans Safari'}</button>;
+}
+
 function InstallStep({ driver, next }) {
   const [prompt, setPrompt] = useState(false);
   const [os, setOs] = useState('other');
@@ -85,10 +98,11 @@ function InstallStep({ driver, next }) {
       ) : (
         <ol className="ob-steps">
           {steps.map(([ic, txt], k) => (
-            <li key={ic}><span className="n">{k + 1}</span><StepIco k={ic} /><span>{txt}</span></li>
+            <li key={k}><span className="n">{k + 1}</span><StepIco k={ic} /><span>{txt}</span></li>
           ))}
         </ol>
       )}
+      {notSafari && <CopyLink />}
       {!prompt && <button type="button" className="cu-btn brand full" onClick={next}>C’est fait</button>}
       <button type="button" className="ob-later" onClick={next}>Plus tard</button>
     </>

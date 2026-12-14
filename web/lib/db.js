@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { translate } from './ai';
 import { serviceClient } from './supa';
 import { flag } from './fraud';
-import { notifyUser } from './push';
+import { notifyUser, notifyBooking } from './push';
 import { mailAccepted, mailNote } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
 import { vehicleSnapshot, vehicleAct } from './vehicle';
@@ -297,6 +297,7 @@ function mapBooking(b, byBooking, msgBy, partnerName) {
   return {
     id: b.id, date: parisDate(b.pickup_at), time: parisTime(b.pickup_at),
     // course proposée mais pas encore acceptée : coordonnées du client masquées (protège le client et évite le démarchage)
+    change: b.change_request ? { stops: (b.change_request.stops || []).map((x) => ({ text: x.text })), price: b.change_request.price, was: b.change_request.was, km: b.change_request.km } : null,
     from: b.from_address, to: b.to_address, stops: (b.stops || []).map((x) => ({ text: x.text, lat: x.lat ?? null, lon: x.lon ?? null })), name: b._offer ? (b.guest_name || 'Client').split(' ')[0] : b.guest_name || 'Client', phone: b._offer ? '' : b.guest_phone || '', email: b._offer ? '' : b.guest_email || '',
     passengers: b.passengers, flight: b.flight_number || '', note: b.note || '', weekly: b.weekly || Boolean(b.recurrence_id),
     lang: b.lang, source: SOURCE_OUT[b.source] || b.source, status: b.status === 'no_show' ? 'cancelled' : b.status,
@@ -490,6 +491,22 @@ export async function act(ctx, a) {
       if (!won.length) throw new Error('Un collègue a été plus rapide');
       await handOver(svc, b, sw.from_driver, uid, 'pris');
       await svc.from('ride_swaps').delete().eq('booking_id', a.id);
+      break;
+    }
+    case 'change': {
+      const b = await booking();
+      const c = b.change_request;
+      if (!c) throw new Error('Plus de demande en attente');
+      const names = (c.stops || []).map((x) => x.text).join(' · ') || 'aucun arrêt';
+      if (a.accept) {
+        must(await sb.from('bookings').update({ stops: c.stops || [], distance_km: c.km, duration_min: c.min, price_estimate: c.price, price_detail: c.detail || b.price_detail, change_request: null }).eq('id', b.id).eq('driver_id', uid));
+        await serviceClient().from('booking_messages').insert({ booking_id: b.id, sender: 'system', body: `Changement accepté : ${names}. Nouveau prix : ${c.price} €.` });
+        await notifyBooking(b.id, { title: 'Arrêt accepté', body: `${names} · nouveau prix ${c.price} €, à régler à bord.`, url: `/suivi/${b.id}`, tag: `suivi-${b.id}` }).catch(() => {});
+      } else {
+        must(await sb.from('bookings').update({ change_request: null }).eq('id', b.id).eq('driver_id', uid));
+        await serviceClient().from('booking_messages').insert({ booking_id: b.id, sender: 'system', body: 'Changement refusé par le chauffeur : le trajet prévu reste le même.' });
+        await notifyBooking(b.id, { title: 'Arrêt refusé', body: 'Votre chauffeur ne peut pas ajouter cet arrêt : le trajet prévu reste le même. Écrivez-lui pour en parler.', url: `/suivi/${b.id}`, tag: `suivi-${b.id}` }).catch(() => {});
+      }
       break;
     }
     case 'offer': {
