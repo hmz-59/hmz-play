@@ -1,5 +1,5 @@
 // Nom du produit : à changer ici quand le nom définitif sera choisi.
-export const BRAND = 'HMZ Pro';
+export const BRAND = 'HMZ Drive';
 export const PRICE_MONTH = 39;
 // Gratuit tant que l'appli n'a pas envoyé ses premières courses au chauffeur (réglable dans l'admin).
 export const FREE_RIDES = 10;

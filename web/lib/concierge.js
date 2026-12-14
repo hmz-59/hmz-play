@@ -20,7 +20,7 @@ export async function siteText(url) {
   try { u = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`); } catch { return null; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
   if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[|0\.)/i.test(u.hostname) || !u.hostname.includes('.')) return null;
-  const r = await fetch(u, { signal: AbortSignal.timeout(8000), redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (concierge HMZ Pro)' }, cache: 'no-store' }).catch(() => null);
+  const r = await fetch(u, { signal: AbortSignal.timeout(8000), redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0 (concierge HMZ Drive)' }, cache: 'no-store' }).catch(() => null);
   if (!r?.ok || !(r.headers.get('content-type') || '').includes('html')) return null;
   const html = (await r.text()).slice(0, 400000);
   return html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#039;|&rsquo;/g, '’').replace(/\s+/g, ' ').trim().slice(0, 14000);
