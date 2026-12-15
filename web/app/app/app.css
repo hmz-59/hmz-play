@@ -301,3 +301,7 @@ button, a, .dv-ride.tap { touch-action: manipulation; -webkit-tap-highlight-colo
 .dv-finished { align-items: center; text-align: center; gap: 8px; }
 .dv-finished-ok { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #1f8a4c; color: #fff; font-size: 30px; font-weight: 700; }
 .dv-finished b { font-size: 20px; }
+.app-update { display: block; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font: 500 14px Inter, sans-serif; text-align: left; }
+.app-update b { color: var(--accent); }
+.app-version { text-align: center; color: var(--muted); font-size: 12.5px; margin: 14px 0 0; }
+.app-version button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; }

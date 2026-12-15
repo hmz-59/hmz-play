@@ -28,6 +28,8 @@ const headers = [
 ];
 
 module.exports = {
+  // version de l'appli (commit déployé), pour proposer la mise à jour dans l'appli
+  env: { NEXT_PUBLIC_APP_VERSION: (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7) },
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {

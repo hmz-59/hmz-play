@@ -9,6 +9,7 @@ import { Count, useToast } from '@/components/Motion';
 import { enablePush, pushState, syncPush, testPush } from '@/lib/pushClient';
 import { ring, unlockAudio } from '@/lib/ring';
 import { demoData, demoIncoming } from '@/lib/demoDriver';
+import { UpdateBanner, VersionLine } from '@/components/AppUpdate';
 import './app.css';
 
 const STATUS = { pending: 'À accepter', accepted: 'Confirmée', enroute: 'En route', arrived: 'Sur place', done: 'Terminée', refused: 'Refusée', cancelled: 'Annulée par le client' };
@@ -471,6 +472,7 @@ function Home({ data, pending, act, go, open, openRide, openDrive }) {
   return (
     <>
       {!data.demo && <PushBanner />}
+      <UpdateBanner />
       {data.billing?.locked && <ActivateCard b={data.billing} />}
 
       {now && (
@@ -1650,6 +1652,7 @@ function Me({ data, open }) {
       </div>
 
       <button type="button" className="dv-logout" onClick={logout}><Ico n="out" />Se déconnecter</button>
+      <VersionLine />
       <p className="dv-muted small" style={{ textAlign: 'center' }}>{p.email}</p>
     </>
   );
