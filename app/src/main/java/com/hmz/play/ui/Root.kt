@@ -152,6 +152,7 @@ fun CarRoot(locationGranted: Boolean, refreshKey: Int, onRequestPermissions: () 
         NotificationBanner(compact = compact, onOpen = { screen = Screen.NOTIFS })
         DestinationSheet()
         UpdateBanner()
+        SoundGuard()
         // Parked clock: only on the home screen, never over a sheet being filled in.
         if (!com.hmz.play.data.Vtc.active && !com.hmz.play.data.Guide.active() && screen == Screen.HOME && !Ui.searchOpen && !VtcUi.startOpen &&
             com.hmz.play.data.Vtc.pending == null && VtcState.signName == null && !VtcState.endOfDayOpen && !VtcState.signEditOpen
