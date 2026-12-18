@@ -466,7 +466,7 @@ export async function act(ctx, a) {
       const { data: gl, error: ge } = await svc.auth.admin.generateLink({ type: 'invite', email, options: { data: { first_name: first, last_name: last, phone, invited_by: uid } } });
       if (ge) throw new Error(/already|registered|exists/i.test(ge.message) ? 'Ce chauffeur a déjà un compte : donne-lui plutôt le code de flotte (Moi → Mon équipe).' : 'Impossible de créer le compte, réessaie.');
       const nid = gl.user.id;
-      await svc.from('profiles').upsert({ id: nid, email, first_name: first, last_name: last || null, phone: phone || null, role: 'driver' });
+      await svc.from('profiles').upsert({ id: nid, email, first_name: first, last_name: last || '', phone: phone || null, role: 'driver' });
       const base = slugify(first); let slug = base; let i = 2;
       while ((must(await svc.from('company_members').select('slug').eq('slug', slug))).length) slug = `${base}-${i++}`;
       must(await svc.from('company_members').insert({ company_id: m.company_id, user_id: nid, role: 'driver', slug, active: true }));
