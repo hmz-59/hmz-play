@@ -457,8 +457,8 @@ export async function act(ctx, a) {
       must(await serviceClient().from('companies').update({ join_code: crypto.randomBytes(3).toString('hex').toUpperCase() }).eq('id', m.company_id)); break;
     }
     case 'inviteDriver': {
-      // le patron crée le compte d'un chauffeur, déjà relié à sa flotte ; le chauffeur choisit son mot de passe par e-mail
-      if (m.role !== 'owner') throw new Error('Réservé au patron');
+      // création du compte d'un chauffeur INDÉPENDANT (sa propre entreprise, son SIRET…), relié directement
+      // à moi comme collègue (sous-traitance, bourse aux courses) ; il choisit son mot de passe par e-mail
       const email = clean(a.email, 120).toLowerCase();
       const first = clean(a.firstName, 40), last = clean(a.lastName, 40), phone = clean(a.phone, 30);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !first) throw new Error('Prénom et e-mail du chauffeur obligatoires');
@@ -467,12 +467,11 @@ export async function act(ctx, a) {
       if (ge) throw new Error(/already|registered|exists/i.test(ge.message) ? 'Ce chauffeur a déjà un compte : donne-lui plutôt le code de flotte (Moi → Mon équipe).' : 'Impossible de créer le compte, réessaie.');
       const nid = gl.user.id;
       await svc.from('profiles').upsert({ id: nid, email, first_name: first, last_name: last || '', phone: phone || null, role: 'driver' });
-      const base = slugify(first); let slug = base; let i = 2;
-      while ((must(await svc.from('company_members').select('slug').eq('slug', slug))).length) slug = `${base}-${i++}`;
-      must(await svc.from('company_members').insert({ company_id: m.company_id, user_id: nid, role: 'driver', slug, active: true }));
-      await svc.from('rates').upsert({ driver_id: nid });
-      await svc.from('devices').insert({ driver_id: nid }).then(() => {}, () => {});
+      // sa propre entreprise (il y mettra son SIRET, sa carte VTC…), comme une inscription normale
+      await ensureDriver(nid, gl.user);
+      must(await svc.from('colleagues').upsert({ requester_id: uid, addressee_id: nid, status: 'accepted' }));
       const co = must(await svc.from('companies').select('name').eq('id', m.company_id).single());
+      const slug = must(await svc.from('company_members').select('slug').eq('user_id', nid).eq('active', true).limit(1)).at(0)?.slug;
       const link = `${process.env.SITE_URL || 'https://app.hmzdrive.com'}/connexion/nouveau?token_hash=${gl.properties.hashed_token}&type=invite`;
       await mailInvite({ to: email, firstName: first, company: co.name, link }).catch(() => {});
       return { invited: { email, slug, link } };

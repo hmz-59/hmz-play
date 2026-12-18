@@ -70,7 +70,7 @@ export async function mailReminder(bookingId) {
 
 // Invitation d'un chauffeur dans la flotte : lien pour choisir son mot de passe
 export async function mailInvite({ to, firstName, company, link }) {
-  await sendMail({ to, subject: `Votre compte chauffeur ${company}`, html: layout(`Bienvenue chez ${esc(company)}`,
-    `<p>Bonjour ${esc(firstName || '')},</p><p>Votre compte chauffeur ${esc(company)} est prêt. Choisissez votre mot de passe pour ouvrir l’appli : vous recevrez vos courses, votre bon de commande et vos notes directement dedans.</p><p style="color:#5b636b;font-size:13px">Ce lien est personnel et ne sert qu’une fois.</p>`,
+  await sendMail({ to, subject: 'Votre compte chauffeur HMZ Drive', html: layout('Bienvenue sur HMZ Drive',
+    `<p>Bonjour ${esc(firstName || '')},</p><p>${esc(company)} vous a créé votre compte chauffeur HMZ Drive, et vous êtes déjà relié en collègue. Choisissez votre mot de passe pour ouvrir l’appli, puis complétez vos infos pro (SIRET, carte VTC, véhicule) : vous recevrez vos courses, votre bon de commande et vos notes directement dedans.</p><p style="color:#5b636b;font-size:13px">Ce lien est personnel et ne sert qu’une fois.</p>`,
     { href: link, label: 'Choisir mon mot de passe' }) });
 }
