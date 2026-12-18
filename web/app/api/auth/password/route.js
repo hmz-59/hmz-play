@@ -18,7 +18,7 @@ export async function POST(req) {
   const token = String(b.token_hash || '');
   if (token) {
     if (!/^[A-Za-z0-9_-]{10,200}$/.test(token)) return NextResponse.json({ error: 'Lien invalide' }, { status: 400 });
-    const { error: e } = await sb.auth.verifyOtp({ token_hash: token, type: 'recovery' });
+    const { error: e } = await sb.auth.verifyOtp({ token_hash: token, type: b.type === 'invite' ? 'invite' : 'recovery' });
     if (e) return NextResponse.json({ error: 'Ce lien a expiré ou a déjà servi : redemande un e-mail depuis la page de connexion (« Mot de passe oublié »).' }, { status: 401 });
   }
   const { data: { user } } = await sb.auth.getUser();

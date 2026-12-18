@@ -11,7 +11,7 @@ export default function NewPassword() {
     e.preventDefault(); setErr('');
     if (a !== b) return setErr('Les deux mots de passe ne sont pas identiques.');
     setBusy(true);
-    const r = await fetch('/api/auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: a, token_hash: token || undefined }) }).catch(() => null);
+    const r = await fetch('/api/auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: a, token_hash: token || undefined, type: new URLSearchParams(location.search).get('type') || undefined }) }).catch(() => null);
     const j = await r?.json().catch(() => ({}));
     setBusy(false);
     if (!r?.ok) return setErr(j?.error || 'Pas de connexion');

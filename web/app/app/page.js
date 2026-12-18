@@ -1279,6 +1279,7 @@ function Team({ data, act }) {
           {t.joinCode ? <div className="num" style={{ fontSize: 28, letterSpacing: 3 }}>{t.joinCode}</div> : null}
           <button type="button" className="btn ghost small" onClick={() => act({ action: 'fleetCode' })}>{t.joinCode ? 'Changer le code' : 'Créer un code de flotte'}</button>
           {t.fleet.map((d) => <div key={d.id} className="row small"><span className="grow">{d.name}</span><span>{euros(d.today)} aujourd'hui{d.active ? ` · ${d.active} course${d.active > 1 ? 's' : ''} en cours` : ''}</span></div>)}
+          <InviteDriver data={data} act={act} company={t.companyName} />
         </>
       ) : <div className="muted small">Tu fais partie de cette flotte.</div>}
       {(t.role !== 'owner' || t.fleetSize <= 1) && (
@@ -1288,6 +1289,40 @@ function Team({ data, act }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Ajouter un chauffeur : le patron crée son compte, déjà relié à la flotte. Le chauffeur reçoit un e-mail
+// pour choisir son mot de passe ; le même lien peut aussi lui être envoyé par SMS ou WhatsApp.
+function InviteDriver({ data, act, company }) {
+  const [f, setF] = useState({ firstName: '', lastName: '', email: '', phone: '' });
+  const [open, setOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const inv = data.invited;
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const msg = inv ? `Bonjour ${f.firstName || ''}, ton compte chauffeur ${company} est prêt. Choisis ton mot de passe ici : ${inv.link}` : '';
+  const field = { height: 44, borderRadius: 12, border: '1px solid #2d343c', background: '#0d1115', color: 'var(--text)', padding: '0 10px', fontSize: 15, width: '100%' };
+  if (!open && !inv) return <button type="button" className="btn main small" onClick={() => setOpen(true)}>+ Ajouter un chauffeur</button>;
+  if (inv) return (
+    <div className="dv-invite">
+      <b>Compte créé ✓</b>
+      <span className="muted small">Un e-mail est parti à {inv.email} pour choisir son mot de passe. Tu peux aussi lui envoyer le lien :</span>
+      <div className="row">
+        {f.phone && <a className="btn small" href={`sms:${f.phone}?&body=${encodeURIComponent(msg)}`}>SMS</a>}
+        <a className="btn small" href={`https://wa.me/${(f.phone || '').replace(/\D/g, '').replace(/^0/, '33')}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+        <button type="button" className="btn ghost small" onClick={() => navigator.clipboard?.writeText(inv.link)}>Copier le lien</button>
+      </div>
+      <button type="button" className="btn ghost small" onClick={() => { setF({ firstName: '', lastName: '', email: '', phone: '' }); setOpen(false); act({ action: 'noop' }).catch(() => {}); }}>Terminé</button>
+    </div>
+  );
+  return (
+    <form className="dv-invite" onSubmit={async (e) => { e.preventDefault(); setSending(true); await act({ action: 'inviteDriver', ...f }); setSending(false); }}>
+      <b>Nouveau chauffeur chez {company}</b>
+      <div className="row"><input style={field} required placeholder="Prénom" value={f.firstName} onChange={set('firstName')} /><input style={field} placeholder="Nom" value={f.lastName} onChange={set('lastName')} /></div>
+      <input style={field} required type="email" placeholder="E-mail du chauffeur" value={f.email} onChange={set('email')} />
+      <input style={field} type="tel" placeholder="Téléphone (pour lui envoyer le lien)" value={f.phone} onChange={set('phone')} />
+      <div className="row"><button type="button" className="btn ghost small" onClick={() => setOpen(false)}>Annuler</button><button className="btn main small" disabled={sending}>{sending ? 'Création…' : 'Créer son compte'}</button></div>
+    </form>
   );
 }
 

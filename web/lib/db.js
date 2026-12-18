@@ -3,7 +3,7 @@ import { translate } from './ai';
 import { serviceClient } from './supa';
 import { flag } from './fraud';
 import { notifyUser, notifyBooking } from './push';
-import { mailAccepted, mailRefused, mailNote } from './mail';
+import { mailAccepted, mailRefused, mailNote, mailInvite } from './mail';
 import { pushStatus, pushMessage, pushOffers } from './notify';
 import { vehicleSnapshot, vehicleAct } from './vehicle';
 import { billingFor } from './billing';
@@ -455,6 +455,27 @@ export async function act(ctx, a) {
     case 'fleetCode': {
       if (m.role !== 'owner') throw new Error('Réservé au patron');
       must(await serviceClient().from('companies').update({ join_code: crypto.randomBytes(3).toString('hex').toUpperCase() }).eq('id', m.company_id)); break;
+    }
+    case 'inviteDriver': {
+      // le patron crée le compte d'un chauffeur, déjà relié à sa flotte ; le chauffeur choisit son mot de passe par e-mail
+      if (m.role !== 'owner') throw new Error('Réservé au patron');
+      const email = clean(a.email, 120).toLowerCase();
+      const first = clean(a.firstName, 40), last = clean(a.lastName, 40), phone = clean(a.phone, 30);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !first) throw new Error('Prénom et e-mail du chauffeur obligatoires');
+      const svc = serviceClient();
+      const { data: gl, error: ge } = await svc.auth.admin.generateLink({ type: 'invite', email, options: { data: { first_name: first, last_name: last, phone, invited_by: uid } } });
+      if (ge) throw new Error(/already|registered|exists/i.test(ge.message) ? 'Ce chauffeur a déjà un compte : donne-lui plutôt le code de flotte (Moi → Mon équipe).' : 'Impossible de créer le compte, réessaie.');
+      const nid = gl.user.id;
+      await svc.from('profiles').upsert({ id: nid, email, first_name: first, last_name: last || null, phone: phone || null, role: 'driver' });
+      const base = slugify(first); let slug = base; let i = 2;
+      while ((must(await svc.from('company_members').select('slug').eq('slug', slug))).length) slug = `${base}-${i++}`;
+      must(await svc.from('company_members').insert({ company_id: m.company_id, user_id: nid, role: 'driver', slug, active: true }));
+      await svc.from('rates').upsert({ driver_id: nid });
+      await svc.from('devices').insert({ driver_id: nid }).then(() => {}, () => {});
+      const co = must(await svc.from('companies').select('name').eq('id', m.company_id).single());
+      const link = `${process.env.SITE_URL || 'https://app.hmzdrive.com'}/connexion/nouveau?token_hash=${gl.properties.hashed_token}&type=invite`;
+      await mailInvite({ to: email, firstName: first, company: co.name, link }).catch(() => {});
+      return { invited: { email, slug, link } };
     }
     case 'joinFleet': {
       const svc = serviceClient();

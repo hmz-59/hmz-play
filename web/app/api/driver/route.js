@@ -23,7 +23,9 @@ export async function POST(req) {
   if (!ctx) return unauthorized();
   const a = await req.json().catch(() => ({}));
   if (a.action === 'referral') { const r = await limit(req, 'referral', 5, 3600, ctx.uid); if (r) return r; }
-  try { await act(ctx, a); }
+  let res;
+  try { res = await act(ctx, a); }
   catch (e) { return NextResponse.json({ error: e.message || 'Erreur' }, { status: 400 }); }
-  return NextResponse.json(await snapshot(ctx));
+  const snap = await snapshot(ctx);
+  return NextResponse.json(res && typeof res === 'object' && !Array.isArray(res) && res.invited ? { ...snap, invited: res.invited } : snap);
 }

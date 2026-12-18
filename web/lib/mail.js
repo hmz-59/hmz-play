@@ -67,3 +67,10 @@ export async function mailReminder(bookingId) {
     `<p>Rappel : ${esc(c.driver)} vient vous chercher <b>${esc(c.when)}</b>.</p><p>${esc(c.b.from_address)} → ${esc(c.b.to_address)}</p>`,
     { href: `${SITE()}/suivi/${c.b.id}`, label: 'Suivre ma course' }) });
 }
+
+// Invitation d'un chauffeur dans la flotte : lien pour choisir son mot de passe
+export async function mailInvite({ to, firstName, company, link }) {
+  await sendMail({ to, subject: `Votre compte chauffeur ${company}`, html: layout(`Bienvenue chez ${esc(company)}`,
+    `<p>Bonjour ${esc(firstName || '')},</p><p>Votre compte chauffeur ${esc(company)} est prêt. Choisissez votre mot de passe pour ouvrir l’appli : vous recevrez vos courses, votre bon de commande et vos notes directement dedans.</p><p style="color:#5b636b;font-size:13px">Ce lien est personnel et ne sert qu’une fois.</p>`,
+    { href: link, label: 'Choisir mon mot de passe' }) });
+}

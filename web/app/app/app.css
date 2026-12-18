@@ -305,3 +305,4 @@ button, a, .dv-ride.tap { touch-action: manipulation; -webkit-tap-highlight-colo
 .app-update b { color: var(--accent); }
 .app-version { text-align: center; color: var(--muted); font-size: 12.5px; margin: 14px 0 0; }
 .app-version button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; }
+.dv-invite { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--hair); background: #0d1115; }
